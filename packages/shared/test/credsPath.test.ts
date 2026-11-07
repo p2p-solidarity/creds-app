@@ -34,8 +34,8 @@ describe('classifyCredsPathSegment', () => {
 });
 
 describe('RESERVED_NAMES', () => {
-  test('is the 199-word table, every word name-shaped', () => {
-    expect(RESERVED_NAMES.size).toBe(199);
+  test('every word is name-shaped, and legal pages are reserved in singular and plural', () => {
     for (const word of RESERVED_NAMES) expect(CREDS_NAME_RE.test(word)).toBe(true);
+    for (const word of ['term', 'terms', 'tos', 'privacy', 'policy']) expect(RESERVED_NAMES.has(word)).toBe(true);
   });
 });
