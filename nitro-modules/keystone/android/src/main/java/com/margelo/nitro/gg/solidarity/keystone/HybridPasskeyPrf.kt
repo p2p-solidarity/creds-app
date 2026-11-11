@@ -188,7 +188,7 @@ class HybridPasskeyPrf : HybridPasskeyPrfSpec() {
     val challenge = ByteArray(32).also(SecureRandom()::nextBytes)
     return JSONObject()
       .put("challenge", encodeBase64Url(challenge))
-      .put("rp", JSONObject().put("id", rpId).put("name", "Solidarity"))
+      .put("rp", JSONObject().put("id", rpId).put("name", "creds.id"))
       .put(
         "user",
         JSONObject()
