@@ -6,7 +6,7 @@
 /* eslint-disable max-lines -- generated, one file on purpose */
 import type { LegalDocuments } from './types';
 
-export const LEGAL_EFFECTIVE_DATE = "2026-11-01";
+export const LEGAL_EFFECTIVE_DATE = "2026-11-11";
 export const LEGAL_CONTACT_EMAIL = "gm@solidarity.gg";
 
 export const LEGAL_DOCUMENTS: LegalDocuments = {
@@ -66,7 +66,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "any rename or redirect information"
                   ]
                 },
-                "The public name lookup exposes the name-to-key binding and relay information. Reserved names and records of released names may be kept to prevent misuse or reassignment.",
+                "The public name lookup exposes the name-to-key binding and relay information, and whether and when the name moved to a new key. Reserved names and records of released names may be kept to prevent misuse and to tell visitors that a name has moved to a new key.",
                 "Directory operation logs record registrations, releases and recoveries, including signed requests, and have a 90-day retention period. This period applies to operation logs, not to active or retained name records, public relay copies, or hosting logs."
               ]
             },
@@ -295,7 +295,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 },
                 {
                   "list": [
-                    "A deleted name remains reserved permanently as a record linked to no key, so nobody else can register it and impersonate your old page. It cannot be reclaimed afterwards, not even with your old key.",
+                    "A deleted name is kept for 7 days as a record linked to no key, so nobody can take over your old page straight away. After that anyone can register it with a new key, and people who open the name are told that it moved to a new key. You cannot reclaim it with your old key.",
                     "Public relays are operated by others; most honour deletion requests, but we cannot guarantee it, and copies already fetched by visitors, apps, caches or the people you shared cards or statements with cannot be recalled.",
                     "Hosting and security logs follow their own short retention.",
                     "Backups in your iCloud Drive, Google Drive or iCloud Keychain, a recovery phrase you exported, and passkeys held by your passkey provider are under your control; remove them there."
@@ -543,7 +543,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "改名或重新導向資訊"
                   ]
                 },
-                "公開名稱查詢會提供名稱與金鑰的綁定及 relay 資訊。為防止濫用或重新分配，保留名稱與已釋放名稱的紀錄可能持續保留。",
+                "公開名稱查詢會提供名稱與金鑰的綁定及 relay 資訊，以及名稱是否、何時綁定到新的金鑰。為防止濫用，並告知訪客名稱已綁定到新的金鑰，保留名稱與已釋放名稱的紀錄可能持續保留。",
                 "目錄操作記錄包含註冊、釋放及恢復操作與簽署請求，保存期間為 90 天。這個期間適用於操作記錄，不適用於有效或保留的名稱紀錄、公共 relay 副本或主機服務記錄。"
               ]
             },
@@ -772,7 +772,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 },
                 {
                   "list": [
-                    "已刪除的名稱會以不連結任何金鑰的紀錄永久保留，避免他人註冊後冒充你過去的頁面；之後無法取回，即使使用舊金鑰也不行。",
+                    "已刪除的名稱會以不連結任何金鑰的紀錄保留 7 天，避免他人立刻接手你過去的頁面；之後任何人都可以用新的金鑰註冊，打開這個名稱的人會看到它已綁定到新的金鑰。你無法用舊金鑰取回。",
                     "公共 relays 由他人營運，多數會遵守刪除請求，但我們無法保證；訪客、應用程式、快取，或你分享過名片與聲明的對象已取得的副本無法收回。",
                     "主機與安全記錄依其各自的短期保存期間處理。",
                     "你的 iCloud Drive、Google 雲端硬碟或 iCloud 鑰匙圈備份、你匯出的復原詞，以及 passkey 供應商保存的 passkey 由你控制，請在該處移除。"

@@ -61,10 +61,26 @@ export function VerifiedProfileView({ record, handleBinding, username = null }: 
             </ThemedText>
           </View>
           {handleBinding ? <HandleBindingBadge binding={handleBinding} /> : null}
+          {handleBinding !== undefined && (handleBinding.rebindGeneration ?? 0) >= 1 ? (
+            <ReboundNotice reboundAt={handleBinding.reboundAt ?? null} />
+          ) : null}
         </View>
         <WitnessSection record={record} />
       </ThemedSurface>
     </View>
+  );
+}
+
+/** G5: the name moved to a new key. A notice, not a downgrade — the new holder's
+ *  binding is real, and a same-person recovery looks identical, so never say who. */
+function ReboundNotice({ reboundAt }: { readonly reboundAt: number | null }): ReactNode {
+  const { t, i18n } = useTranslation();
+  return (
+    <ThemedText variant="caption" tone="secondary" className="w-full">
+      {reboundAt === null
+        ? t('verifiedPage.handleRebound.undated')
+        : t('verifiedPage.handleRebound', { date: new Date(reboundAt * 1_000).toLocaleDateString(i18n.language) })}
+    </ThemedText>
   );
 }
 
