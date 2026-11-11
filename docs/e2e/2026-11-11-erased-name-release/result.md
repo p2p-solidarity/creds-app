@@ -45,8 +45,19 @@
 - 封鎖後的 300 秒內，app 和 web 不會看到舊綁定：`packages/shared/src/handles/nip05.ts` 的 resolver 會同時查 `/id/history`，看到 `released` 就回 `notFound`。只有直接讀 `nostr.json` 的外部 Nostr app 會短暫看到舊綁定。
 - recovery（G4）搶不走認領後的名稱：`recovery.ts` 第 3 步要求舊紀錄裡的 pubkey 等於目錄「目前」綁定的 pubkey（`recover.ts:119` 的 `findActiveDirectoryEntry`）。erased 期間 recovery 只接受 active 的名稱。
 
+## Production（18:09，`solidarity-id` version `e47713f4`，backend `b2e2a72`；web PR #17 `d3b8a99`）
+只做唯讀檢查，沒有在 production 認領或封鎖任何名稱。
+
+| 檢查 | 部署前 | 部署後 | 判定 |
+|---|---|---|---|
+| `e2edel1031`（10-31 刪帳號 E2E 留下的 erased 名稱，已過 11 天） | `tombstoned` | `available`；history 仍 `released`、gen 0；`nostr.json` `{}` | PASS |
+| `gimmy`（一般 release，非 erased） | — | `tombstoned` | PASS |
+| `credsdesign`（active） | — | `taken` | PASS |
+| `admin`（保留字） | — | `reserved` | PASS |
+| creds.id web bundle 含換人提示 | `index-DYdMUNyc.js` 沒有 | 15:01 起 `index-Bhfhxso9.js` 含 "moved to a new key" | PASS |
+
 ## 沒跑的
-- production：Kidney 還沒部署 `solidarity-id`，所以沒有真的在 creds.id 上認領或封鎖。
+- production 的實際認領和封鎖：沒有在 creds.id 上用真的 key 認領，也沒跑 `block:nip05`（本機已驗證）。
 - 換人提示在 web / app 畫面上的樣子：另一個 session `rebind-notice-ui` 負責。
 - 兩個 claimant 同時認領的 D1 競態：沿用既有 audit CHECK 斷言模式，沒有專門跑。
 
