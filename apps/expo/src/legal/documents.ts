@@ -7,7 +7,7 @@
 import type { LegalDocuments } from './types';
 
 export const LEGAL_EFFECTIVE_DATE = "2026-11-01";
-export const LEGAL_CONTACT_EMAIL = "gm@solidarity.gg";
+export const LEGAL_CONTACT_EMAIL = "gm@creds.id";
 
 export const LEGAL_DOCUMENTS: LegalDocuments = {
   "en": {
@@ -163,11 +163,11 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 {
                   "heading": "Email to support"
                 },
-                "If you email gm@solidarity.gg, we and our email provider process your email address, message, attachments and related correspondence to answer and handle your request. Send only what is needed. Never send a recovery phrase, private key or passkey secret. Correspondence is kept as needed for support, security and applicable legal obligations.",
+                "If you email gm@creds.id, we and our email provider process your email address, message, attachments and related correspondence to answer and handle your request. Send only what is needed. Never send a recovery phrase, private key or passkey secret. Correspondence is kept as needed for support, security and applicable legal obligations.",
                 {
                   "heading": "Error reports"
                 },
-                "When something fails, the app can draft an error report email to err@solidarity.gg. Nothing is sent unless you send it from your mail app, and you can read and edit it first. The draft contains:",
+                "When something fails, the app can draft an error report email to err@creds.id. Nothing is sent unless you send it from your mail app, and you can read and edit it first. The draft contains:",
                 {
                   "list": [
                     "the error message, code and technical trace",
@@ -259,7 +259,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "complain to the relevant data-protection authority"
                   ]
                 },
-                "Contact gm@solidarity.gg with your request. We may need proportionate verification of your authority. We handle requests in accordance with applicable legal requirements.",
+                "Contact gm@creds.id with your request. We may need proportionate verification of your authority. We handle requests in accordance with applicable legal requirements.",
                 {
                   "heading": "What deletion can and cannot reach"
                 },
@@ -289,7 +289,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                   "heading": "Without the app"
                 },
                 "Go to creds.id/delete-account and sign in with a passkey of the account: the website runs the same online steps with your own keys and then clears its copies in that browser.",
-                "Every deletion request, from the app or the website, is signed by the account’s own keys and is accepted only once and only for a few minutes; we never delete an account because of an email alone. If you have lost both the app and your passkeys, email gm@solidarity.gg and we will explain how to sign a request with your recovery phrase. Without the keys nobody, including us, can show the account is yours, so nothing is deleted.",
+                "Every deletion request, from the app or the website, is signed by the account’s own keys and is accepted only once and only for a few minutes; we never delete an account because of an email alone. If you have lost both the app and your passkeys, email gm@creds.id and we will explain how to sign a request with your recovery phrase. Without the keys nobody, including us, can show the account is yours, so nothing is deleted.",
                 {
                   "heading": "What stays, and why"
                 },
@@ -318,7 +318,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "id": "changes-contact",
               "title": "16. Changes and contact",
               "blocks": [
-                "We may update this policy as the service changes. The effective date identifies this version. We will publish updates here and provide additional notice or obtain consent when applicable law requires it. Questions and privacy requests can be sent to gm@solidarity.gg."
+                "We may update this policy as the service changes. The effective date identifies this version. We will publish updates here and provide additional notice or obtain consent when applicable law requires it. Questions and privacy requests can be sent to gm@creds.id."
               ]
             }
           ]
@@ -479,7 +479,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "id": "contact-disputes",
               "title": "13. Contact and disputes",
               "blocks": [
-                "For questions, reports of misuse or disputes, contact gm@solidarity.gg. Applicable law determines the rights and forums available to you, including mandatory consumer protections."
+                "For questions, reports of misuse or disputes, contact gm@creds.id. Applicable law determines the rights and forums available to you, including mandatory consumer protections."
               ]
             }
           ]
@@ -640,11 +640,11 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 {
                   "heading": "寄信給客服"
                 },
-                "當你寄信至 gm@solidarity.gg，我們與電子郵件供應商會處理你的電子郵件地址、訊息、附件及相關往來，以回覆及處理請求。請僅提供必要資訊，切勿寄送恢復詞、私鑰或 passkey 機密資料。我們會依客服、安全及適用法律義務所需保留往來紀錄。",
+                "當你寄信至 gm@creds.id，我們與電子郵件供應商會處理你的電子郵件地址、訊息、附件及相關往來，以回覆及處理請求。請僅提供必要資訊，切勿寄送恢復詞、私鑰或 passkey 機密資料。我們會依客服、安全及適用法律義務所需保留往來紀錄。",
                 {
                   "heading": "錯誤回報"
                 },
-                "發生錯誤時，App 可以草擬一封寄到 err@solidarity.gg 的錯誤回報信。除非你從郵件 App 寄出，否則不會傳送；寄出前你可以閱讀與修改。草稿包含：",
+                "發生錯誤時，App 可以草擬一封寄到 err@creds.id 的錯誤回報信。除非你從郵件 App 寄出，否則不會傳送；寄出前你可以閱讀與修改。草稿包含：",
                 {
                   "list": [
                     "錯誤訊息、代碼與技術追蹤",
@@ -736,7 +736,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "向相關資料保護主管機關申訴"
                   ]
                 },
-                "請寄信至 gm@solidarity.gg 提出請求。我們可能需要以適當方式核實你的權限，並依適用法律要求處理。",
+                "請寄信至 gm@creds.id 提出請求。我們可能需要以適當方式核實你的權限，並依適用法律要求處理。",
                 {
                   "heading": "刪除能與不能觸及的範圍"
                 },
@@ -766,7 +766,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                   "heading": "沒有 App 時"
                 },
                 "請到 creds.id/delete-account 用該帳號的 passkey 登入：網站會用你自己的金鑰執行相同的線上步驟，並清除該瀏覽器中的副本。",
-                "無論來自 App 或網站，每一個刪除請求都由帳號自己的金鑰簽署，且只在幾分鐘內有效、只能使用一次；我們絕不會只因一封 email 就刪除帳號。如果你同時失去 App 與 passkey，請寄信至 gm@solidarity.gg，我們會說明如何用復原詞簽署請求。沒有金鑰，任何人（包括我們）都無法證明帳號屬於你，因此不會刪除任何東西。",
+                "無論來自 App 或網站，每一個刪除請求都由帳號自己的金鑰簽署，且只在幾分鐘內有效、只能使用一次；我們絕不會只因一封 email 就刪除帳號。如果你同時失去 App 與 passkey，請寄信至 gm@creds.id，我們會說明如何用復原詞簽署請求。沒有金鑰，任何人（包括我們）都無法證明帳號屬於你，因此不會刪除任何東西。",
                 {
                   "heading": "會保留的內容與原因"
                 },
@@ -795,7 +795,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "id": "changes-contact",
               "title": "16. 政策變更與聯絡",
               "blocks": [
-                "我們可能隨服務變更更新本政策，生效日用於識別此版本。我們會在此發布更新，並在適用法律要求時另行通知或取得同意。政策問題與隱私請求請寄至 gm@solidarity.gg。"
+                "我們可能隨服務變更更新本政策，生效日用於識別此版本。我們會在此發布更新，並在適用法律要求時另行通知或取得同意。政策問題與隱私請求請寄至 gm@creds.id。"
               ]
             }
           ]
@@ -956,7 +956,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "id": "contact-disputes",
               "title": "13. 聯絡與爭議",
               "blocks": [
-                "問題、濫用檢舉或爭議請寄至 gm@solidarity.gg。你的權利與可使用的爭議處理機構，依適用法律決定，包括強制性的消費者保護。"
+                "問題、濫用檢舉或爭議請寄至 gm@creds.id。你的權利與可使用的爭議處理機構，依適用法律決定，包括強制性的消費者保護。"
               ]
             }
           ]

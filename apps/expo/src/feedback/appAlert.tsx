@@ -12,7 +12,7 @@
  *   • `showError({ context, message, error?, code? })` — a bottom sheet that
  *     ABSORBS the error: shows a friendly summary, a collapsible technical
  *     trace, and a primary "Send report" action that emails the trace to
- *     err@solidarity.gg (see `errorReport.ts`), plus "Copy details".
+ *     err@creds.id (see `errorReport.ts`), plus "Copy details".
  *
  * For yes/no confirmations keep using `confirmDialog` — this module is for
  * acknowledgements, multi-choice prompts, and absorbed errors.
@@ -127,7 +127,7 @@ export interface ShowErrorOptions extends ErrorReportInput {
 
 /**
  * Absorb an error into the themed report sheet instead of a native alert.
- * The sheet's primary action emails the trace to err@solidarity.gg.
+ * The sheet's primary action emails the trace to err@creds.id.
  */
 export function showError(opts: ShowErrorOptions): void {
   useAlertStore.getState().push({
