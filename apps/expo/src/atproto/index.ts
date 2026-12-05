@@ -31,7 +31,9 @@ export {
 export {
   getAtprotoSession,
   refreshAtprotoSession,
+  revokeAtprotoSession,
   signOutAtproto,
+  type AtprotoRevokeOutcome,
   startAtprotoOAuth,
   type AtprotoBrowserLauncher,
   type BrowserAuthResult,
@@ -39,9 +41,11 @@ export {
   type StartAtprotoOAuthOpts,
 } from './oauth';
 export {
+  deleteProfileRecord,
   getProfileRecord,
   putProfileRecord,
   type GetProfileRecordOptions,
+  type PdsDeleteError,
   type PdsWriteError,
   type PutProfileRecordOptions,
 } from './pds';

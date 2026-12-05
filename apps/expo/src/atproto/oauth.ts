@@ -53,15 +53,16 @@
  * `com.atproto.repo.putRecord` is task A6.2 — it will reuse this module's
  * persisted session + `dpop.ts`'s `buildDpopProof` to authenticate its own
  * PDS requests (same DPoP key, `ath` claim set from the access token).
- * `signOutAtproto()` here is a LOCAL wipe only — it does not attempt
- * server-side session/token revocation (atproto does not universally
- * advertise a revocation endpoint); this is intentionally not overstated.
+ * `signOutAtproto()` here is a LOCAL wipe only. Server-side revocation is
+ * `revokeAtprotoSession()` (account deletion), and only where the
+ * Authorization Server advertises an RFC 7009 endpoint — atproto does not
+ * require one, so "unsupported" is reported, never claimed as revoked.
  */
 import { bytesToHex, err, hexToBytes, ok, randomChallengeNonce, type Result } from '@solidarity/shared';
 
 import { ATPROTO_CLIENT_ID, ATPROTO_REDIRECT_URI, ATPROTO_SCOPE } from './clientMetadata';
 import { buildDpopProof, generateDpopKeyPair, type DpopKeyPair } from './dpop';
-import { discoverAuthServerMetadata, resolveAtprotoIdentity } from './discovery';
+import { discoverAuthServerMetadata, fetchAuthServerMetadata, resolveAtprotoIdentity } from './discovery';
 import { generatePkce } from './pkce';
 import {
   getAtprotoSessionStorage,
@@ -432,5 +433,85 @@ export async function signOutAtproto(): Promise<Result<void, string>> {
     return ok(undefined);
   } catch (e) {
     return err(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export type AtprotoRevokeOutcome =
+  /** No session on this phone. */
+  | 'nothing'
+  | 'revoked'
+  /** The Authorization Server has no revocation endpoint; the user revokes at their provider. */
+  | 'unsupported';
+
+/** RFC 7009 revoke with the session's DPoP key; any 2xx is success (unknown tokens also answer 200). */
+async function postRevoke(
+  endpoint: string,
+  token: string,
+  hint: 'refresh_token' | 'access_token',
+  dpopKeyPair: DpopKeyPair,
+  fetchImpl: typeof fetch
+): Promise<boolean> {
+  const body = new URLSearchParams({ token, token_type_hint: hint, client_id: ATPROTO_CLIENT_ID });
+  let nonce: string | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let response: Response;
+    try {
+      response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          DPoP: buildDpopProof(dpopKeyPair, { htm: 'POST', htu: endpoint, nonce }),
+        },
+        body: body.toString(),
+      });
+    } catch {
+      return false;
+    }
+    if (response.ok) return true;
+    const freshNonce = response.headers.get('DPoP-Nonce') ?? undefined;
+    let code: unknown;
+    try {
+      const parsed: unknown = await response.json();
+      code = isRecord(parsed) ? parsed['error'] : undefined;
+    } catch {
+      code = undefined;
+    }
+    if (attempt === 0 && code === 'use_dpop_nonce' && freshNonce) {
+      nonce = freshNonce;
+      continue;
+    }
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Revoke this phone's atproto grant at its Authorization Server, then drop
+ * the local session (its tokens are dead). Error strings carry no tokens.
+ */
+export async function revokeAtprotoSession(opts?: { readonly fetchImpl?: typeof fetch }): Promise<Result<AtprotoRevokeOutcome, string>> {
+  try {
+    const fetchImpl = opts?.fetchImpl ?? fetch;
+    const storage = getAtprotoSessionStorage();
+    const stored = await storage.getSession();
+    if (!stored) return ok('nothing');
+
+    const metadata = await fetchAuthServerMetadata(stored.authServerIssuer, fetchImpl);
+    if (!metadata.ok) return err('authorization server metadata unavailable');
+    const endpoint = metadata.value.revocationEndpoint;
+    if (endpoint === undefined) return ok('unsupported');
+
+    const dpopKeyPair: DpopKeyPair = { privateKey: hexToBytes(stored.dpopPrivateKeyHex), publicJwk: stored.dpopPublicJwk };
+    if (!(await postRevoke(endpoint, stored.refreshToken, 'refresh_token', dpopKeyPair, fetchImpl))) {
+      return err('refresh token revocation failed');
+    }
+    if (!(await postRevoke(endpoint, stored.accessToken, 'access_token', dpopKeyPair, fetchImpl))) {
+      return err('access token revocation failed');
+    }
+    await storage.deleteSession();
+    await storage.deletePendingFlow();
+    return ok('revoked');
+  } catch (e) {
+    return err(storageErrorMessage(e));
   }
 }

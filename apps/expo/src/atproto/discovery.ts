@@ -57,6 +57,8 @@ export interface AuthServerMetadata {
   readonly authorizationEndpoint: string;
   readonly tokenEndpoint: string;
   readonly pushedAuthorizationRequestEndpoint: string;
+  /** RFC 7009 endpoint, when the server advertises an https one. */
+  readonly revocationEndpoint?: string;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -291,7 +293,7 @@ function isHttpsUrl(value: string): boolean {
   }
 }
 
-async function fetchAuthServerMetadata(issuerOrigin: string, fetchImpl: typeof fetch): Promise<Result<AuthServerMetadata, string>> {
+export async function fetchAuthServerMetadata(issuerOrigin: string, fetchImpl: typeof fetch): Promise<Result<AuthServerMetadata, string>> {
   const result = await safeFetchJson(`${issuerOrigin}/.well-known/oauth-authorization-server`, fetchImpl);
   if (!result.ok) return result;
   if (!isRecord(result.value)) return err('Authorization Server metadata is not a JSON object');
@@ -329,11 +331,13 @@ async function fetchAuthServerMetadata(issuerOrigin: string, fetchImpl: typeof f
     return err('Authorization Server metadata code_challenge_methods_supported must include S256');
   }
 
+  const revocation = v['revocation_endpoint'];
   return ok({
     issuer: v['issuer'],
     authorizationEndpoint: v['authorization_endpoint'],
     tokenEndpoint: v['token_endpoint'],
     pushedAuthorizationRequestEndpoint: v['pushed_authorization_request_endpoint'],
+    ...(typeof revocation === 'string' && isHttpsUrl(revocation) ? { revocationEndpoint: revocation } : {}),
   });
 }
 
