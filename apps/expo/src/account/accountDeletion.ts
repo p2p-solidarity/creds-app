@@ -11,7 +11,7 @@
  * The result names steps only. Underlying errors can carry identifiers and
  * never cross into UI copy or logs.
  */
-export const ACCOUNT_DELETION_STEPS = ['nostr', 'name', 'vault', 'pro', 'local'] as const;
+export const ACCOUNT_DELETION_STEPS = ['nostr', 'name', 'vault', 'pro', 'blueskyRecord', 'blueskyAccess', 'local'] as const;
 export type AccountDeletionStep = (typeof ACCOUNT_DELETION_STEPS)[number];
 export type ServerDeletionStep = Exclude<AccountDeletionStep, 'local'>;
 
@@ -20,10 +20,16 @@ export type StepOutcome =
   /** Nothing to delete: this device never held the key that step needs. */
   | { readonly kind: 'nothing' }
   | { readonly kind: 'failed' }
-  /** Not attempted, because a server step failed (local wipe only). */
+  /**
+   * Can't be done from this phone (e.g. Bluesky access already ended, or the
+   * provider offers no revocation): the user finishes it at their provider.
+   * Not a failure — retrying can't change it, so it doesn't hold back the wipe.
+   */
+  | { readonly kind: 'manual' }
+  /** Not attempted, because another server step failed (local wipe, Bluesky access). */
   | { readonly kind: 'notRun' };
 
-export type StepRunResult = { readonly kind: 'done' } | { readonly kind: 'nothing' } | { readonly kind: 'failed' };
+export type StepRunResult = Exclude<StepOutcome, { readonly kind: 'notRun' }>;
 
 export type AccountDeletionDeps = Readonly<Record<AccountDeletionStep, () => Promise<StepRunResult>>>;
 
@@ -35,7 +41,14 @@ export type AccountDeletionResult =
       readonly steps: Readonly<Record<AccountDeletionStep, StepOutcome>>;
     };
 
-const SERVER_STEPS: readonly ServerDeletionStep[] = ['nostr', 'name', 'vault', 'pro'];
+const SERVER_STEPS: readonly ServerDeletionStep[] = ['nostr', 'name', 'vault', 'pro', 'blueskyRecord', 'blueskyAccess'];
+
+/**
+ * Revoking Bluesky access kills the token a Retry needs to delete the PDS
+ * record (and to know Bluesky was connected), so it runs only once every
+ * other server step went through.
+ */
+const RUNS_ONLY_AFTER_ALL_OTHERS: ServerDeletionStep = 'blueskyAccess';
 
 async function attempt(run: () => Promise<StepRunResult>): Promise<StepOutcome> {
   try {
@@ -54,6 +67,10 @@ export async function runAccountDeletion(
   // Sequential on purpose: the Nostr cleanup and the name erase share one
   // signing key, and a progress list that ticks in order is what the user reads.
   for (const step of SERVER_STEPS) {
+    if (step === RUNS_ONLY_AFTER_ALL_OTHERS && Object.values(steps).some((outcome) => outcome.kind === 'failed')) {
+      steps[step] = { kind: 'notRun' };
+      continue;
+    }
     onProgress?.(step, { ...steps });
     steps[step] = await attempt(deps[step]);
   }
