@@ -32,6 +32,10 @@ interface UserKeyMod {
   readonly importNsec: (nsec: string) => Promise<Res<string, string>>;
   readonly provisionFromRootMnemonic: () => Promise<Res<string, string>>;
   readonly deleteNostrKey: () => Promise<void>;
+  readonly __setLegacyKeyOwnerReaderForTesting: (reader: unknown) => void;
+  readonly pendingNostrKeyNpub: () => Promise<string | null>;
+  readonly keepPendingNostrKey: () => Promise<Res<void, string>>;
+  readonly replacePendingNostrKey: () => Promise<Res<void, string>>;
 }
 
 const [vectorA, vectorB] = derivedVectors.valid;
@@ -42,6 +46,7 @@ const rootStore = new Map<string, string>();
 const nostrStore = new Map<string, string>();
 let failNostrWrite = false;
 let failNostrDelete = false;
+let legacyOwner: 'thisRoot' | 'otherRoot' | 'unknown' = 'otherRoot';
 
 let rootKey: RootKeyMod;
 let userKey: UserKeyMod;
@@ -69,6 +74,7 @@ beforeAll(async () => {
     },
   });
   userKey.__setNostrKeyMirrorStorageForTesting({ getHasKey: () => false, setHasKey: () => {} });
+  userKey.__setLegacyKeyOwnerReaderForTesting(() => Promise.resolve(legacyOwner));
   userKey.__setNostrMnemonicRevealerForTesting(() =>
     Promise.resolve({ ok: true, value: rootStore.get('m') }),
   );
@@ -79,6 +85,7 @@ beforeEach(() => {
   nostrStore.clear();
   failNostrWrite = false;
   failNostrDelete = false;
+  legacyOwner = 'otherRoot';
   __resetLocalDataWipeBarrierForTesting();
 });
 
@@ -119,7 +126,7 @@ describe('restoring a root replaces a Nostr key that belongs to another root', (
     expect(await pubkey()).toBe(REFERENCE_PUBKEY_HEX);
   });
 
-  it('a pre-fix stale key with no root binding is replaced on restore (heals affected devices)', async () => {
+  it('an unbound key whose Page belongs to another root is replaced on restore (heals affected devices)', async () => {
     nostrStore.set('s', '67dea2ed018072d675f5415ecfaed7d2597555e202d85b3d65ea4e58d2d92ffa');
     await rootKey.importFromMnemonic(vectorB!.mnemonic);
     expect(await pubkey()).toBe(vectorB!.nostrPubkeyHex);
@@ -154,5 +161,61 @@ describe('restoring a root replaces a Nostr key that belongs to another root', (
     if (!restored.ok) {
       expect(JSON.stringify(restored.error)).not.toContain(vectorB!.mnemonic.split(' ')[0]!);
     }
+  });
+});
+
+// #29: a key imported before keys recorded their root.
+describe('an unbound imported key on root activation', () => {
+  const LEGACY = '67dea2ed018072d675f5415ecfaed7d2597555e202d85b3d65ea4e58d2d92ffa';
+
+  async function legacyPubkey(): Promise<string> {
+    nostrStore.set('s', LEGACY);
+    return (await pubkey())!;
+  }
+
+  it('is kept and bound when this root\'s Page claims it', async () => {
+    const legacy = await legacyPubkey();
+    nostrStore.set('s', LEGACY);
+    legacyOwner = 'thisRoot';
+    await rootKey.importFromMnemonic(vectorA!.mnemonic);
+    expect(await pubkey()).toBe(legacy);
+    // Bound now: a later activation of the same root keeps it without asking.
+    legacyOwner = 'unknown';
+    await rootKey.importFromMnemonic(vectorA!.mnemonic);
+    expect(await pubkey()).toBe(legacy);
+  });
+
+  it('is neither used nor replaced when ownership is unknown, until the owner keeps it', async () => {
+    const legacy = await legacyPubkey();
+    nostrStore.set('s', LEGACY);
+    legacyOwner = 'unknown';
+    await rootKey.importFromMnemonic(vectorA!.mnemonic);
+
+    const blocked = await userKey.getNostrPubkey();
+    expect(blocked).toEqual({ ok: false, error: 'nostrKeyDecisionPending' });
+    expect(await userKey.pendingNostrKeyNpub()).toMatch(/^npub1/u);
+
+    expect((await userKey.keepPendingNostrKey()).ok).toBe(true);
+    expect(await pubkey()).toBe(legacy);
+    expect(await userKey.pendingNostrKeyNpub()).toBeNull();
+  });
+
+  it('switches to the root\'s own key when the owner says it is not theirs', async () => {
+    nostrStore.set('s', LEGACY);
+    legacyOwner = 'unknown';
+    await rootKey.importFromMnemonic(vectorA!.mnemonic);
+
+    expect((await userKey.replacePendingNostrKey()).ok).toBe(true);
+    expect(await pubkey()).toBe(vectorA!.nostrPubkeyHex);
+  });
+
+  it('a key waiting for root A is never handed to root B', async () => {
+    nostrStore.set('s', LEGACY);
+    legacyOwner = 'unknown';
+    await rootKey.importFromMnemonic(vectorA!.mnemonic);
+
+    legacyOwner = 'otherRoot';
+    await rootKey.importFromMnemonic(vectorB!.mnemonic);
+    expect(await pubkey()).toBe(vectorB!.nostrPubkeyHex);
   });
 });

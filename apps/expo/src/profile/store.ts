@@ -45,6 +45,7 @@ import {
 } from '@/badges/badgeStatusCache';
 import { getRootDid, getRootSigner, type RootKeyError } from '@/identity/rootKey';
 import { publishProfile, updateKind0AlsoKnownAs, type PublishReport } from '@/nostr/publish';
+import { withActiveNostrClaim } from '@/nostr/nostrClaim';
 import { getNostrPubkey, npubEncode } from '@/nostr/userKey';
 import { canCommitLocalData, captureLocalDataEpoch } from '@/settings/localDataWipeBarrier';
 import { usePreferences } from '@/settings/preferences';
@@ -580,7 +581,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
 
     const npubResult = npubEncode(pubkeyResult.value);
     if (!npubResult.ok) return err(`publishToNostr: ${npubResult.error}`);
-    const akaEntry = `nostr:${npubResult.value}`;
+    const alsoKnownAs = withActiveNostrClaim(current.record.alsoKnownAs, npubResult.value);
 
     let record = current.record;
     let jws = current.jws;
@@ -593,10 +594,10 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     // FULL record's alsoKnownAs and ALL THREE projections are re-signed (the
     // binding is identity-level, so the shared/public projections must
     // advertise it too), inside one biometric grace window.
-    if (!record.alsoKnownAs.includes(akaEntry)) {
+    if (alsoKnownAs !== record.alsoKnownAs) {
       const candidate = {
         ...record,
-        alsoKnownAs: [...record.alsoKnownAs, akaEntry],
+        alsoKnownAs,
         updatedAt: nextUpdatedAt(record.updatedAt),
       };
       const validated = parseProfile(candidate);

@@ -56,7 +56,7 @@ import { useCredentialStore } from '@/credentials/store';
 import { useIssuerMetadataStore } from '@/credentials/issuerStore';
 import { handleDeepLink } from '@/deeplink/router';
 import { AppAlertOverlay } from '@/feedback/appAlert';
-import { ConfirmDialogOverlay } from '@/feedback/confirmDialog';
+import { confirmDialog, ConfirmDialogOverlay } from '@/feedback/confirmDialog';
 import { ToastOverlay } from '@/feedback/toast';
 import { prepareLeaveCards } from '@/contacts/leaveCardInbox';
 import { prepareRecentUpdates } from '@/contacts/recentUpdates';
@@ -64,7 +64,12 @@ import { useIdentityData } from '@/identity';
 import { installI18n } from '@/i18n';
 import { hydrateSensitiveActionPolicy } from '@/keychain';
 import { warmBadgeStatusCache } from '@/badges/badgeStatusCache';
-import { warmNostrKeyMirror } from '@/nostr/userKey';
+import {
+  keepPendingNostrKey,
+  pendingNostrKeyNpub,
+  replacePendingNostrKey,
+  warmNostrKeyMirror,
+} from '@/nostr/userKey';
 import { maybeRefreshVerifiedContacts } from '@/people/contactAutoRefresh';
 import { hydrateProfileSnapshots } from '@/people/profileSnapshots';
 import { prepareProEntitlement } from '@/pro/entitlementStore';
@@ -356,6 +361,34 @@ export default function RootLayout() {
     return () => {
       sub.remove();
     };
+  }, [hasCompletedOnboarding, ready]);
+
+  // A Nostr key imported before keys recorded their identity, that this
+  // identity's Page does not claim: it stays unused until the owner picks.
+  useEffect(() => {
+    if (!ready || !hasCompletedOnboarding) return;
+    void (async () => {
+      const npub = await pendingNostrKeyNpub();
+      if (npub === null) return;
+      const keep = await confirmDialog({
+        title: translate('nostrKeyPending.title'),
+        message: translate('nostrKeyPending.message').replace('{npub}', `${npub.slice(0, 12)}…${npub.slice(-6)}`),
+        confirmLabel: translate('nostrKeyPending.keep'),
+        cancelLabel: translate('nostrKeyPending.replace'),
+      });
+      if (!keep) {
+        // Closing the first dialog lands here too: removing the key needs its own yes.
+        const replace = await confirmDialog({
+          title: translate('nostrKeyPending.replaceTitle'),
+          message: translate('nostrKeyPending.replaceMessage'),
+          confirmLabel: translate('nostrKeyPending.replace'),
+          destructive: true,
+        });
+        if (!replace) return;
+      }
+      const done = keep ? await keepPendingNostrKey() : await replacePendingNostrKey();
+      if (!done.ok) pushToast(translate('nostrKeyPending.failed'), 'error');
+    })();
   }, [hasCompletedOnboarding, ready]);
 
   // A relay-confirmed Page publish reopens an inbox that account deletion

@@ -9,6 +9,7 @@
  *                       republished; the Page is not touched. A failure is
  *                       told once.
  */
+import { withActiveNostrClaim } from '@/nostr/nostrClaim';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import type { NostrEvent } from '@/nostr/nostrAdapter';
 import { useProfileStore } from '@/profile/store';
@@ -46,11 +47,10 @@ export async function confirmSocialClaim(event: NostrEvent): Promise<Result<Conf
   if (!verified.ok || verified.value.statement.subject !== npub.value || !verified.value.self) return err('invalidProof');
 
   const claim = verified.value.statement.claim;
-  const npubClaim = `nostr:${npub.value}`;
-  const alsoKnownAs = [...record.alsoKnownAs];
-  for (const entry of [npubClaim, claim]) if (!alsoKnownAs.includes(entry)) alsoKnownAs.push(entry);
+  const withNpub = withActiveNostrClaim(record.alsoKnownAs, npub.value);
+  const alsoKnownAs = withNpub.includes(claim) ? withNpub : [...withNpub, claim];
 
-  if (alsoKnownAs.length !== record.alsoKnownAs.length) {
+  if (alsoKnownAs !== record.alsoKnownAs) {
     const saved = await saveProfile(
       { displayName: record.displayName, bio: record.bio, links: record.links, linkVisibility },
       { alsoKnownAs },
