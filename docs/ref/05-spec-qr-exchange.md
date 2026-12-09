@@ -1,5 +1,7 @@
 # solidarity — QR 與交換統一規格（App／Web／creds 設計對齊版）
 
+> **2026-12-10 狀態（以這段為準）**：Present 是一張卡、兩種 QR 已上線（2.0.1，`docs/e2e/2026-11-05-present-share/result.md`）：線上 QR = `creds.id/name`（2.0.3 起不帶 `@`，#34），離線 QR = 已簽 fragment 網址。舊 CRD1／明文／zkProof 名片 wire 只剩**掃描端**（`scan/envelopeHandler.ts`），App 不再產生。Pear 已移除（14 §8、2026-11-04），§8-A 的 Pear lane 改由 NIP-17 取代（16）。2.0.3 起掃得到紙本名片的 vCard／MECARD QR（#38）。下面內文是 2026-08-24 的盤點，行號已過時。
+
 > 2026-08-24 · 對象：`airmeishi` 分支 `2.0.0`（HEAD `f0a9529`＋本輪修正）、`airmeishi-web` 分支 `feat/creds-design-alignment`（`b06ab7e`）、`creds-design`（CREDS.md v5 · mock v3.9）。
 > 目的：QR 的三代 wire、Nostr 交換核心、與 creds 設計（已定案 #17、§3.3、§3.5）之間的**單一對照表**。
 > 引用規則：程式碼行號以本日 HEAD 為準；與程式碼不符時以程式碼為準並回來改這裡。

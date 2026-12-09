@@ -1,6 +1,6 @@
 # 14 — Goal：死碼、凍結子系統、註解與測試清理
 
-> 2026-11-04 · 狀態：**goal 已定，尚未動 code**。來源：同日的 review（knip production 模式＋人工確認），文件清理（E）已在 `69321d85`、`f7da02dc`、`5edde8f9`、`06de0d89` 完成。
+> 2026-11-04 · 狀態：~~goal 已定，尚未動 code~~ **2026-12-10：§1–§4 已做並合併**（`docs/e2e/2026-11-04-code-cleanup/result.md`），Pear／bare-kit 已移除（§8）。來源：同日的 review（knip production 模式＋人工確認），文件清理（E）已在 `69321d85`、`f7da02dc`、`5edde8f9`、`06de0d89` 完成。
 > 範圍：`apps/expo/src`、`apps/expo/app`、`apps/expo/__tests__`、`nitro-modules/{attest,keystone}`、`packages/shared`。
 > 含安全路徑（keychain／identity／vault／passport／witness），整份屬於 **L**：分階段做，每階段結尾跑一次真的 E2E，最後 `/code-review`。
 
