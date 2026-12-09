@@ -1470,7 +1470,7 @@
   "deleteAccount.deleted.bluesky": "如果連結過 Bluesky：你 Bluesky 帳號裡的頁面副本，以及 creds 對該帳號的存取權",
   "deleteAccount.deleted.device": "這支手機上的所有資料",
   "deleteAccount.section.kept": "不會刪除",
-  "deleteAccount.kept.name": "你的名稱會保留 7 天、不連結任何人；之後別人可以註冊，打開的人會看到它已綁定到新的金鑰。你無法用舊金鑰取回",
+  "deleteAccount.kept.name": "你的名稱會保留 7 天、不連結任何人；之後任何人（包括你）都可以重新註冊，先申請先得，打開的人會看到它已綁定到新的金鑰。",
   "deleteAccount.kept.copies": "已經分享出去的名片，和別人存下的副本",
   "deleteAccount.kept.backups": "iCloud／Google 備份和復原詞，請自己刪除",
   "deleteAccount.section.subscription": "訂閱",

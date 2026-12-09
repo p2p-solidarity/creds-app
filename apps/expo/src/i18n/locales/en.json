@@ -1470,7 +1470,7 @@
   "deleteAccount.deleted.bluesky": "If you connected Bluesky: the copy of your Page in your Bluesky account, and creds' access to that account",
   "deleteAccount.deleted.device": "Everything on this phone",
   "deleteAccount.section.kept": "Won't be deleted",
-  "deleteAccount.kept.name": "Your name is kept for 7 days, linked to no one. After that someone else can register it, and people who open it see that it moved to a new key. You can't reclaim it with your old key",
+  "deleteAccount.kept.name": "Your name is kept for 7 days, linked to no one. After that anyone, including you, can register it again on a first-come basis, and people who open it see that it moved to a new key.",
   "deleteAccount.kept.copies": "Cards you already shared, and copies others saved",
   "deleteAccount.kept.backups": "iCloud / Google backups and your recovery phrase — delete those yourself",
   "deleteAccount.section.subscription": "Subscription",
