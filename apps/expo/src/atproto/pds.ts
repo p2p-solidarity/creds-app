@@ -25,6 +25,7 @@ const PROFILE_COLLECTION = 'app.solidarity.profile';
 const PROFILE_RKEY = 'self';
 const PUT_RECORD_METHOD = 'com.atproto.repo.putRecord';
 const GET_RECORD_METHOD = 'com.atproto.repo.getRecord';
+const DELETE_RECORD_METHOD = 'com.atproto.repo.deleteRecord';
 
 export type PdsWriteError =
   | 'insecureEndpoint'
@@ -67,48 +68,52 @@ function dpopKeyPair(session: PersistedAtprotoSession): DpopKeyPair {
   };
 }
 
-type PutAttempt = Result<void, 'networkError' | 'unauthorized' | 'httpError'>;
+type RepoWriteAttempt = Result<void, 'networkError' | 'unauthorized' | 'httpError'>;
 
-async function sendPutRecord(
+/** RFC 9449 §9: a resource server asks for a nonce with 401 + `WWW-Authenticate: DPoP error="use_dpop_nonce"`. */
+function wantsDpopNonce(response: Response): boolean {
+  return response.status === 401 && (response.headers.get('WWW-Authenticate') ?? '').includes('use_dpop_nonce');
+}
+
+async function sendRepoWrite(
   session: AtprotoSession,
   keyPair: DpopKeyPair,
   url: string,
-  jws: string,
+  body: Record<string, unknown>,
   fetchImpl: typeof fetch
-): Promise<PutAttempt> {
-  let proof: string;
-  try {
-    proof = buildDpopProof(keyPair, {
-      htm: 'POST',
-      htu: url,
-      accessToken: session.accessToken,
-    });
-  } catch {
-    return err('networkError');
-  }
+): Promise<RepoWriteAttempt> {
+  let nonce: string | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let proof: string;
+    try {
+      proof = buildDpopProof(keyPair, { htm: 'POST', htu: url, nonce, accessToken: session.accessToken });
+    } catch {
+      return err('networkError');
+    }
 
-  let response: Response;
-  try {
-    response = await fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        authorization: `DPoP ${session.accessToken}`,
-        'content-type': 'application/json',
-        DPoP: proof,
-      },
-      body: JSON.stringify({
-        repo: session.did,
-        collection: PROFILE_COLLECTION,
-        rkey: PROFILE_RKEY,
-        record: { jws },
-      }),
-    });
-  } catch {
-    return err('networkError');
-  }
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          authorization: `DPoP ${session.accessToken}`,
+          'content-type': 'application/json',
+          DPoP: proof,
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return err('networkError');
+    }
 
-  if (response.ok) return ok(undefined);
-  if (response.status === 401) return err('unauthorized');
+    if (response.ok) return ok(undefined);
+    const freshNonce = response.headers.get('DPoP-Nonce');
+    if (attempt === 0 && freshNonce && wantsDpopNonce(response)) {
+      nonce = freshNonce;
+      continue;
+    }
+    return err(response.status === 401 ? 'unauthorized' : 'httpError');
+  }
   return err('httpError');
 }
 
@@ -136,7 +141,8 @@ export async function putProfileRecord(
     if (!urlResult.ok) return urlResult;
     const keyPair = dpopKeyPair(stored);
     const currentSession = toPublicSession(stored);
-    const first = await sendPutRecord(currentSession, keyPair, urlResult.value, jws, fetchImpl);
+    const body = { repo: session.did, collection: PROFILE_COLLECTION, rkey: PROFILE_RKEY, record: { jws } };
+    const first = await sendRepoWrite(currentSession, keyPair, urlResult.value, body, fetchImpl);
     if (first.ok || first.error !== 'unauthorized') return first;
 
     const refresh =
@@ -148,7 +154,47 @@ export async function putProfileRecord(
       return err('sessionMismatch');
     }
 
-    return await sendPutRecord(refreshed.value, keyPair, urlResult.value, jws, fetchImpl);
+    return await sendRepoWrite(refreshed.value, keyPair, urlResult.value, body, fetchImpl);
+  } catch {
+    return err('sessionUnavailable');
+  }
+}
+
+export type PdsDeleteError =
+  | PdsWriteError
+  /** The Authorization Server refused the refresh token: this phone can no longer act on the repo. */
+  | 'sessionExpired';
+
+/**
+ * Delete this app's record from the signed-in account's repo (account
+ * deletion). `nothing` = no atproto session on this phone. deleteRecord is
+ * idempotent on the PDS, so a retry after success succeeds again.
+ */
+export async function deleteProfileRecord(
+  options: PutProfileRecordOptions = {}
+): Promise<Result<'deleted' | 'nothing', PdsDeleteError>> {
+  try {
+    const fetchImpl = options.fetchImpl ?? fetch;
+    const stored = await getAtprotoSessionStorage().getSession();
+    if (!stored) return ok('nothing');
+
+    const urlResult = xrpcUrl(stored.pdsUrl, DELETE_RECORD_METHOD);
+    if (!urlResult.ok) return urlResult;
+    const keyPair = dpopKeyPair(stored);
+    const body = { repo: stored.did, collection: PROFILE_COLLECTION, rkey: PROFILE_RKEY };
+    const first = await sendRepoWrite(toPublicSession(stored), keyPair, urlResult.value, body, fetchImpl);
+    if (first.ok) return ok('deleted');
+    if (first.error !== 'unauthorized') return first;
+
+    const refresh =
+      options.refreshSession ??
+      ((impl: typeof fetch) => refreshAtprotoSession({ fetchImpl: impl }));
+    const refreshed = await refresh(fetchImpl);
+    if (!refreshed.ok) return err(refreshed.error.includes('(invalid_grant)') ? 'sessionExpired' : 'refreshFailed');
+    if (refreshed.value.did !== stored.did || refreshed.value.pdsUrl !== stored.pdsUrl) return err('sessionMismatch');
+
+    const second = await sendRepoWrite(refreshed.value, keyPair, urlResult.value, body, fetchImpl);
+    return second.ok ? ok('deleted') : second;
   } catch {
     return err('sessionUnavailable');
   }

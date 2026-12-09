@@ -38,6 +38,10 @@ type RunState =
   | { readonly kind: 'running'; readonly current: AccountDeletionStep; readonly steps: Partial<Record<AccountDeletionStep, StepOutcome>> }
   | { readonly kind: 'incomplete'; readonly steps: Readonly<Record<AccountDeletionStep, StepOutcome>> };
 
+function needsManualStep(steps: Partial<Record<AccountDeletionStep, StepOutcome>>): boolean {
+  return Object.values(steps).some((outcome) => outcome.kind === 'manual');
+}
+
 function StepRow({ step, outcome, running }: { step: AccountDeletionStep; outcome: StepOutcome | undefined; running: boolean }) {
   const { t } = useTranslation();
   const c = useThemeColors();
@@ -46,6 +50,7 @@ function StepRow({ step, outcome, running }: { step: AccountDeletionStep; outcom
     : outcome?.kind === 'done' ? { icon: 'checkmark.circle.fill' as const, color: c.text1, label: t('deleteAccount.status.done') }
     : outcome?.kind === 'nothing' ? { icon: 'circle.dashed' as const, color: c.text3, label: t('deleteAccount.status.nothing') }
     : outcome?.kind === 'failed' ? { icon: 'xmark.circle.fill' as const, color: c.destructive, label: t('deleteAccount.status.failed') }
+    : outcome?.kind === 'manual' ? { icon: 'exclamationmark.triangle.fill' as const, color: c.text2, label: t('deleteAccount.status.manual') }
     : outcome?.kind === 'notRun' ? { icon: 'clock.fill' as const, color: c.text3, label: t('deleteAccount.status.notRun') }
     : { icon: 'circle.dashed' as const, color: c.text3, label: t('deleteAccount.status.pending') };
   return (
@@ -87,7 +92,10 @@ export function DeleteAccountScreen() {
       setRun({ kind: 'running', current, steps: done });
     });
     if (result.kind === 'deleted') {
-      appAlert({ title: t('deleteAccount.doneTitle'), message: t('deleteAccount.doneMessage') });
+      const message = needsManualStep(result.steps)
+        ? `${t('deleteAccount.manualNote')}\n\n${t('deleteAccount.doneMessage')}`
+        : t('deleteAccount.doneMessage');
+      appAlert({ title: t('deleteAccount.doneTitle'), message });
       router.replace('/onboarding');
       return;
     }
@@ -106,7 +114,7 @@ export function DeleteAccountScreen() {
         <View className="gap-6">
           <SettingsBlockSection index={0} title={t('deleteAccount.section.deleted')}>
             <View style={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10 }}>
-              {(['page', 'account', 'device'] as const).map((key) => (
+              {(['page', 'account', 'bluesky', 'device'] as const).map((key) => (
                 <ThemedText key={key} variant="bodySmall">{`• ${t(`deleteAccount.deleted.${key}`)}`}</ThemedText>
               ))}
             </View>
@@ -134,7 +142,11 @@ export function DeleteAccountScreen() {
             <SettingsBlockSection
               index={3}
               title={t('deleteAccount.section.progress')}
-              footer={run.kind === 'incomplete' ? t('deleteAccount.incompleteFooter') : undefined}
+              footer={
+                run.kind !== 'incomplete' ? undefined
+                : needsManualStep(run.steps) ? `${t('deleteAccount.incompleteFooter')} ${t('deleteAccount.manualNote')}`
+                : t('deleteAccount.incompleteFooter')
+              }
             >
               <View style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
                 {ACCOUNT_DELETION_STEPS.map((step) => (

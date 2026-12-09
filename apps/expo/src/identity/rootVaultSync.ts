@@ -479,7 +479,7 @@ export async function connectStoredRootIdentityWithNativePasskey(retryOnly = fal
   }
   return connectRootIdentityWithNativePasskey({
     mnemonic: mnemonic.value,
-    userName: 'Solidarity',
+    userName: 'creds.id',
     retryOnly,
   });
 }

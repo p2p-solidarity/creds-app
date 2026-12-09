@@ -10,6 +10,7 @@
  */
 import { buildNip98Authorization } from '@solidarity/shared';
 
+import { deleteProfileRecord, revokeAtprotoSession } from '@/atproto';
 import { createPasskeyIndexClient, listIndexedPasskeys, readStoredVaultAccess } from '@/identity/passkeyIndex';
 import { getPasskeyRegistry, type PasskeyRow } from '@/identity/passkeyRegistry';
 import { hasRootKey, signRootRequest } from '@/identity/rootKey';
@@ -31,6 +32,7 @@ import { readPublishedDmRelayListId } from '@/privateExchange/relays';
 const DONE: StepRunResult = { kind: 'done' };
 const NOTHING: StepRunResult = { kind: 'nothing' };
 const FAILED: StepRunResult = { kind: 'failed' };
+const MANUAL: StepRunResult = { kind: 'manual' };
 const REQUEST_TIMEOUT_MS = 15_000;
 
 async function send(url: string, init: RequestInit): Promise<Response | null> {
@@ -113,6 +115,34 @@ async function deleteProBinding(): Promise<StepRunResult> {
   return response?.ok === true ? DONE : FAILED;
 }
 
+/** The phone's own Page still names a Bluesky handle, so a record may sit on that PDS. */
+async function pageLinksBluesky(): Promise<boolean> {
+  const { useProfileStore } = await import('@/profile/store');
+  return useProfileStore.getState().record?.alsoKnownAs.some((alias) => alias.startsWith('at://')) === true;
+}
+
+/** `app.solidarity.profile/self` on the user's PDS (the copy of the Page written at Bluesky connect). */
+async function deleteBlueskyRecord(): Promise<StepRunResult> {
+  const result = await deleteProfileRecord();
+  if (result.ok) {
+    if (result.value === 'deleted') return DONE;
+    // No session on this phone (e.g. restored elsewhere) but the Page names a
+    // Bluesky account: this phone can't reach that repo.
+    return (await pageLinksBluesky()) ? MANUAL : NOTHING;
+  }
+  return result.error === 'sessionExpired' ? MANUAL : FAILED;
+}
+
+async function revokeBlueskyAccess(): Promise<StepRunResult> {
+  const result = await revokeAtprotoSession();
+  if (!result.ok) return FAILED;
+  switch (result.value) {
+    case 'revoked': return DONE;
+    case 'unsupported': return MANUAL;
+    case 'nothing': return (await pageLinksBluesky()) ? MANUAL : NOTHING;
+  }
+}
+
 async function wipeLocal(): Promise<StepRunResult> {
   const result = await wipeLocalDevice();
   return result.kind === 'ok' ? DONE : FAILED;
@@ -127,6 +157,8 @@ export function deleteAccountEverywhere(
       name: eraseName,
       vault: deleteVaults,
       pro: deleteProBinding,
+      blueskyRecord: deleteBlueskyRecord,
+      blueskyAccess: revokeBlueskyAccess,
       local: wipeLocal,
     },
     onProgress,

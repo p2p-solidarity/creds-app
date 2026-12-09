@@ -8,7 +8,7 @@ const ok = (): Promise<StepRunResult> => Promise.resolve({ kind: 'done' });
 
 function deps(overrides: Partial<AccountDeletionDeps>, localCalls: { n: number }): AccountDeletionDeps {
   return {
-    nostr: ok, name: ok, vault: ok, pro: ok,
+    nostr: ok, name: ok, vault: ok, pro: ok, blueskyRecord: ok, blueskyAccess: ok,
     local: () => { localCalls.n += 1; return ok(); },
     ...overrides,
   };
@@ -35,6 +35,22 @@ describe('runAccountDeletion', () => {
     expect(local.n).toBe(1);
     const failedWipe = await runAccountDeletion(deps({ local: () => Promise.resolve({ kind: 'failed' }) }, local));
     expect(failedWipe).toMatchObject({ kind: 'incomplete', failed: ['local'] });
+  });
+
+  test('revokes Bluesky access only after every other server step, so a Retry can still delete the PDS record', async () => {
+    const local = { n: 0 };
+    let revoked = 0;
+    const revoke = (): Promise<StepRunResult> => { revoked += 1; return ok(); };
+    const failed = await runAccountDeletion(deps({ blueskyRecord: () => Promise.resolve({ kind: 'failed' }), blueskyAccess: revoke }, local));
+    expect(failed).toMatchObject({ kind: 'incomplete', failed: ['blueskyRecord'] });
+    expect(failed.steps.blueskyAccess).toEqual({ kind: 'notRun' });
+    const otherFailed = await runAccountDeletion(deps({ name: () => Promise.reject(new Error('x')), blueskyAccess: revoke }, local));
+    expect(otherFailed.steps.blueskyAccess).toEqual({ kind: 'notRun' });
+    expect(revoked).toBe(0);
+    // A step only the user can finish at their provider does not hold back the wipe.
+    const manual = await runAccountDeletion(deps({ blueskyRecord: () => Promise.resolve({ kind: 'manual' }), blueskyAccess: revoke }, local));
+    expect(manual.kind).toBe('deleted');
+    expect(revoked).toBe(1);
   });
 });
 

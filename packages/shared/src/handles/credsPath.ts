@@ -45,6 +45,22 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   // Platforms a Page shows badges for, and the resolver scheme names.
   'twitter', 'github', 'telegram', 'bluesky', 'bsky', 'youtube', 'spotify', 'instagram', 'threads',
   'tiktok', 'linkedin', 'facebook', 'apple', 'google', 'atproto', 'ens', 'dns',
+  // Singular/short forms of legal and site pages (`terms`, `docs` were reserved, `term`, `tos` were not).
+  'term', 'tos', 'tou', 'eula', 'faqs', 'gdpr', 'ccpa', 'cookie', 'imprint', 'trust', 'safety',
+  'changelog', 'releases', 'roadmap', 'guide', 'guides', 'doc', 'document', 'documents', 'tutorial',
+  'news', 'career', 'apply', 'join', 'invite', 'invites', 'referral', 'editor', 'tool', 'tools',
+  'notification', 'notifications', 'message', 'messages', 'chat', 'mypage', 'setting', 'upload', 'file',
+  'image', 'cred', 'credential', 'apis', 'apps', 'web', 'ads', 'rest', 'rpc', 'wss',
+  // Commerce and plan words: look like offers or officials.
+  'shop', 'store', 'buy', 'order', 'orders', 'premium', 'plus', 'free', 'paid', 'vip',
+  'ceo', 'cto', 'cfo', 'coo', 'founder', 'owner', 'owners', 'employee',
+  // More impersonation and privileged-account words.
+  'admins', 'administrators', 'moderators', 'internal', 'secure', 'service', 'services', 'default',
+  'sudo', 'superuser', 'master', 'cert', 'ssl', 'tls', 'dnssec', 'whois', 'ssh', 'webmail', 'mailer', 'email',
+  'anon', 'guest', 'unknown', 'beta', 'preview', 'sandbox', 'prod', 'production', 'tmp', 'testing', 'tests',
+  // More platform and AI-vendor names.
+  'discord', 'whatsapp', 'wechat', 'mastodon', 'reddit', 'twitch', 'amazon', 'microsoft', 'paypal',
+  'stripe', 'coinbase', 'binance', 'openai', 'anthropic', 'claude',
 ]);
 
 export type CredsPathSegment =
