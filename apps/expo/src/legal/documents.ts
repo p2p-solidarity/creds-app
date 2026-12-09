@@ -6,7 +6,7 @@
 /* eslint-disable max-lines -- generated, one file on purpose */
 import type { LegalDocuments } from './types';
 
-export const LEGAL_EFFECTIVE_DATE = "2026-12-05";
+export const LEGAL_EFFECTIVE_DATE = "2026-12-09";
 export const LEGAL_CONTACT_EMAIL = "gm@creds.id";
 
 export const LEGAL_DOCUMENTS: LegalDocuments = {
@@ -532,14 +532,15 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "unlink every creds.id name your key holds, clear its Relays and redirects, and delete the directory log entries signed by your key;",
                     "delete every Root Vault record in your owner index, including those of Passkeys added on the Website;",
                     "delete the binding between your creds Pro purchase and your Identity;",
+                    "in version 2.0.2 or later, use the Bluesky session on your phone to delete the copy of your Page in your PDS and revoke the App’s Bluesky authorization. If your Page links to Bluesky and this phone has no session, both steps require your action in Bluesky. You also need to delete the copy yourself if your Bluesky sign-in on this phone has expired, and revoke access yourself if your provider does not support revocation;",
                     "finally, erase your Identity Keys, cards, contacts, credentials, settings, files, caches and Bluesky session from the phone, and attempt to delete the Recovery Phrase synchronized through iCloud Keychain."
                   ]
                 },
-                "If an online step fails, the App tells you which one, keeps your keys and data and lets you try again; it reports the account as deleted only after every step has succeeded. Steps with nothing to delete are marked as such.",
+                "If an online step fails, the App tells you which one, keeps your keys and data and lets you try again. Steps with nothing to delete are marked as such. If no online step fails and the App finishes clearing its data from your phone, it reports the account as deleted and tells you if you still need to complete a step in Bluesky.",
                 {
                   "heading": "On the Website"
                 },
-                "Go to creds.id/delete-account and sign in with a Passkey of the account. The Website runs the same online steps with your keys, then clears your drafts, pending uploads, Private Exchange records and session from that browser. It cannot erase data on your phone, and it does not clear your language and theme preferences or data an older version left in IndexedDB; clear the site data in your browser to remove them.",
+                "Go to creds.id/delete-account and sign in with a Passkey of the account. The Website uses your keys to run the Nostr, Name Directory, Root Vault and creds Pro purchase binding steps above. It includes your inbox Relay list only if the latest list it finds matches the one this browser published and recorded for your account. Any Bluesky cleanup is handled through your Bluesky provider. The Website then clears your drafts, pending uploads, Private Exchange records and session from that browser. It cannot erase data on your phone, and it does not clear your language and theme preferences or data an older version left in IndexedDB; clear the site data in your browser to remove them.",
                 {
                   "heading": "How deletion requests are verified"
                 },
@@ -552,7 +553,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "Your former name stays in the Name Directory as a record linked to no key, and no one can register it for 7 days. After that, any key, including your original key, can register it under the general rules without priority, and the public history of the name shows that it has been bound again.",
                     "Relays are operated by others, and we cannot guarantee that they act on deletion requests. Copies already obtained by visitors, apps, caches or people you shared information with cannot be recalled.",
                     "Request logs are kept for a limited period under our hosting provider’s settings.",
-                    "Deletion does not revoke the App’s access to your Bluesky account or delete the copy of your Page in your PDS; handle these with your Bluesky provider.",
+                    "If you delete your account on the Website, in an App version earlier than 2.0.2 or on a phone without a Bluesky session, any existing Page copy in your PDS and any remaining App authorization stay in place. In these cases, or if the App directs you to Bluesky for either step, contact your Bluesky provider to remove any remaining Page copy or revoke any remaining authorization.",
                     "Backups in your iCloud Drive or Google Drive, a Recovery Phrase you wrote down or exported, and Passkeys held by your passkey provider remain under your control; remove them there.",
                     "Emails exchanged with us are not deleted by this process; ask us if you want them deleted."
                   ]
@@ -886,7 +887,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "blocks": [
                 "The Services interact with Third-Party Services, including Relays; Bluesky and the AT Protocol network; passkey providers; app stores; Apple’s App Attest service; iCloud and Google Drive; domain-name and Ethereum Name Service resolvers; credential issuers and verifiers that you choose to use; and the websites and accounts that you link to, check or import. Each operates under its own terms and privacy practices, which you are responsible for complying with when you use it through the Services.",
                 "We do not control Third-Party Services and are not responsible for their availability, content or security or for how they handle your information. They may change, restrict or discontinue access, or retain copies of your Content, independently of us. A link to or integration with a Third-Party Service is not an endorsement. This section does not limit any responsibility that we have under applicable law for our own acts or omissions.",
-                "If you connect a Bluesky account, you authorize the App to act on that account within the permissions that you grant when signing in, including writing your signed Page to your data server. You can revoke that authorization through Bluesky or your data server’s provider; deleting your creds account does not revoke it."
+                "If you connect a Bluesky account, you authorize the App to act on that account within the permissions that you grant when signing in, including writing your signed Page to your data server. You can revoke that authorization through Bluesky or your data server’s provider. When you delete your creds account in App version 2.0.2 or later, the App uses the Bluesky session on your phone to delete the copy of your Page from your data server and revoke its authorization where your provider supports revocation. Section 22 of the Privacy Policy explains when you need to complete either step yourself."
               ]
             },
             {
@@ -962,7 +963,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 {
                   "heading": "Ending your use"
                 },
-                "You may stop using the Services at any time and can delete your account in the App or on the Website; the Privacy Policy describes the deletion process and its limits. Stopping use, uninstalling the App or removing a Page does not by itself erase data on your device, in the Name Directory or Root Vault, in cloud backups or on Relays. Deleting your account does not cancel a creds Pro subscription, revoke a Bluesky authorization or delete copies of your Page on your Bluesky data server; you need to do these things with the relevant service.",
+                "You may stop using the Services at any time and can delete your account in the App or on the Website; the Privacy Policy describes the deletion process and its limits. Stopping use, uninstalling the App or removing a Page does not by itself erase data on your device, in the Name Directory or Root Vault, in cloud backups or on Relays. If you have a creds Pro subscription, cancel it separately in your App Store or Google Play subscription settings. Whether your Bluesky authorization is revoked and the copy of your Page is deleted from your Bluesky data server depends on where and how you delete your account. See section 22 of the Privacy Policy.",
                 {
                   "heading": "Survival"
                 },
@@ -1563,14 +1564,15 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "解除您的金鑰所持有之所有 creds.id 名稱之連結，清除其中繼站及轉址設定，並刪除以您的金鑰簽署之名稱目錄操作紀錄；",
                     "刪除您擁有者索引中之所有 Root Vault 紀錄，包括於本網站新增之通行密鑰之紀錄；",
                     "刪除您的 creds Pro 購買與您身分間之綁定；",
+                    "自 2.0.2 版起，使用您手機上之 Bluesky 工作階段刪除您 PDS 中之頁面副本，並撤銷本 App 之 Bluesky 授權。如您的頁面連結 Bluesky 帳號，而此手機上沒有 Bluesky 工作階段，兩項步驟均須由您至 Bluesky 自行處理。如此手機上之 Bluesky 登入已失效，您須自行刪除頁面副本；如服務提供者不支援撤銷授權，您須自行撤銷；",
                     "最後，清除手機上之身分金鑰、名片、聯絡人、憑證、設定、檔案、快取及 Bluesky 工作階段，並嘗試刪除經 iCloud Keychain 同步之復原助記詞。"
                   ]
                 },
-                "如任一線上步驟失敗，本 App 會告知是哪一步驟，保留您的金鑰及資料，並讓您重試；所有步驟均成功後，始會顯示帳號已刪除。無資料可刪除之步驟，會標示為無項目。",
+                "如任一線上步驟失敗，本 App 會告知是哪一步驟，保留您的金鑰及資料，並讓您重試。無資料可刪除之步驟，會標示為無項目。如無線上步驟失敗，且本 App 已清除其在您手機上之資料，即會顯示帳號已刪除，並於仍有步驟須自行處理時，提示您前往 Bluesky。",
                 {
                   "heading": "於本網站刪除"
                 },
-                "請前往 creds.id/delete-account，並以該帳號之通行密鑰登入。本網站會以您的金鑰執行相同之線上步驟，再清除該瀏覽器中之草稿、待上傳項目、私密交換紀錄及登入狀態。本網站無法清除您手機上之資料，亦不會清除語言與主題偏好或舊版網站留在 IndexedDB 中之資料；請清除瀏覽器中之網站資料以移除之。",
+                "請前往 creds.id/delete-account，並以該帳號之通行密鑰登入。本網站會以您的金鑰執行上述 Nostr、名稱目錄、Root Vault 及 creds Pro 購買綁定之處理步驟。收件中繼站清單僅於查得之最新清單與此瀏覽器為該帳號發布並記錄之清單相符時，一併處理。Bluesky 相關步驟須透過您的 Bluesky 服務提供者辦理。本網站隨後清除該瀏覽器中之草稿、待上傳項目、私密交換紀錄及登入狀態。本網站無法清除您手機上之資料，亦不會清除語言與主題偏好或舊版網站留在 IndexedDB 中之資料；請清除瀏覽器中之網站資料以移除之。",
                 {
                   "heading": "刪除請求之驗證"
                 },
@@ -1583,7 +1585,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "您原有之名稱，會以不連結任何金鑰之紀錄留存於名稱目錄，7 天內任何人均不得註冊。其後任何金鑰（包括您原本之金鑰）均得依一般規則註冊，並無優先權；該名稱之公開歷程會顯示其曾重新綁定。",
                     "中繼站由他人營運，我們無法保證其會依刪除請求處理。訪客、應用程式、快取或您曾分享資訊之對象已取得之副本，無法收回。",
                     "請求紀錄依主機服務供應商之設定保存一段有限期間。",
-                    "刪除帳號不會撤銷本 App 對您 Bluesky 帳號之存取權限，亦不會刪除您 PDS 中之頁面副本；請向您的 Bluesky 服務提供者處理。",
+                    "如您於本網站、使用本 App 2.0.2 以前之版本，或在沒有 Bluesky 工作階段之手機上刪除帳號，您 PDS 中現有之頁面副本及本 App 尚未撤銷之授權均會保留。於上述情形，或本 App 提示您前往 Bluesky 處理任一步驟時，請洽您的 Bluesky 服務提供者，刪除仍保留之頁面副本或撤銷仍有效之授權。",
                     "您 iCloud Drive 或 Google Drive 中之備份、您抄寫或匯出之復原助記詞，以及通行密鑰供應商保存之通行密鑰，均由您控制；請於各該處移除。",
                     "您與我們往來之電子郵件，不會因此流程而刪除；如需刪除，請與我們聯絡。"
                   ]
@@ -1917,7 +1919,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "blocks": [
                 "本服務會與第三方服務互動，包括：中繼站；Bluesky 及 AT Protocol 網路；通行密鑰供應商；應用程式商店；Apple 之 App Attest 服務；iCloud 及 Google Drive；網域名稱及以太坊名稱服務（ENS）解析服務；您選擇使用之憑證發行者及驗證者；以及您連結、查驗或匯入之網站與帳號。各第三方服務均依其自身之條款及隱私權做法營運，您透過本服務使用時，應負責遵守該等條款。",
                 "我們不控制第三方服務，對其可用性、內容、安全性或其處理您資訊之方式，概不負責。第三方服務可能獨立於我們變更、限制或終止存取，或保留您內容之副本。連結至或整合第三方服務，不代表我們為其背書。本條不限制我們依適用法律就自身作為或不作為應負之責任。",
-                "如您連結 Bluesky 帳號，即授權 App 於您登入時同意之權限範圍內代表該帳號行事，包括將您已簽署之頁面寫入您的資料伺服器。您可透過 Bluesky 或您資料伺服器之供應商撤銷該授權；刪除 creds 帳號不會撤銷該授權。"
+                "如您連結 Bluesky 帳號，即授權 App 於您登入時同意之權限範圍內代表該帳號行事，包括將您已簽署之頁面寫入您的資料伺服器。您可透過 Bluesky 或您資料伺服器之供應商撤銷該授權。如您於本 App 2.0.2 或更新版本刪除 creds 帳號，本 App 會使用您手機上之 Bluesky 工作階段刪除您資料伺服器上之頁面副本，並於供應商支援時撤銷本 App 之授權。須由您自行處理任一步驟之情形，詳見隱私權政策第 22 節。"
               ]
             },
             {
@@ -1993,7 +1995,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 {
                   "heading": "停止使用"
                 },
-                "您得隨時停止使用本服務，並可於 App 或本網站刪除帳號；刪除流程及其限制，詳見隱私權政策。停止使用、移除 App 或移除頁面，本身並不會清除您裝置上、名稱目錄或 Root Vault 中、雲端備份內或中繼站上之資料。刪除帳號不會取消 creds Pro 訂閱、撤銷 Bluesky 授權，或刪除您 Bluesky 資料伺服器上之頁面副本；前述事項須向相關服務辦理。",
+                "您得隨時停止使用本服務，並可於 App 或本網站刪除帳號；刪除流程及其限制，詳見隱私權政策。停止使用、移除 App 或移除頁面，本身並不會清除您裝置上、名稱目錄或 Root Vault 中、雲端備份內或中繼站上之資料。如您訂閱 creds Pro，請另於 App Store 或 Google Play 之訂閱設定中取消。Bluesky 授權是否一併撤銷，以及您 Bluesky 資料伺服器上之頁面副本是否一併刪除，取決於您於何處及以何種方式刪除帳號。詳見隱私權政策第 22 節。",
                 {
                   "heading": "條款之存續"
                 },
