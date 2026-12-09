@@ -4,7 +4,7 @@
  * The app "absorbs" errors instead of letting a raw `CKError` / `Error.message`
  * leak through a native `Alert`. When something fails, we show a themed sheet
  * (see `appAlert.tsx`) whose primary action composes an email to
- * `err@solidarity.gg` carrying the technical trace — so a user can report a
+ * `err@creds.id` carrying the technical trace — so a user can report a
  * production failure in one tap and we get the context to fix it.
  *
  * Privacy (Solidarity Rule — no PII logs): a report contains ONLY the error
@@ -19,7 +19,7 @@ import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 /** Destination inbox for absorbed error reports. */
-export const ERROR_REPORT_EMAIL = 'err@solidarity.gg';
+export const ERROR_REPORT_EMAIL = 'err@creds.id';
 
 /** mailto bodies must stay well under platform URL limits; trim the trace. */
 const MAX_MAILTO_DETAIL = 1500;

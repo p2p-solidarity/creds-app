@@ -155,7 +155,7 @@ function BackupSettings() {
     } catch (err) {
       // Absorb the failure into our themed report sheet — no raw CKError in
       // a native UIAlertController, no duplicate toast. The sheet's "Send
-      // report" mails the trace to err@solidarity.gg.
+      // report" mails the trace to err@creds.id.
       showError({
         context: 'Backup › Back Up Now',
         summary: t('backup.failedSummary', { cloud }),
