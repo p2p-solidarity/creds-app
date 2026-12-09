@@ -3,7 +3,7 @@
  *
  * Steps:
  *   1. Decode the VC JWT header → extract `kid` (DID URL fragment).
- *   2. Resolve `kid` to a JWK (did:key for now; DID method registry comes later).
+ *   2. Resolve the issuer to a JWK: did:key, or did:web through the guarded fetch.
  *   3. Verify signature with verifyJwtEs256.
  *   4. Sanity-check claims: `iss`, `nbf`, `exp`, `aud` if provided.
  *
@@ -13,9 +13,11 @@
 import {
   decodeJwtUnsafe,
   resolveDidKey,
+  type PageFetch,
   type PublicKeyJWK,
   verifyJwtEs256,
 } from '@solidarity/shared';
+import { resolveDidWebJwk } from '@/oidc/didWeb';
 import {
   parseSdJwt,
   reconstructSdJwtClaims,
@@ -35,6 +37,13 @@ export interface VerifyOptions {
   readonly expectedAud?: string;
   /** Optional clock override (test-only). */
   readonly now?: number;
+  /** did:web document fetch (test seam); defaults to the guarded public fetch. */
+  readonly fetchPage?: PageFetch;
+}
+
+async function guardedFetch(): Promise<PageFetch> {
+  const [{ fetch }, { createPublicPageFetch }] = await Promise.all([import('expo/fetch'), import('@/profile/httpsOwnership')]);
+  return createPublicPageFetch(fetch);
 }
 
 interface VcClaims {
@@ -78,9 +87,12 @@ function checkAud(claims: TimedAudClaims, expectedAud?: string): void {
   }
 }
 
-async function resolveIssuerJwk(iss: string): Promise<PublicKeyJWK> {
+async function resolveIssuerJwk(iss: string, kid?: string, fetchPage?: PageFetch): Promise<PublicKeyJWK> {
   if (iss.startsWith('did:key:')) {
     return resolveDidKey(iss);
+  }
+  if (iss.startsWith('did:web:')) {
+    return resolveDidWebJwk(iss, kid, fetchPage ?? (await guardedFetch()));
   }
   throw new Error(`unsupported issuer DID method: ${iss}`);
 }
@@ -109,7 +121,7 @@ export async function verifyVcJwt(
   const iss = issuerPayload.iss ?? header.kid?.split('#')[0];
   if (!iss) throw new Error('VC has no issuer (iss / kid)');
 
-  const jwk = await resolveIssuerJwk(iss);
+  const jwk = await resolveIssuerJwk(iss, header.kid, opts.fetchPage);
   verifyJwtEs256<VcClaims>(issuerSegment, jwk);
 
   let claims: VcClaims = issuerPayload;
@@ -169,7 +181,9 @@ export async function verifyVpToken(
   const holder = payload.iss ?? header.kid?.split('#')[0];
   if (!holder) throw new Error('VP has no holder (iss / kid)');
 
-  const jwk = await resolveIssuerJwk(holder);
+  // The holder is a phone's own did:key; only issuers may be did:web.
+  if (!holder.startsWith('did:key:')) throw new Error(`unsupported holder DID method: ${holder}`);
+  const jwk = resolveDidKey(holder);
   verifyJwtEs256<VpClaims>(vpJwt, jwk);
 
   const now = opts.now ?? Math.floor(Date.now() / 1000);
@@ -184,7 +198,7 @@ export async function verifyVpToken(
   for (const vc of vcJwts) {
     // verifyVcJwt throws if a single embedded credential fails — the whole
     // presentation is then rejected (fail closed).
-    const verified = await verifyVcJwt(vc, { now: opts.now });
+    const verified = await verifyVcJwt(vc, { now: opts.now, ...(opts.fetchPage === undefined ? {} : { fetchPage: opts.fetchPage }) });
     // HOLDER BINDING: an embedded VC must be bound to the SAME holder that
     // signed the outer VP (`verified.holderDid`, from the VC's own
     // `sub`/`credentialSubject.id`, must equal `holder`, the VP's own
