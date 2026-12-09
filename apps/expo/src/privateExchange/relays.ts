@@ -23,7 +23,10 @@ import { DEFAULT_RELAYS, fetchLatestEvent, publishToRelays } from '@/nostr/publi
 import { getNostrPubkey, signNostrEvent } from '@/nostr/userKey';
 import { getMmkv } from '@/storage/mmkv';
 
-export const DM_RELAYS: readonly string[] = ['wss://nos.lol', 'wss://relay.primal.net'];
+import { DM_RELAYS, decideOwnDmRelays } from './ownDmRelays';
+
+export { DM_RELAYS };
+
 const LOOKUP_RELAYS: readonly string[] = [...new Set([...DEFAULT_RELAYS, ...DM_RELAYS])];
 const LOOKUP_TIMEOUT_MS = 6000;
 const PUBLISHED_LIST_KEY = 'privateExchange:dmRelayList:v1';
@@ -56,50 +59,62 @@ export function readPublishedDmRelayListId(): string | null {
 
 let ownListInFlight: Promise<readonly string[]> | null = null;
 /** Keyed by npub hex: a local wipe can bring a different key in the same process. */
-let ownList: { readonly hex: string; readonly relays: readonly string[] } | null = null;
+let ownList: { readonly hex: string; readonly relays: readonly string[]; readonly closed: boolean } | null = null;
 
 /**
  * Make sure others can reach us, and return the relays to read our inbox from.
  * Publishes `DM_RELAYS` as our 10050 only after every relay confirmed "none"; an existing
  * list (maybe set in another client) is kept and read from.
+ *
+ * An empty list is a closed inbox (account deletion writes one). It stays
+ * closed, except with `reopen` — passed only after this key published its
+ * Page again — when a fully read, empty latest list is replaced by `DM_RELAYS`.
  */
-export function ensureOwnDmRelays(): Promise<readonly string[]> {
-  ownListInFlight ??= (async () => {
-    try {
-      const me = await getNostrPubkey();
-      if (!me.ok) return DM_RELAYS;
-      if (ownList?.hex === me.value) return ownList.relays;
-      const filter: NostrFilter = { kinds: [KIND_DM_RELAYS], authors: [me.value], limit: 1 };
-      let lookup = await collectEvents(LOOKUP_RELAYS, filter, LOOKUP_TIMEOUT_MS);
-      // A relay's first dial of a cold process often drops (damus); one retry.
-      if (!lookup.complete && lookup.events.length === 0) lookup = await collectEvents(LOOKUP_RELAYS, filter, LOOKUP_TIMEOUT_MS);
-      const latest = lookup.events
-        .filter((e) => e.pubkey === me.value)
-        .reduce<NostrEvent | null>((best, e) => (best === null || e.created_at > best.created_at ? e : best), null);
-      if (latest !== null) {
-        ownList = { hex: me.value, relays: [...new Set([...parseDmRelayList(latest), ...DM_RELAYS])] };
-        return ownList.relays;
-      }
-      // Writing over a list we could not fully read might replace one set in
-      // another client, so publish only when every relay answered "none".
-      if (!lookup.complete) return DM_RELAYS;
-      const signed = await signNostrEvent(buildDmRelayListEvent(DM_RELAYS));
-      if (!signed.ok) return DM_RELAYS;
-      const report = await publishToRelays(signed.value, LOOKUP_RELAYS, publishEvent);
-      if (report.acceptedCount > 0) {
-        try {
-          getMmkv().set(PUBLISHED_LIST_KEY, signed.value.id);
-        } catch {
-          // Without the id, deletion leaves this list alone — harmless.
-        }
-        ownList = { hex: me.value, relays: DM_RELAYS };
-      }
-      return DM_RELAYS;
-    } finally {
-      ownListInFlight = null;
-    }
+export function ensureOwnDmRelays(options: { readonly reopen?: boolean } = {}): Promise<readonly string[]> {
+  const reopen = options.reopen === true;
+  if (!reopen && ownListInFlight !== null) return ownListInFlight;
+  const previous = ownListInFlight;
+  const run = (async () => {
+    // A reopen waits for a plain check already running, then decides on its own read.
+    if (previous !== null) await previous.catch(() => undefined);
+    return checkOwnDmRelays(reopen);
   })();
-  return ownListInFlight;
+  ownListInFlight = run;
+  void run.finally(() => {
+    if (ownListInFlight === run) ownListInFlight = null;
+  }).catch(() => undefined);
+  return run;
+}
+
+async function checkOwnDmRelays(reopen: boolean): Promise<readonly string[]> {
+  const me = await getNostrPubkey();
+  if (!me.ok) return DM_RELAYS;
+  if (!reopen && ownList?.hex === me.value) return ownList.relays;
+  const filter: NostrFilter = { kinds: [KIND_DM_RELAYS], authors: [me.value], limit: 1 };
+  let lookup = await collectEvents(LOOKUP_RELAYS, filter, LOOKUP_TIMEOUT_MS);
+  // A relay's first dial of a cold process often drops (damus); one retry.
+  if (!lookup.complete && lookup.events.length === 0) lookup = await collectEvents(LOOKUP_RELAYS, filter, LOOKUP_TIMEOUT_MS);
+  const latest = lookup.events
+    .filter((e) => e.pubkey === me.value)
+    .reduce<NostrEvent | null>((best, e) => (best === null || e.created_at > best.created_at ? e : best), null);
+  const decision = decideOwnDmRelays(latest, lookup.complete, reopen);
+  if (decision.kind === 'unknown') return DM_RELAYS;
+  if (decision.kind === 'use') {
+    ownList = { hex: me.value, relays: decision.relays, closed: decision.closed };
+    return ownList.relays;
+  }
+  const signed = await signNostrEvent(buildDmRelayListEvent(DM_RELAYS));
+  if (!signed.ok) return DM_RELAYS;
+  const report = await publishToRelays(signed.value, LOOKUP_RELAYS, publishEvent);
+  if (report.acceptedCount > 0) {
+    try {
+      getMmkv().set(PUBLISHED_LIST_KEY, signed.value.id);
+    } catch {
+      // Without the id, deletion leaves this list alone — harmless.
+    }
+    ownList = { hex: me.value, relays: DM_RELAYS, closed: false };
+  }
+  return DM_RELAYS;
 }
 
 export type DeliverFailure = 'recipientNotReady' | 'unreachable' | 'notDelivered';

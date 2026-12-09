@@ -70,7 +70,7 @@ import { hydrateProfileSnapshots } from '@/people/profileSnapshots';
 import { prepareProEntitlement } from '@/pro/entitlementStore';
 import { initProPurchases } from '@/pro/purchases';
 import { capabilities } from '@/platform/distribution';
-import { hydrateProfile } from '@/profile/store';
+import { hydrateProfile, useProfileStore } from '@/profile/store';
 import { pushToast } from '@/feedback/toast';
 import { translate } from '@/i18n';
 import { renewDueProofs } from '@/socialProof/flow';
@@ -357,6 +357,19 @@ export default function RootLayout() {
       sub.remove();
     };
   }, [hasCompletedOnboarding, ready]);
+
+  // A relay-confirmed Page publish reopens an inbox that account deletion
+  // closed (empty kind 10050) for this same key; launch alone never does.
+  useEffect(
+    () =>
+      useProfileStore.subscribe((state, prev) => {
+        // prev.record null = boot hydration, not a publish.
+        if (prev.record !== null && state.nostrPublishedJws !== null && state.nostrPublishedJws !== prev.nostrPublishedJws) {
+          void ensureOwnDmRelays({ reopen: true }).catch(() => undefined);
+        }
+      }),
+    []
+  );
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
