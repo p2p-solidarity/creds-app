@@ -60,10 +60,10 @@ export function buildProfileShareModel(
     offlineUrl: `${PROFILE_PAGE_URL}${fragment.fragment}`,
     // A username is exposed only after the caller's directory + kind-0
     // readiness gate. Never append the long offline JWS to the public URL.
-    // Shared and printed as the bare `creds.id/name` (15 §6 P2).
+    // Shared, printed and encoded as the bare `creds.id/name` (15 §6, #34).
     usernameUrl: validUsername ? publicNameUrl(validUsername) : null,
     usernameDisplayUrl: validUsername ? publicNameUrl(validUsername) : null,
-    usernameQrUrl: validUsername ? `${PROFILE_PAGE_ORIGIN}/@${validUsername}` : null,
+    usernameQrUrl: validUsername ? publicNameUrl(validUsername) : null,
     shortUrl: nostrClaim ? `${PROFILE_PAGE_URL}${nostrClaim}` : null,
     oversize: fragment.oversize,
   };

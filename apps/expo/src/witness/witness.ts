@@ -45,7 +45,7 @@ import { dropDeviceKey, signWithDeviceKey, type DeviceKeyFailure } from './devic
  */
 export const fetchPublicPage: PageFetch = createPublicPageFetch(expoFetch);
 
-/** Tier 4: does `target`'s public page name `creds.id/@<name>` right now, fetched by this phone? */
+/** Tier 4: does `target`'s public page name `creds.id/<name>` (or the older `creds.id/@<name>`) right now, fetched by this phone? */
 export function checkOnThisPhone(target: SocialTarget, name: string): Promise<Result<void, MarkerCheckFailure>> {
   return checkSocialMarker(target, name, fetchPublicPage);
 }

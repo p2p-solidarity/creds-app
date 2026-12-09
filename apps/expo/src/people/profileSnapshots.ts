@@ -136,7 +136,7 @@ export interface VerifiedSnapshot {
    *  unset. Never shown as part of the person's signed Page. */
   readonly phone: string | null;
   readonly email: string | null;
-  /** The creds.id name (`gimmy` for creds.id/@gimmy) this phone last
+  /** The creds.id name (`gimmy` for creds.id/gimmy) this phone last
    *  checked both ways for this Page — the name directory points at the
    *  Page's Nostr key and the key's profile names it back. Device-owned like
    *  `note`; null when unknown or the last check said it no longer holds. */
