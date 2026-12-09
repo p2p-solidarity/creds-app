@@ -458,8 +458,9 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "Rate-limit counters for name registration and recovery: cleared about 60 seconds after the last request.",
                     "Root Vault records: until you remove the Passkey or delete your account (for older records, see section 9).",
                     "creds Pro purchase bindings: until you delete your account or remove the binding; each license is valid for up to 7 days.",
+                    "Notary queue: for each subscriber who uses the Notary, the DID, Nostr public key, creds.id name, the links to re-check and the license expiry; deleted at the first scheduled check after the license expires (checks run about every 30 days).",
                     "Cached resources: for the periods listed in section 15.",
-                    "Request logs: for a limited period under our hosting provider’s settings.",
+                    "Request logs: 7 days for our API services on Cloudflare; the Notary keeps none; other request data is processed by our hosting provider under its own settings.",
                     "Emails and error reports: as long as needed to handle them, and afterwards only as needed for security, record-keeping and legal obligations."
                   ]
                 },
@@ -1490,8 +1491,9 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                     "名稱註冊及復原之請求頻率計數器：於最後一次請求約 60 秒後清除。",
                     "Root Vault 紀錄：保存至您移除該通行密鑰或刪除帳號為止（較舊紀錄見第 9 節）。",
                     "creds Pro 購買綁定：保存至您刪除帳號或解除綁定為止；每份授權之有效期間最長 7 天。",
+                    "Notary 排程資料：使用 Notary 之訂閱者之 DID、Nostr 公鑰、creds.id 名稱、待重新查驗之連結及授權到期時間；於授權到期後之首次排程查驗時刪除（查驗約每 30 日一次）。",
                     "快取資源：依第 15 節所列期間。",
-                    "請求紀錄：依主機服務供應商之設定保存一段有限期間。",
+                    "請求紀錄：我們於 Cloudflare 上之 API 服務保存 7 天；Notary 不保存請求紀錄；其他請求資料由主機服務供應商依其設定處理。",
                     "電子郵件及錯誤回報：於處理所需期間內保存，其後僅於安全、紀錄保存及法定義務所需範圍內保存。"
                   ]
                 },
