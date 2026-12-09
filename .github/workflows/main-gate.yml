@@ -1,0 +1,21 @@
+name: Main gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+jobs:
+  version-branch-only:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only X.Y.Z version branches may merge into main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "$HEAD_REF" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version branch $HEAD_REF -> main: allowed."
+          else
+            echo "::error::'$HEAD_REF' is not a version branch. Open this PR into the current X.Y.Z branch instead; only X.Y.Z branches merge into main."
+            exit 1
+          fi
