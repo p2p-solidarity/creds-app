@@ -18,7 +18,17 @@ import {
   type Result,
 } from '@solidarity/shared';
 
-import { eventMatchesFilter, publishEvent, subscribeEvents, type NostrEvent, type NostrFilter, type SubscriptionHandle } from '@/nostr/nostrAdapter';
+import {
+  eventMatchesFilter,
+  openSubscription,
+  publishEvent,
+  subscribeEvents,
+  type NostrEvent,
+  type NostrFilter,
+  type RelayAuthSigner,
+  type SubscribeOptions,
+  type SubscriptionHandle,
+} from '@/nostr/nostrAdapter';
 import { DEFAULT_RELAYS, fetchLatestEvent, publishToRelays } from '@/nostr/publish';
 import { getNostrPubkey, signNostrEvent } from '@/nostr/userKey';
 import { getMmkv } from '@/storage/mmkv';
@@ -137,7 +147,12 @@ export interface CollectedEvents {
 }
 
 /** Every event matching `filter` across `relays`, plus whether any relay reached EOSE. */
-export function collectEvents(relays: readonly string[], filter: NostrFilter, timeoutMs = 6000): Promise<CollectedEvents> {
+export function collectEvents(
+  relays: readonly string[],
+  filter: NostrFilter,
+  timeoutMs = 6000,
+  options: SubscribeOptions = {}
+): Promise<CollectedEvents> {
   return new Promise((resolve) => {
     const found = new Map<string, NostrEvent>();
     const handles: SubscriptionHandle[] = [];
@@ -165,16 +180,36 @@ export function collectEvents(relays: readonly string[], filter: NostrFilter, ti
     if (relays.length === 0) finish();
     relays.forEach((relay, index) => {
       handles.push(
-        subscribeEvents(
+        openSubscription(
           relay,
           filter,
-          (event) => {
-            if (eventMatchesFilter(event, filter)) found.set(event.id, event);
+          {
+            onEvent: (event) => {
+              if (eventMatchesFilter(event, filter)) found.set(event.id, event);
+            },
+            onEose: () => { settle(index, true); },
+            onError: () => { settle(index, false); },
           },
-          () => { settle(index, true); },
-          () => { settle(index, false); }
+          options
         )
       );
     });
   });
 }
+
+/**
+ * NIP-42 answer for reading our own inbox: kind 22242 naming the relay and its
+ * challenge, signed with our Nostr key. It tells that relay which key is
+ * reading — which the `#p` filter already does.
+ */
+export const inboxAuth: RelayAuthSigner = async (relay, challenge) => {
+  const signed = await signNostrEvent({
+    kind: 22242,
+    tags: [
+      ['relay', relay],
+      ['challenge', challenge],
+    ],
+    content: '',
+  });
+  return signed.ok ? signed.value : null;
+};
