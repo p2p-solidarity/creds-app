@@ -150,6 +150,7 @@ export default function RootLayout() {
   const receivedVerification = useReceivedCard((s) => s.verificationStatus);
   const receivedSource = useReceivedCard((s) => s.source);
   const receivedSealedRoute = useReceivedCard((s) => s.sealedRoute);
+  const receivedNotes = useReceivedCard((s) => s.notes);
   const receivedNostrPointer = useReceivedCard((s) => s.nostrPointer);
   const dismissReceived = useReceivedCard((s) => s.dismiss);
   const upsertContact = useContactStore((s) => s.upsert);
@@ -427,6 +428,7 @@ export default function RootLayout() {
                 verificationStatus={receivedVerification}
                 source={receivedSource}
                 sealedRoute={receivedSealedRoute}
+                notes={receivedNotes}
                 nostrPointer={receivedNostrPointer}
                 onSave={async (contact) => {
                   await upsertContact(contact);

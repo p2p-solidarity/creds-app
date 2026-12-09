@@ -2,9 +2,7 @@
  * Minimal vCard 3.0 writer. Used
  * only for FILE sharing (`shareVCard` → OS share sheet / AirDrop as a
  * .vcf importable into iOS Contacts / Google Contacts) — it is never
- * rendered into a QR, and the scanner has no vCard parser
- * (`scan/envelopeHandler.ts` routes `BEGIN:VCARD` to raw). See
- * docs/ref/05-spec-qr-exchange.md §6-2.
+ * rendered into a QR. Scanning someone else's vCard QR is `scan/contactQr.ts`.
  */
 import type { BusinessCard } from '@solidarity/shared';
 

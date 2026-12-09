@@ -25,6 +25,7 @@ import {
 } from '@solidarity/shared';
 
 import { verifyCrd1Wire } from '@/cards/crd1Envelope';
+import { contactQrToCard, isContactQr } from '@/scan/contactQr';
 import { hasAppSchemePrefix } from '@/deeplink/appScheme';
 import { EVIDENCE_PACK_TYP } from '@/cards/evidencePack';
 import {
@@ -51,6 +52,10 @@ export interface ScanOutcome {
   readonly sealedRoute?: string;
   readonly oidcPayload?: string;
   readonly errorMessage?: string;
+  /** i18n key for a specific user-facing error; the screen shows a generic one otherwise. */
+  readonly errorKey?: string;
+  /** Free text that came with a contact QR, kept as the contact's notes. */
+  readonly notes?: string;
   /**
    * Sender's Nostr subscription pointer, present ONLY when it arrived
    * inside cryptographically verified claims (CRD1 / signature-valid JWT /
@@ -81,9 +86,11 @@ export async function handleScannedPayload(payload: string): Promise<ScanOutcome
     return { kind: 'unknown' };
   }
 
-  // vCard — no parser exists yet; fall through to raw routing.
-  if (payload.startsWith('BEGIN:VCARD')) {
-    return { kind: 'unknown' };
+  // A paper business card's vCard / MECARD: an unverified card to preview.
+  if (isContactQr(payload)) {
+    const contact = contactQrToCard(payload);
+    if (!contact.ok) return { kind: 'error', errorMessage: 'contactQr', errorKey: contact.error === 'tooLarge' ? 'scan.contactQrTooLarge' : 'scan.contactQrInvalid' };
+    return { kind: 'card', card: contact.card, verificationStatus: 'Unverified', ...(contact.notes === undefined ? {} : { notes: contact.notes }) };
   }
 
   // CRD1 evidence pack / card share — COSE_Sign1 wire, verified in full
