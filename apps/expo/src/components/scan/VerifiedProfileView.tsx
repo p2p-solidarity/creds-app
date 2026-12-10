@@ -16,6 +16,7 @@ import { View } from 'react-native';
 import { handleBadgeViewModel } from '@/badges/handleBadgeDisplay';
 import { PageLivePreview } from '@/components/me/PageLivePreview';
 import { ChipBase } from '@/components/people/personDetailSupport';
+import { SelfCheckSection } from '@/components/scan/SelfCheckSection';
 import { WitnessSection } from '@/components/scan/WitnessSection';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedSurface, ThemedText } from '@/components/themed';
@@ -66,6 +67,7 @@ export function VerifiedProfileView({ record, handleBinding, username = null }: 
           ) : null}
         </View>
         <WitnessSection record={record} />
+        <SelfCheckSection record={record} />
       </ThemedSurface>
     </View>
   );

@@ -30,6 +30,8 @@
  *                 (request/response) + fail-closed verify
  *   deviceproof/  App Attest + Android Key Attestation verifiers and p2p
  *                 witness statements (docs/ref/10 §3.11)
+ *   selfCheck/  Page claims anyone can check themselves (dns, github gist,
+ *               mastodon), fetch injected
  *   socialProof/  social-link page checks + platform rules
  */
 export * from './badges';
@@ -57,4 +59,5 @@ export * from './vault';
 export * from './vc';
 export * from './vcf';
 export * from './webSign';
+export * from './selfCheck';
 export * from './socialProof';
