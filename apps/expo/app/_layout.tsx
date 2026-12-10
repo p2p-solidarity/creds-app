@@ -84,6 +84,7 @@ import { dropRetiredPassportZkData } from '@/passport/retiredZkData';
 import { ensureOwnDmRelays } from '@/privateExchange/relays';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { hydrateSocialProofs } from '@/socialProof/store';
+import { retryPendingPublicPagePublish } from '@/nip05/backgroundPublish';
 import { hydratePreferences, usePreferences } from '@/settings/preferences';
 import { runLegacyWipeOnce } from '@/settings/legacyWipe';
 import { initMmkv, ManifestStorage } from '@/storage';
@@ -351,6 +352,7 @@ export default function RootLayout() {
         if (failed.length > 0) pushToast(translate('socialProof.renewFailed'), 'error');
       });
       void renewPassportStatement(DEFAULT_RELAYS);
+      retryPendingPublicPagePublish();
       // Others can only send us NIP-17 messages once our kind 10050 is up;
       // waiting for the People tab left people unreachable.
       void ensureOwnDmRelays().catch(() => undefined);
