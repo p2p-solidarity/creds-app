@@ -7,7 +7,7 @@ import {
   disclosureError,
   type DisclosureError,
   selectSdJwtDisclosures,
-} from '@/credentials/selectiveDisclosure';
+} from '@solidarity/shared';
 import type { StoredCredential } from '@/credentials/store';
 import type { ProvableClaimEntity } from '@/identity/entities';
 import {

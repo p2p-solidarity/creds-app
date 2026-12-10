@@ -8,6 +8,8 @@
  *   identity/   DID:key derivation, JWK encoding, ad-hoc ES256 JWT sign/verify
  *   qr/         sqc1 chunked-QR codec + reassembler
  *   vault/      Shamir SSS over GF(256)
+ *   vc/         VC / SD-JWT / VP verification (did:key, did:web via an
+ *               injected fetch) and the private credential answer check
  *   vcf/        vCard 3.0/4.0 parser used by the contact importer
  *
  * Top-level primitives (single file, no subsystem folder):
@@ -52,6 +54,7 @@ export * from './rootVault';
 export * from './sakura';
 export * from './types';
 export * from './vault';
+export * from './vc';
 export * from './vcf';
 export * from './webSign';
 export * from './socialProof';

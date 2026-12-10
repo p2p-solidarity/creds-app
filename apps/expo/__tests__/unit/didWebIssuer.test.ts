@@ -14,7 +14,7 @@ import {
   type PageFetch,
 } from '@solidarity/shared';
 
-import { didWebDocumentUrl } from '../../src/oidc/didWeb';
+import { didWebDocumentUrl } from '@solidarity/shared';
 import { verifyVcJwt } from '../../src/oidc/proofVerifier';
 import { createPublicPageFetch } from '../../src/profile/httpsOwnership';
 

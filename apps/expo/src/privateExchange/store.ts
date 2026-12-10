@@ -9,7 +9,7 @@
  */
 import type { PassportChipState, PassportClaimValues, PassportRequestClaim } from '@solidarity/shared';
 
-import type { VerifiedCredentialAnswer } from './credentialAnswer';
+import type { VerifiedCredentialAnswer } from '@solidarity/shared';
 import { create } from 'zustand';
 
 import { getProfileSnapshot } from '@/people/profileSnapshots';

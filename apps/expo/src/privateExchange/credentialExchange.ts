@@ -28,7 +28,7 @@ import {
   classifyCredentialFormat,
   decodeSdDisclosure,
   parseSdJwt,
-} from '@/credentials/selectiveDisclosure';
+} from '@solidarity/shared';
 import { useCredentialStore, type StoredCredential } from '@/credentials/store';
 import { translate } from '@/i18n';
 import type { ProvableClaimEntity } from '@/identity/entities';

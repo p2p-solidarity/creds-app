@@ -1,12 +1,6 @@
 export { parseOidcRequest, type ParsedOidcRequest } from './parseAuthRequest';
-export {
-  verifyVcJwt,
-  verifyVpToken,
-  type TrustLevel,
-  type VerifiedVc,
-  type VerifiedVp,
-  type VerifyOptions,
-} from './proofVerifier';
+export { verifyVcJwt, verifyVpToken } from './proofVerifier';
+export type { TrustLevel, VerifiedVc, VerifiedVp, VerifyOptions } from '@solidarity/shared';
 export { oidcError, type OidcError, type OidcErrorCode } from './errors';
 export {
   requestToken,
