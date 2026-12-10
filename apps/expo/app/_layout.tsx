@@ -66,6 +66,7 @@ import { hydrateSensitiveActionPolicy } from '@/keychain';
 import { warmBadgeStatusCache } from '@/badges/badgeStatusCache';
 import {
   keepPendingNostrKey,
+  onNostrKeyPending,
   pendingNostrKeyNpub,
   replacePendingNostrKey,
   warmNostrKeyMirror,
@@ -139,6 +140,38 @@ function warnBoot(message: string, error?: unknown): void {
     return;
   }
   console.warn(`${BOOT_LOG_PREFIX} ${message}`, error);
+}
+
+let decidingPendingKey = false;
+
+/** One keep/replace question at a time; nothing to ask when no key is pending. */
+async function decidePendingNostrKey(): Promise<void> {
+  if (decidingPendingKey) return;
+  decidingPendingKey = true;
+  try {
+    const npub = await pendingNostrKeyNpub();
+    if (npub === null) return;
+    const keep = await confirmDialog({
+      title: translate('nostrKeyPending.title'),
+      message: translate('nostrKeyPending.message').replace('{npub}', `${npub.slice(0, 12)}…${npub.slice(-6)}`),
+      confirmLabel: translate('nostrKeyPending.keep'),
+      cancelLabel: translate('nostrKeyPending.replace'),
+    });
+    if (!keep) {
+      // Closing the first dialog lands here too: removing the key needs its own yes.
+      const replace = await confirmDialog({
+        title: translate('nostrKeyPending.replaceTitle'),
+        message: translate('nostrKeyPending.replaceMessage'),
+        confirmLabel: translate('nostrKeyPending.replace'),
+        destructive: true,
+      });
+      if (!replace) return;
+    }
+    const done = keep ? await keepPendingNostrKey() : await replacePendingNostrKey();
+    if (!done.ok) pushToast(translate('nostrKeyPending.failed'), 'error');
+  } finally {
+    decidingPendingKey = false;
+  }
 }
 
 export default function RootLayout() {
@@ -370,30 +403,12 @@ export default function RootLayout() {
 
   // A Nostr key imported before keys recorded their identity, that this
   // identity's Page does not claim: it stays unused until the owner picks.
+  // Asked at launch and again whenever a root import sets a key aside
+  // mid-session (Settings › identity import), not only after a restart.
   useEffect(() => {
     if (!ready || !hasCompletedOnboarding) return;
-    void (async () => {
-      const npub = await pendingNostrKeyNpub();
-      if (npub === null) return;
-      const keep = await confirmDialog({
-        title: translate('nostrKeyPending.title'),
-        message: translate('nostrKeyPending.message').replace('{npub}', `${npub.slice(0, 12)}…${npub.slice(-6)}`),
-        confirmLabel: translate('nostrKeyPending.keep'),
-        cancelLabel: translate('nostrKeyPending.replace'),
-      });
-      if (!keep) {
-        // Closing the first dialog lands here too: removing the key needs its own yes.
-        const replace = await confirmDialog({
-          title: translate('nostrKeyPending.replaceTitle'),
-          message: translate('nostrKeyPending.replaceMessage'),
-          confirmLabel: translate('nostrKeyPending.replace'),
-          destructive: true,
-        });
-        if (!replace) return;
-      }
-      const done = keep ? await keepPendingNostrKey() : await replacePendingNostrKey();
-      if (!done.ok) pushToast(translate('nostrKeyPending.failed'), 'error');
-    })();
+    void decidePendingNostrKey();
+    return onNostrKeyPending(() => { void decidePendingNostrKey(); });
   }, [hasCompletedOnboarding, ready]);
 
   // A relay-confirmed Page publish reopens an inbox that account deletion

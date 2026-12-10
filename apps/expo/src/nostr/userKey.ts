@@ -581,7 +581,10 @@ async function reconcileAtEpoch(
       } catch {
         // Can't record the decision: fall through and replace, as before.
       }
-      if (await storedValueIs(value)) return ok(undefined);
+      if (await storedValueIs(value)) {
+        if (owner !== 'thisRoot') notifyPendingKey();
+        return ok(undefined);
+      }
     }
   }
 
@@ -627,6 +630,22 @@ async function storedValueIs(value: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+const pendingListeners = new Set<() => void>();
+
+function notifyPendingKey(): void {
+  for (const listener of pendingListeners) listener();
+}
+
+/**
+ * Called when a key is set aside for the owner's decision mid-session (a root
+ * imported in Settings), so the keep/replace question is asked now — until it
+ * is answered, publishing and DMs refuse with `nostrKeyDecisionPending`.
+ */
+export function onNostrKeyPending(listener: () => void): () => void {
+  pendingListeners.add(listener);
+  return () => { pendingListeners.delete(listener); };
 }
 
 /** The npub of a key waiting for the active root's decision, if any. */
