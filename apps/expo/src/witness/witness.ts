@@ -36,6 +36,7 @@ import { NIP05_SERVICE_ORIGIN } from '@/nip05/client';
 import { createPublicPageFetch } from '@/profile/httpsOwnership';
 
 import { dropDeviceKey, signWithDeviceKey, type DeviceKeyFailure } from './deviceKey';
+import { viewerDeviceTrust } from './deviceTrust';
 
 /**
  * Pages served to a phone. The host comes from someone else's Page, so every
@@ -172,30 +173,56 @@ export function summarizeWitnessEvents(
   return new Map(
     page.claims.map((claim) => [
       claim,
-      summarizeWitnesses(events, { subject: page.subject, claim, name: page.name }, CREDS_DEVICE_TRUST, now),
+      summarizeWitnesses(events, { subject: page.subject, claim, name: page.name }, viewerDeviceTrust(), now),
     ]),
   );
 }
 
 /**
- * The creds.id name a Page's npub holds: its kind-0 `nip05` must say
- * `name@creds.id` AND creds.id's directory must map that name back to the
- * npub (NIP-05). Null when either side doesn't answer or they disagree.
+ * What creds.id says about a Page's npub. Its kind-0 `nip05` must say
+ * `name@creds.id` AND the directory must map that name back to the npub
+ * (NIP-05). `unreachable` is kept apart from `none`: a directory outage must
+ * never read as "this Page has no name" (audit 2026-12-10 V5). `reboundAt`
+ * is set when the name changed hands (recovery, or an erased name claimed
+ * again): a marker `creds.id/<name>` on a social profile may then have been
+ * left by the previous holder (V6).
  */
-export async function resolveCredsName(npubHex: string, relays: readonly string[]): Promise<string | null> {
+export type CredsNameLookup =
+  | { readonly kind: 'name'; readonly name: string; readonly reboundAt: number | null }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'unreachable'; readonly claimed: string };
+
+async function fetchReboundAt(name: string): Promise<number | null> {
+  try {
+    const res = await fetch(`${NIP05_SERVICE_ORIGIN}/id/history?name=${name}`);
+    if (!res.ok) return null;
+    const body = (await res.json()) as { rebindGeneration?: unknown; reboundAt?: unknown };
+    return typeof body.rebindGeneration === 'number' && body.rebindGeneration > 0 && typeof body.reboundAt === 'number'
+      ? body.reboundAt
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveCredsName(npubHex: string, relays: readonly string[]): Promise<CredsNameLookup> {
   const kind0 = await fetchKind0FromRelays(npubHex, relays);
   const content = kind0?.contentJson;
   const nip05 = typeof content === 'object' && content !== null ? (content as Record<string, unknown>)['nip05'] : undefined;
-  if (typeof nip05 !== 'string') return null;
+  if (typeof nip05 !== 'string') return { kind: 'none' };
   const m = /^([a-z0-9]{3,30})@creds\.id$/u.exec(nip05.toLowerCase());
   const name = m?.[1];
-  if (name === undefined) return null;
+  if (name === undefined) return { kind: 'none' };
   try {
-    const res = await fetch(`${NIP05_SERVICE_ORIGIN}/.well-known/nostr.json?name=${name}`);
-    if (!res.ok) return null;
+    const [res, reboundAt] = await Promise.all([
+      fetch(`${NIP05_SERVICE_ORIGIN}/.well-known/nostr.json?name=${name}`),
+      fetchReboundAt(name),
+    ]);
+    if (res.status === 404) return { kind: 'none' };
+    if (!res.ok) return { kind: 'unreachable', claimed: name };
     const body = (await res.json()) as { names?: Record<string, unknown> };
-    return body.names?.[name] === npubHex ? name : null;
+    return body.names?.[name] === npubHex ? { kind: 'name', name, reboundAt } : { kind: 'none' };
   } catch {
-    return null;
+    return { kind: 'unreachable', claimed: name };
   }
 }

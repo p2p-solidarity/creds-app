@@ -10,8 +10,8 @@ import type { PublicPageNamePublishResult } from './workflow';
  * not held on a spinner while relays answer (measured 2026-10-29: ~25 s, most
  * of it waiting on a relay that times out). The outcome lands in the same
  * preferences Settings › Username writes; `publishing` is the in-flight flag
- * the Ready step shows. A killed app simply leaves the Page unpublished, which
- * Settings › Username republishes.
+ * the Ready step shows. A transient failure (or a killed app) is retried on
+ * the next foreground by `retryPendingPublicPagePublish`.
  */
 export const usePublicPagePublish = create<{ readonly publishing: boolean }>(() => ({
   publishing: false,
@@ -64,4 +64,33 @@ function applyPublishResult(published: PublicPageNamePublishResult): void {
       setPreference('publicPagePublishError', published.reason);
       break;
   }
+}
+
+/** Failures a later attempt can fix on its own (network, relays, server). */
+const RETRYABLE = new Set([
+  'directory_unreachable',
+  'server_error',
+  'rate_limited',
+  'profile_publish_failed',
+  'kind0_publish_failed',
+]);
+const RETRY_MIN_INTERVAL_MS = 5 * 60_000;
+let lastRetryAt = 0;
+
+/**
+ * Foreground retry of a name/Page publish that failed for a transient reason
+ * — onboarding offline, a relay or creds.id outage, an app killed mid-publish
+ * (audit 2026-12-10 R1). Without it the name stayed unregistered until the
+ * user found Settings › Username, and could be taken meanwhile. Taken names,
+ * rename cooldowns and bad requests wait for the user instead.
+ */
+export function retryPendingPublicPagePublish(nowMs = Date.now()): void {
+  const prefs = usePreferences.getState();
+  const name = prefs.publicPageUsername;
+  if (!prefs.hasCompletedOnboarding || name.length === 0 || inFlight) return;
+  if (prefs.publicPageBindingReady && prefs.publicPageRegisteredUsername === name) return;
+  if (prefs.publicPagePublishError !== '' && !RETRYABLE.has(prefs.publicPagePublishError)) return;
+  if (nowMs - lastRetryAt < RETRY_MIN_INTERVAL_MS) return;
+  lastRetryAt = nowMs;
+  void startPublicPagePublish(name);
 }

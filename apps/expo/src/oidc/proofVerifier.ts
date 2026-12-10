@@ -54,7 +54,6 @@ interface VcClaims {
   readonly nbf?: number;
   readonly exp?: number;
   readonly vc?: { readonly credentialSubject?: { readonly id?: string } };
-  readonly trustLevel?: TrustLevel;
 }
 
 interface TimedAudClaims {
@@ -63,10 +62,12 @@ interface TimedAudClaims {
   readonly exp?: number;
 }
 
-function inferTrust(claims: VcClaims): TrustLevel {
-  if (claims.trustLevel) return claims.trustLevel;
-  if (claims.iss?.startsWith('did:web:')) return 'L2';
-  if (claims.iss?.startsWith('did:key:')) return 'L1';
+/**
+ * A verified signature says who issued a VC, not that the issuer is anyone to
+ * trust; and a claim inside the VC can never raise its own level. Until an
+ * issuer trust list exists every wallet VC is L1 (audit 2026-12-10 V2).
+ */
+function inferTrust(): TrustLevel {
   return 'L1';
 }
 
@@ -141,7 +142,7 @@ export async function verifyVcJwt(
   return {
     issuerDid: iss,
     holderDid: claims.sub ?? claims.vc?.credentialSubject?.id ?? null,
-    trustLevel: inferTrust(claims),
+    trustLevel: inferTrust(),
     claims: claims as unknown as Record<string, unknown>,
   };
 }

@@ -22,13 +22,17 @@ export async function recoverOwnPage(): Promise<void> {
   const did = await getRootDid();
   if (!npub.ok || !did.ok) return;
 
-  const [name, page] = await Promise.all([
+  const [lookup, page] = await Promise.all([
     resolveCredsName(pubkey.value, DEFAULT_RELAYS),
     resolveProfileByNpub(npub.value),
   ]);
-  if (name === null || page.kind !== 'verified' || page.record.did !== did.value) {
-    return;
-  }
+  if (page.kind !== 'verified' || page.record.did !== did.value) return;
+  // No name at all: the Page alone is not worth a write — onboarding picks a
+  // name and saves the Page with it. Directory down: the Page still comes
+  // back (it is ours, verified on relays), and the name the kind-0 claims is
+  // kept as unconfirmed so the publish retry re-registers it once creds.id
+  // answers (audit 2026-12-10 C11).
+  if (lookup.kind === 'none') return;
 
   const { record } = page;
   const saved = await useProfileStore.getState().saveProfile(
@@ -49,6 +53,13 @@ export async function recoverOwnPage(): Promise<void> {
   await useProfileStore.getState().publishToNostr(DEFAULT_RELAYS);
 
   const setPref = usePreferences.getState().set;
+  if (lookup.kind === 'unreachable') {
+    setPref('publicPageUsername', lookup.claimed);
+    setPref('publicPageBindingReady', false);
+    setPref('publicPagePublishError', 'directory_unreachable');
+    return;
+  }
+  const { name } = lookup;
   setPref('publicPageUsername', name);
   setPref('publicPageRegisteredUsername', name);
   // resolveCredsName checked both halves (directory → npub, kind-0 → name),

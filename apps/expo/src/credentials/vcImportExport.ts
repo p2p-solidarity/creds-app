@@ -6,7 +6,7 @@ import {
 } from '@solidarity/shared';
 
 import { parseSdJwt } from './selectiveDisclosure';
-import type { StoredCredential, TrustLevel } from './store';
+import type { StoredCredential } from './store';
 
 export const VC_EXPORT_FILENAME = 'creds_vcs.json';
 
@@ -138,10 +138,10 @@ export function storedCredentialFromJwt(
     title: credentialTitle(type, subject),
     issuerDid,
     holderDid,
-    // An unverified import must never carry a real trust level — it has not
-    // been cryptographically checked, so it floors at L1 and is tagged so the
-    // presentation path can refuse it.
-    trustLevel: verified ? trustLevelFor(type, issuerDid) : 'L1',
+    // An imported file is never more than L1: anyone can sign a VC with a
+    // fresh did:key and call it a passport (audit 2026-12-10 V1). Unverified
+    // ones are also tagged so the presentation path can refuse them.
+    trustLevel: 'L1',
     rawJwt,
     issuedAt: new Date((issuedAtSec ?? Math.round(now.getTime() / 1000)) * 1000),
     ...(payload.exp ? { expiresAt: new Date(payload.exp * 1000) } : {}),
@@ -235,12 +235,6 @@ function credentialTitle(
     default:
       return 'Verifiable Credential';
   }
-}
-
-function trustLevelFor(type: string, issuerDid: string): TrustLevel {
-  if (type === 'passport' || /gov|passport/iu.test(issuerDid)) return 'L3';
-  if (type === 'student' || type === 'group_membership' || type === 'social_graph') return 'L2';
-  return 'L1';
 }
 
 function metadataTagsFor(issuerDid: string): readonly string[] {

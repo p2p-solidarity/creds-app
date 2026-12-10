@@ -47,6 +47,8 @@ function isOwnedRow(value: unknown): value is OwnedRow {
     && (row['meta'] === null || typeof row['meta'] === 'string');
 }
 
+const INDEX_REQUEST_TIMEOUT_MS = 15_000;
+
 export function createPasskeyIndexClient(
   fetchImpl: FetchLike = fetch,
   origin = ROOT_VAULT_ORIGIN,
@@ -54,10 +56,16 @@ export function createPasskeyIndexClient(
 ) {
   const auth = (secret: Uint8Array) => ({ authorization: `Bearer ${base64UrlEncode(secret)}`, accept: 'application/json' });
   const send = async (path: string, init: RequestInit): Promise<Result<Response, PasskeyIndexError>> => {
+    // A hung creds.id must not hold Settings › Passkeys or account deletion
+    // on a spinner forever (audit 2026-12-10).
+    const controller = new AbortController();
+    const timer = setTimeout(() => { controller.abort(); }, INDEX_REQUEST_TIMEOUT_MS);
     try {
-      return { ok: true, value: await fetchImpl(`${origin}${path}`, init) };
+      return { ok: true, value: await fetchImpl(`${origin}${path}`, { ...init, signal: controller.signal }) };
     } catch (error) {
       return { ok: false, error: { kind: 'networkFailed', detail: error instanceof Error ? error.message.slice(0, 200) : undefined } };
+    } finally {
+      clearTimeout(timer);
     }
   };
   const mutation = async (path: string, init: RequestInit): Promise<Result<void, PasskeyIndexError>> => {

@@ -31,6 +31,7 @@ import {
   signNostrEventWithScalar,
   socialTargetForClaim,
   verifyCompact,
+  verifyNostrEvent,
   verifyProLicense,
   type NostrEvent,
   type PageFetch,
@@ -107,6 +108,59 @@ async function publishTo(relay: string, event: NostrEvent): Promise<boolean> {
   }
 }
 
+/**
+ * The social claims on the owner's newest Page on the relays (kind 30078,
+ * `d=solidarity.profile`, content = the root-signed record), so a batch only
+ * witnesses what the Page claims NOW — not what it claimed when queued
+ * (audit 2026-12-10 C4). Null when no relay answered with a valid Page.
+ */
+async function latestPageClaims(subjectHex: string, did: string): Promise<readonly string[] | null> {
+  const events = (await Promise.all(RELAYS.map((r) => readFrom(r, subjectHex)))).flat();
+  const newest = events
+    .filter((e) => e.pubkey === subjectHex && verifyNostrEvent(e))
+    .sort((a, b) => b.created_at - a.created_at)[0];
+  if (newest === undefined) return null;
+  try {
+    if (!verifyCompact(newest.content, did).ok) return null;
+    const record = parseProfile(decodeJwtUnsafe(newest.content).payload);
+    if (!record.ok || record.value.did !== did) return null;
+    return record.value.alsoKnownAs.filter((c) => socialTargetForClaim(c) !== null);
+  } catch {
+    return null;
+  }
+}
+
+/** One REQ for the owner's Page events on one relay; resolves on EOSE or after 5 s. */
+async function readFrom(relay: string, authorHex: string): Promise<NostrEvent[]> {
+  try {
+    const res = await fetch(relay.replace(/^wss:/u, 'https:'), { headers: { Upgrade: 'websocket' } });
+    const ws = res.webSocket;
+    if (ws === null) return [];
+    ws.accept();
+    const found: NostrEvent[] = [];
+    return await new Promise<NostrEvent[]>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        ws.close();
+        resolve(found);
+      };
+      const timer = setTimeout(done, 5000);
+      ws.addEventListener('message', (m) => {
+        try {
+          const msg = JSON.parse(String(m.data)) as unknown[];
+          if (msg[0] === 'EVENT' && msg[1] === 'page' && typeof msg[2] === 'object' && msg[2] !== null) found.push(msg[2] as NostrEvent);
+          if (msg[0] === 'EOSE' && msg[1] === 'page') done();
+        } catch {
+          // ignore other frames
+        }
+      });
+      ws.send(JSON.stringify(['REQ', 'page', { kinds: [30078], authors: [authorHex], '#d': ['solidarity.profile'], limit: 5 }]));
+    });
+  } catch {
+    return [];
+  }
+}
+
 export class Notary extends DurableObject<Env> {
   override async fetch(req: Request): Promise<Response> {
     let body: { page?: unknown; license?: unknown; name?: unknown };
@@ -156,10 +210,18 @@ export class Notary extends DurableObject<Env> {
 
     let checked = 0;
     let witnessed = 0;
+    // Every outbound round — a license renewal (whatever it returns) or a
+    // live-Page/directory read — spends the batch budget, so a creds-api
+    // outage can't turn one hourly run into thousands of sequential requests.
+    let spent = 0;
     for (const [key, entry] of await this.ctx.storage.list<Queued>({ prefix: 'q:' })) {
-      if (checked >= MAX_PER_BATCH) break;
+      if (spent >= MAX_PER_BATCH) break;
       if (entry.dueAt > now) continue;
-      const prepared = await prepareDueEntry(entry, now, (did) => this.renewLicense(did, scalar), (jws, did) => {
+      const renew = (did: string): Promise<RenewOutcome> => {
+        spent += 1;
+        return this.renewLicense(did, scalar);
+      };
+      const prepared = await prepareDueEntry(entry, now, renew, (jws, did) => {
         const license = verifyProLicense(jws, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: now, sub: did });
         return license.ok ? license.value.exp : null;
       });
@@ -169,8 +231,30 @@ export class Notary extends DurableObject<Env> {
       }
       if (prepared.kind === 'later') continue;
       const current = prepared.entry;
+      const subjectHex = npubToHex(current.subject);
+      if (!subjectHex.ok) {
+        await this.ctx.storage.delete(key);
+        continue;
+      }
+      if (spent >= MAX_PER_BATCH) {
+        // Out of budget right after a renewal: keep the fresh license for next hour.
+        await this.ctx.storage.put(key, current);
+        break;
+      }
+      spent += 1;
+      // The name moved to someone else, or the Page dropped every claim: stop.
+      // Relays or the directory unreachable: try again next hour.
+      const [stillNamed, liveClaims] = await Promise.all([
+        this.registered(current.name, subjectHex.value),
+        latestPageClaims(subjectHex.value, current.did),
+      ]);
+      if (!stillNamed || (liveClaims !== null && liveClaims.length === 0)) {
+        await this.ctx.storage.delete(key);
+        continue;
+      }
+      if (liveClaims === null) continue;
       checked += 1;
-      for (const claim of current.claims) {
+      for (const claim of current.claims.filter((c) => liveClaims.includes(c))) {
         const target = socialTargetForClaim(claim);
         if (target === null) continue;
         const found = await checkSocialMarker(target, current.name, fetchPage);
