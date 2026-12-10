@@ -13,6 +13,8 @@ export interface ReceivedCardPresentation {
   readonly verificationStatus: VerificationStatus;
   readonly source: ContactSource;
   readonly sealedRoute?: string;
+  /** Free text that came with the card (a vCard NOTE); saved as the contact's notes. */
+  readonly notes?: string;
   /** Sender's verified subscription pointer (signed wires only) — consumed
    *  by the save path's `maybeBootstrapCardSubscription`. */
   readonly nostrPointer?: NostrPointerClaim;
@@ -23,6 +25,7 @@ interface ReceivedCardState {
   readonly verificationStatus: VerificationStatus;
   readonly source: ContactSource;
   readonly sealedRoute?: string;
+  readonly notes?: string;
   readonly nostrPointer?: NostrPointerClaim;
   readonly present: (presentation: ReceivedCardPresentation) => void;
   readonly dismiss: () => void;
@@ -34,8 +37,8 @@ export const useReceivedCard = create<ReceivedCardState>((set) => ({
   source: 'QR Code',
   sealedRoute: undefined,
   nostrPointer: undefined,
-  present: ({ card, verificationStatus, source, sealedRoute, nostrPointer }) => {
-    set({ card, verificationStatus, source, sealedRoute, nostrPointer });
+  present: ({ card, verificationStatus, source, sealedRoute, notes, nostrPointer }) => {
+    set({ card, verificationStatus, source, sealedRoute, notes, nostrPointer });
   },
   dismiss: () => {
     set({
@@ -43,6 +46,7 @@ export const useReceivedCard = create<ReceivedCardState>((set) => ({
       verificationStatus: 'Unverified',
       source: 'QR Code',
       sealedRoute: undefined,
+      notes: undefined,
       nostrPointer: undefined,
     });
   },
@@ -59,6 +63,7 @@ export function buildContactFromReceivedCard({
   verificationStatus,
   source,
   sealedRoute,
+  notes,
 }: ReceivedCardPresentation & {
   readonly id: string;
   readonly receivedAt: Date;
@@ -71,5 +76,6 @@ export function buildContactFromReceivedCard({
     tags: [],
     verificationStatus,
     ...(sealedRoute === undefined ? {} : { sealedRoute }),
+    ...(notes === undefined ? {} : { notes }),
   };
 }

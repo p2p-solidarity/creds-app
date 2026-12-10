@@ -1,7 +1,7 @@
 /**
  * Proving the owner's own link (docs/ref/10 §3.11 tier 3, cold start): this
  * phone fetches the public profile itself, checks the owner field for
- * `creds.id/@name`, and signs a self-witness with the npub key and the
+ * `creds.id/name`, and signs a self-witness with the npub key and the
  * attested device key. No notary, no TLSNotary prover; the badge is a check
  * "made by the creds app on a real phone", which any viewer re-verifies
  * offline. Runs unattended for the 30-day renewal (no Face ID).

@@ -1628,5 +1628,14 @@
   "contactForm.required": "必填",
   "contactForm.tagsHint": "用逗號分開",
   "contactForm.addTitle": "新增聯絡人",
-  "contactForm.saving": "儲存中…"
+  "contactForm.saving": "儲存中…",
+  "nostrKeyPending.title": "要沿用之前的 Nostr 金鑰嗎？",
+  "nostrKeyPending.message": "這支手機有一把你之前匯入的 Nostr 金鑰（{npub}），無法確認它屬於這個身分。要繼續用它，還是改用這個身分自己的金鑰？",
+  "nostrKeyPending.keep": "繼續使用",
+  "nostrKeyPending.replace": "改用這個身分的金鑰",
+  "nostrKeyPending.failed": "Nostr 金鑰沒有換成功，下次開啟時會再問一次。",
+  "nostrKeyPending.replaceTitle": "要把之前的金鑰從這支手機移除嗎？",
+  "nostrKeyPending.replaceMessage": "除非你另外存了它的 nsec，這支手機之後就不能再用那個 Nostr 身分。",
+  "scan.contactQrInvalid": "這個聯絡人 QR code 損毀或不完整，沒有儲存任何資料。",
+  "scan.contactQrTooLarge": "這個聯絡人 QR code 太大，無法安全讀取，沒有儲存任何資料。"
 }

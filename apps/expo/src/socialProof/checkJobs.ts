@@ -2,7 +2,7 @@
  * Background link checks (docs/ref/10 §2) — the 「驗證」 banner under a Page
  * link row starts one here and the owner never waits on a screen for it.
  *
- *   start   → copies creds.id/@name, opens the platform's bio editor
+ *   start   → copies creds.id/name, opens the platform's bio editor
  *   waiting → the next time the app comes to the foreground the check runs
  *   checking→ this phone fetches the public page and signs (markers are
  *             retried a few times: platforms serve a saved bio late)
@@ -93,7 +93,7 @@ export async function startLinkCheck(target: SocialTarget): Promise<void> {
     return;
   }
   targets.set(key, target);
-  await Clipboard.setStringAsync(`creds.id/@${name}`);
+  await Clipboard.setStringAsync(`creds.id/${name}`);
   setJob(key, { phase: 'waiting' });
   ensureForegroundListener();
   const editUrl = bioEditUrl(target);

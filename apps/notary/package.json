@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "deploy": "bunx wrangler@4.155.0 deploy",
+    "test": "bun test src",
     "witness-key": "bun scripts/witness-key.ts"
   },
   "dependencies": {

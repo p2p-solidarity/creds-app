@@ -56,7 +56,7 @@ import { useCredentialStore } from '@/credentials/store';
 import { useIssuerMetadataStore } from '@/credentials/issuerStore';
 import { handleDeepLink } from '@/deeplink/router';
 import { AppAlertOverlay } from '@/feedback/appAlert';
-import { ConfirmDialogOverlay } from '@/feedback/confirmDialog';
+import { confirmDialog, ConfirmDialogOverlay } from '@/feedback/confirmDialog';
 import { ToastOverlay } from '@/feedback/toast';
 import { prepareLeaveCards } from '@/contacts/leaveCardInbox';
 import { prepareRecentUpdates } from '@/contacts/recentUpdates';
@@ -64,13 +64,18 @@ import { useIdentityData } from '@/identity';
 import { installI18n } from '@/i18n';
 import { hydrateSensitiveActionPolicy } from '@/keychain';
 import { warmBadgeStatusCache } from '@/badges/badgeStatusCache';
-import { warmNostrKeyMirror } from '@/nostr/userKey';
+import {
+  keepPendingNostrKey,
+  pendingNostrKeyNpub,
+  replacePendingNostrKey,
+  warmNostrKeyMirror,
+} from '@/nostr/userKey';
 import { maybeRefreshVerifiedContacts } from '@/people/contactAutoRefresh';
 import { hydrateProfileSnapshots } from '@/people/profileSnapshots';
 import { prepareProEntitlement } from '@/pro/entitlementStore';
 import { initProPurchases } from '@/pro/purchases';
 import { capabilities } from '@/platform/distribution';
-import { hydrateProfile } from '@/profile/store';
+import { hydrateProfile, useProfileStore } from '@/profile/store';
 import { pushToast } from '@/feedback/toast';
 import { translate } from '@/i18n';
 import { renewDueProofs } from '@/socialProof/flow';
@@ -145,6 +150,7 @@ export default function RootLayout() {
   const receivedVerification = useReceivedCard((s) => s.verificationStatus);
   const receivedSource = useReceivedCard((s) => s.source);
   const receivedSealedRoute = useReceivedCard((s) => s.sealedRoute);
+  const receivedNotes = useReceivedCard((s) => s.notes);
   const receivedNostrPointer = useReceivedCard((s) => s.nostrPointer);
   const dismissReceived = useReceivedCard((s) => s.dismiss);
   const upsertContact = useContactStore((s) => s.upsert);
@@ -358,6 +364,47 @@ export default function RootLayout() {
     };
   }, [hasCompletedOnboarding, ready]);
 
+  // A Nostr key imported before keys recorded their identity, that this
+  // identity's Page does not claim: it stays unused until the owner picks.
+  useEffect(() => {
+    if (!ready || !hasCompletedOnboarding) return;
+    void (async () => {
+      const npub = await pendingNostrKeyNpub();
+      if (npub === null) return;
+      const keep = await confirmDialog({
+        title: translate('nostrKeyPending.title'),
+        message: translate('nostrKeyPending.message').replace('{npub}', `${npub.slice(0, 12)}…${npub.slice(-6)}`),
+        confirmLabel: translate('nostrKeyPending.keep'),
+        cancelLabel: translate('nostrKeyPending.replace'),
+      });
+      if (!keep) {
+        // Closing the first dialog lands here too: removing the key needs its own yes.
+        const replace = await confirmDialog({
+          title: translate('nostrKeyPending.replaceTitle'),
+          message: translate('nostrKeyPending.replaceMessage'),
+          confirmLabel: translate('nostrKeyPending.replace'),
+          destructive: true,
+        });
+        if (!replace) return;
+      }
+      const done = keep ? await keepPendingNostrKey() : await replacePendingNostrKey();
+      if (!done.ok) pushToast(translate('nostrKeyPending.failed'), 'error');
+    })();
+  }, [hasCompletedOnboarding, ready]);
+
+  // A relay-confirmed Page publish reopens an inbox that account deletion
+  // closed (empty kind 10050) for this same key; launch alone never does.
+  useEffect(
+    () =>
+      useProfileStore.subscribe((state, prev) => {
+        // prev.record null = boot hydration, not a publish.
+        if (prev.record !== null && state.nostrPublishedJws !== null && state.nostrPublishedJws !== prev.nostrPublishedJws) {
+          void ensureOwnDmRelays({ reopen: true }).catch(() => undefined);
+        }
+      }),
+    []
+  );
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       {ready && logoSettled ? (
@@ -381,6 +428,7 @@ export default function RootLayout() {
                 verificationStatus={receivedVerification}
                 source={receivedSource}
                 sealedRoute={receivedSealedRoute}
+                notes={receivedNotes}
                 nostrPointer={receivedNostrPointer}
                 onSave={async (contact) => {
                   await upsertContact(contact);

@@ -66,7 +66,7 @@ describe('profile share model', () => {
 
     expect(model.usernameUrl).toBe('https://creds.id/alice');
     expect(model.usernameDisplayUrl).toBe('https://creds.id/alice');
-    expect(model.usernameQrUrl).toBe('https://creds.id/@alice');
+    expect(model.usernameQrUrl).toBe('https://creds.id/alice');
   });
 });
 

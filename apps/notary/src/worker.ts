@@ -38,6 +38,8 @@ import {
 } from '@solidarity/shared';
 import { schnorr } from '@noble/curves/secp256k1.js';
 
+import { prepareDueEntry, renewMessage, type RenewOutcome } from './renewal';
+
 interface Env {
   NOTARY: DurableObjectNamespace<Notary>;
   /** Secret: hex secp256k1 scalar of the notary's witness npub (scripts/witness-key.ts). */
@@ -157,21 +159,27 @@ export class Notary extends DurableObject<Env> {
     for (const [key, entry] of await this.ctx.storage.list<Queued>({ prefix: 'q:' })) {
       if (checked >= MAX_PER_BATCH) break;
       if (entry.dueAt > now) continue;
-      if (entry.licenseExp <= now) {
+      const prepared = await prepareDueEntry(entry, now, (did) => this.renewLicense(did, scalar), (jws, did) => {
+        const license = verifyProLicense(jws, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: now, sub: did });
+        return license.ok ? license.value.exp : null;
+      });
+      if (prepared.kind === 'drop') {
         await this.ctx.storage.delete(key);
         continue;
       }
+      if (prepared.kind === 'later') continue;
+      const current = prepared.entry;
       checked += 1;
-      for (const claim of entry.claims) {
+      for (const claim of current.claims) {
         const target = socialTargetForClaim(claim);
         if (target === null) continue;
-        const found = await checkSocialMarker(target, entry.name, fetchPage);
+        const found = await checkSocialMarker(target, current.name, fetchPage);
         if (!found.ok) continue;
         const statement: WitnessStatement = {
           v: 1,
           claim: pageSocialClaim(target.platform, target.handle),
-          name: entry.name,
-          subject: entry.subject,
+          name: current.name,
+          subject: current.subject,
           witness: notaryNpub.value,
           observedAt: Math.floor(Date.now() / 1000),
         };
@@ -180,9 +188,29 @@ export class Notary extends DurableObject<Env> {
         const accepted = await Promise.all(RELAYS.map((r) => publishTo(r, signed.value)));
         if (accepted.some(Boolean)) witnessed += 1;
       }
-      await this.ctx.storage.put(key, { ...entry, dueAt: now + RENEW_SECONDS });
+      await this.ctx.storage.put(key, { ...current, dueAt: now + RENEW_SECONDS });
     }
     return { checked, witnessed };
+  }
+
+  /** Ask creds-api for a fresh license for `did`, signed with the notary key it pins. */
+  private async renewLicense(did: string, scalar: Uint8Array): Promise<RenewOutcome> {
+    try {
+      const iat = Math.floor(Date.now() / 1000);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(renewMessage(did, iat))));
+      const sig = bytesToHex(schnorr.sign(digest, scalar));
+      const res = await fetch(`${this.env.DIRECTORY_ORIGIN}/pro/license/renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ did, iat, sig }),
+      });
+      if (res.status === 402) return { kind: 'ended' };
+      if (!res.ok) return { kind: 'retry' };
+      const license = ((await res.json()) as { license?: unknown }).license;
+      return typeof license === 'string' ? { kind: 'license', jws: license } : { kind: 'retry' };
+    } catch {
+      return { kind: 'retry' };
+    }
   }
 
   private async registered(name: string, pubkey: string): Promise<boolean> {

@@ -138,9 +138,25 @@ export function eventMatchesFilter(event: NostrEvent, filter: NostrFilter): bool
 }
 
 /**
+ * NIP-42: sign the kind 22242 answer to `challenge` for `relay`, or null to
+ * stay anonymous. Only the private inbox read passes one (relay.damus.io
+ * serves kind 1059 only to the authenticated recipient).
+ */
+export type RelayAuthSigner = (relay: string, challenge: string) => Promise<NostrEvent | null>;
+
+export interface SubscribeOptions {
+  readonly auth?: RelayAuthSigner;
+}
+
+const MAX_CHALLENGE_LENGTH = 256;
+
+/**
  * Subscribe to a relay with a single filter. The relay streams matching
  * events via EVENT frames and signals end-of-stored-events with EOSE.
  * onEvent fires for each received event; onEose for the EOSE.
+ *
+ * A relay that closes the REQ with `auth-required:` gets one NIP-42 AUTH (when
+ * `options.auth` is given) and the REQ again; otherwise the CLOSED is an error.
  *
  * Note: this leaves the connection open after EOSE so live events keep
  * arriving. Caller must `close()` when done — typically on screen unmount.
@@ -152,23 +168,75 @@ export function subscribeEvents(
   onEose?: () => void,
   onError?: (message: string) => void
 ): SubscriptionHandle {
+  return openSubscription(relayUrl, filter, { onEvent, onEose, onError }, {});
+}
+
+export interface SubscriptionHandlers {
+  readonly onEvent: (event: NostrEvent) => void;
+  readonly onEose?: () => void;
+  readonly onError?: (message: string) => void;
+}
+
+/** `subscribeEvents` with handlers in one object and NIP-42 `options`. */
+export function openSubscription(
+  relayUrl: string,
+  filter: NostrFilter,
+  { onEvent, onEose, onError }: SubscriptionHandlers,
+  options: SubscribeOptions
+): SubscriptionHandle {
   const subscriptionId = `sb-${Math.random().toString(36).slice(2, 12)}`;
   let closed = false;
+  let challenge: string | null = null;
+  let authId: string | null = null;
+  let authTried = false;
   const ws = new WebSocket(relayUrl);
-  ws.onopen = () => {
-    if (closed) return;
+  const sendReq = (): void => {
     try {
       ws.send(JSON.stringify(['REQ', subscriptionId, filter]));
     } catch (err) {
       onError?.(err instanceof Error ? err.message : 'send REQ failed');
     }
   };
+  const authenticate = async (reason: string): Promise<void> => {
+    const sign = options.auth;
+    if (authTried || sign === undefined || challenge === null) {
+      onError?.(`closed: ${reason}`);
+      return;
+    }
+    authTried = true;
+    const signed = await sign(relayUrl, challenge).catch(() => null);
+    if (closed) return;
+    if (signed === null) {
+      onError?.(`closed: ${reason}`);
+      return;
+    }
+    authId = signed.id;
+    try {
+      ws.send(JSON.stringify(['AUTH', signed]));
+    } catch {
+      onError?.('send AUTH failed');
+    }
+  };
+  ws.onopen = () => {
+    if (closed) return;
+    sendReq();
+  };
   ws.onmessage = (ev) => {
     try {
       const data = typeof ev.data === 'string' ? ev.data : '';
       const msg = JSON.parse(data) as readonly unknown[];
       if (!Array.isArray(msg)) return;
-      if (msg[0] === 'EVENT' && msg[1] === subscriptionId &&
+      if (msg[0] === 'AUTH' && typeof msg[1] === 'string' && msg[1].length <= MAX_CHALLENGE_LENGTH) {
+        challenge = msg[1];
+      } else if (msg[0] === 'CLOSED' && msg[1] === subscriptionId) {
+        const reason = typeof msg[2] === 'string' ? msg[2] : '';
+        if (reason.startsWith('auth-required:')) void authenticate(reason);
+        else onError?.(`closed: ${reason}`);
+      } else if (msg[0] === 'OK' && authId !== null && msg[1] === authId) {
+        authId = null;
+        if (msg[2] === true) sendReq();
+        else onError?.('auth rejected');
+      } else if (msg[0] === 'EVENT' && msg[1] === subscriptionId &&
           typeof msg[2] === 'object' && msg[2] !== null) {
         const candidate = msg[2] as Partial<NostrEvent>;
         if (

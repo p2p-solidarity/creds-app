@@ -30,7 +30,7 @@ import { verifyProfileJws } from '@/scan/verifiedPageHandler';
 import { captureLocalDataEpoch, type LocalDataEpoch } from '@/settings/localDataWipeBarrier';
 
 import { verifyCredentialAnswer } from './credentialAnswer';
-import { collectEvents, ensureOwnDmRelays } from './relays';
+import { collectEvents, ensureOwnDmRelays, inboxAuth } from './relays';
 import { audienceFor } from './send';
 import { getPrivateExchangeSnapshot, usePrivateExchangeStore } from './store';
 
@@ -217,7 +217,7 @@ async function runSync(): Promise<InboxSyncResult> {
   const state = getPrivateExchangeSnapshot();
   const since = state.cursor === null ? startedAt - FIRST_SYNC_LOOKBACK_SECONDS : state.cursor - WRAP_BACKDATE_SECONDS;
 
-  const { events, confirmed } = await collectEvents(relays, { kinds: [1059], '#p': [me.value], since, limit: FETCH_LIMIT });
+  const { events, confirmed } = await collectEvents(relays, { kinds: [1059], '#p': [me.value], since, limit: FETCH_LIMIT }, undefined, { auth: inboxAuth });
   const allUnseen = events.filter((e) => state.seen[e.id] === undefined);
   const unseen = allUnseen.slice(0, MAX_OPEN_PER_SYNC);
   const capped = unseen.length < allUnseen.length || events.length >= FETCH_LIMIT;

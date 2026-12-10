@@ -141,7 +141,7 @@ describe('verifyVpToken — embedded SD-JWT', () => {
 
   it('REJECTS an SD-JWT from an issuer DID method the verifier cannot resolve', async () => {
     const { combined } = buildSdJwt({
-      issuerDid: 'did:web:issuer.example',
+      issuerDid: 'did:ion:issuer.example',
       issuerPriv: ISSUER_PRIV,
       present: ['age_over_18'],
     });

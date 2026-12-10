@@ -11,6 +11,7 @@
 import type { TFunction } from 'i18next';
 
 import type { NostrPublishOutcome } from '@/profile/store';
+import { withActiveNostrClaim } from '@/nostr/nostrClaim';
 import type { PublishReport } from '@/nostr/publish';
 import type { Result } from '@solidarity/shared';
 
@@ -182,11 +183,7 @@ export async function prepareNostrClaimForSave(
     if (!pubkey.ok) return pubkey;
     const npub = dependencies.encodeNpub(pubkey.value);
     if (!npub.ok) return npub;
-    const claim = `nostr:${npub.value}`;
-    return {
-      ok: true,
-      value: alsoKnownAs.includes(claim) ? alsoKnownAs : [...alsoKnownAs, claim],
-    };
+    return { ok: true, value: withActiveNostrClaim(alsoKnownAs, npub.value) };
   } catch {
     return { ok: false, error: 'publishing setup is unavailable' };
   }

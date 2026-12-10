@@ -12,6 +12,6 @@ export function credsNameLink(input: string): string | null {
     .replace(/^@/u, '')
     .toLowerCase();
   if (!CREDS_NAME_RE.test(name)) return null;
-  const link = `https://creds.id/@${name}`;
+  const link = `https://creds.id/${name}`;
   return parseDeepLink(link).kind === 'verifiedHandle' ? link : null;
 }

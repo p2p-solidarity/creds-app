@@ -18,7 +18,7 @@
  * Shape = creds.id's form row (`.land-row`, airmeishi-web global.css): one
  * bordered 48pt row at `--radius-field`, an optional icon well flush left
  * behind a divider (`icon` / `leading`), an inline mono prefix
- * (`creds.id/@`, `t.me/`) and the primary border of `.field-input:focus-visible`.
+ * (`creds.id/`, `t.me/`) and the primary border of `.field-input:focus-visible`.
  * Technical text — URLs, handles, keys — is monospace, value and
  * placeholder alike, as on the web.
  *

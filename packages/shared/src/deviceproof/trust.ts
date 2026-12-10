@@ -12,13 +12,12 @@ export const CREDS_APPLE_APP_ID = '538MCM44UX.kidneyweakx.airmeishi';
 export const CREDS_ANDROID_PACKAGE = 'gg.solidarity.app';
 
 /**
- * SHA-256 of the certificates Android installs are signed with. Play
- * re-signs store installs with the Play app-signing key, which is NOT listed
- * yet (pending from Play Console, docs/ref/10 §3.11) — until it is, only
- * builds signed with the upload key (the one creds.id's assetlinks lists)
- * can witness.
+ * SHA-256 of the certificates Android installs are signed with, the same two
+ * creds.id's assetlinks lists: Play re-signs store installs with the Play
+ * app-signing key; local and internal builds carry the upload key.
  */
 export const CREDS_ANDROID_SIGNATURE_DIGESTS_HEX: readonly string[] = [
+  'e804d27f031ba69cf1795fac7c879e7e597d619cf5c50ac1dbffcca3589f4bba', // Play app signing (apksigner on vc29)
   'be3844b19f74375e9b6f9c8ac9349fcff5347ee45f556f8c27172e901f3e2de8', // upload key
 ];
 

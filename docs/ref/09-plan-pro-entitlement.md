@@ -1,8 +1,15 @@
 # 09 — Pro entitlement (creator tier, IAP)
 
-Status 2026-09-16: **app side built** (entitlement model, store, gates, IAP purchase/restore, compliant paywall, copy).
-**Not built:** the creds.id license bridge, renderer-side enforcement, custom domains. Store products are not
-created yet — the code uses the placeholder SKU below until they are.
+Status 2026-12-10: **app side and license bridge built.** The bridge (`POST /pro/license`, ≤ 7-day license
+bound to the root did, issuer pinned in shared `CREDS_LICENSE_ISSUERS`) and the Pro notary went live 2026-10-30
+(docs/ref/10 §3.11). 2.0.3 (#28) adds `POST /pro/license/renew` so the notary renews the license itself at its
+30-day recheck (needs a creds-api and a creds-notary deploy). **Not verified:** a purchase, restore and cancel
+on real store accounts (Kidney runs it; if no license appears, check the store credentials on the worker first).
+**Not built:** renderer-side enforcement, custom domains. The official witness stays out of Pro marketing until
+the renewal is verified.
+
+Status 2026-09-16 (history): app side built (entitlement model, store, gates, IAP purchase/restore, compliant
+paywall, copy).
 
 ## Decisions
 

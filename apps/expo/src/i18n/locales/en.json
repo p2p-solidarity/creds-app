@@ -1628,5 +1628,14 @@
   "contactForm.required": "Required",
   "contactForm.tagsHint": "Comma separated",
   "contactForm.addTitle": "Add Contact",
-  "contactForm.saving": "Saving…"
+  "contactForm.saving": "Saving…",
+  "nostrKeyPending.title": "Use your earlier Nostr key?",
+  "nostrKeyPending.message": "This phone has a Nostr key you imported before ({npub}). We couldn’t confirm it belongs to this identity. Keep using it, or switch to this identity’s own key?",
+  "nostrKeyPending.keep": "Keep it",
+  "nostrKeyPending.replace": "Use this identity’s key",
+  "nostrKeyPending.failed": "The Nostr key couldn’t be changed. Try again from the next launch.",
+  "nostrKeyPending.replaceTitle": "Remove the earlier key from this phone?",
+  "nostrKeyPending.replaceMessage": "Unless you saved its nsec elsewhere, that Nostr identity can’t be used from this phone again.",
+  "scan.contactQrInvalid": "This contact QR code is damaged or incomplete, so nothing was saved.",
+  "scan.contactQrTooLarge": "This contact QR code is too large to read safely, so nothing was saved."
 }

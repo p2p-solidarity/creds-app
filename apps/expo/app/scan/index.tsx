@@ -207,13 +207,14 @@ function ScanScreen() {
           verificationStatus: outcome.verificationStatus,
           source: 'QR Code',
           sealedRoute: outcome.sealedRoute,
+          notes: outcome.notes,
           nostrPointer: outcome.nostrPointer,
         });
         safeBack();
         return;
       }
       if (outcome.kind === 'error') {
-        pushToast(t('scan.couldNotRead'), 'error');
+        pushToast(t(outcome.errorKey ?? 'scan.couldNotRead'), 'error');
         setRoute(null);
         setIsScanning(true);
         return;
