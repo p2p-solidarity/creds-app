@@ -209,5 +209,24 @@ describe('verifyVpToken — SD-JWT key binding', () => {
     );
     await expectRejectsWith(verifyVpToken(signVp([`${issuerJwt}~${disclosure}~`])), /key-binding/u);
   });
-});
 
+  it('REJECTS a KB-JWT answering another challenge than the VP it travels in', async () => {
+    const { combined } = buildSdJwt({ present: ['age_over_18'] });
+    const vp = signJwtEs256(
+      { alg: 'ES256', typ: 'vp+jwt', kid: `${HOLDER_DID}#0` },
+      { iss: HOLDER_DID, sub: HOLDER_DID, iat: NOW, exp: NOW + 300, nonce: 'n-2', vp: { verifiableCredential: [`${combined}${kb(combined)}`] } },
+      HOLDER_PRIV,
+    );
+    await expectRejectsWith(verifyVpToken(vp), /another request/u);
+  });
+
+  it('REJECTS a plain JWT VC bound (cnf) to a key other than the holder did', async () => {
+    const otherJwk = publicKeyToJwk(publicKeyFromPrivate(OTHER_PRIV));
+    const vc = signJwtEs256(
+      { alg: 'ES256', kid: `${ISSUER_DID}#0` },
+      { iss: ISSUER_DID, sub: HOLDER_DID, iat: NOW, exp: NOW + 3600, cnf: { jwk: otherJwk }, vc: { credentialSubject: { id: HOLDER_DID } } },
+      ISSUER_PRIV,
+    );
+    await expectRejectsWith(verifyVpToken(signVp([vc])), /key-binding/u);
+  });
+});

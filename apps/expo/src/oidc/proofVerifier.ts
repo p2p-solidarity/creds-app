@@ -42,6 +42,9 @@ export interface VerifyOptions {
   readonly now?: number;
   /** did:web document fetch (test seam); defaults to the guarded public fetch. */
   readonly fetchPage?: PageFetch;
+  /** The presentation this VC arrived in: a KB-JWT must carry this nonce and audience (RFC 9901 §7.3). */
+  readonly keyBindingNonce?: string;
+  readonly kbAud?: string;
 }
 
 async function guardedFetch(): Promise<PageFetch> {
@@ -84,12 +87,12 @@ function sameKey(a: PublicKeyJWK, b: PublicKeyJWK): boolean {
  * signature, which only covers `cnf.jwk` when it IS the holder's did:key.
  */
 function checkKeyBinding(
-  combined: string,
+  combined: string | null,
   keyBindingJwt: string | undefined,
-  claims: VcClaims,
+  claims: VcClaims & { readonly _sd_alg?: unknown },
   holderDid: string | null,
   now: number,
-  expectedAud: string | undefined,
+  expected: { readonly aud?: string; readonly nonce?: string },
 ): void {
   const holderKey = holderDid?.startsWith('did:key:') ? resolveDidKey(holderDid) : null;
   const boundKey = claims.cnf?.jwk ?? holderKey;
@@ -99,6 +102,8 @@ function checkKeyBinding(
     }
     return;
   }
+  if (combined === null) throw new Error('key-binding JWT on a credential that is not an SD-JWT');
+  if (claims._sd_alg !== undefined && claims._sd_alg !== 'sha-256') throw new Error('SD-JWT uses an unsupported _sd_alg');
   if (boundKey === null) throw new Error('SD-JWT key-binding JWT has no holder key to verify against');
   const { header, payload } = verifyJwtEs256<KbClaims>(keyBindingJwt, boundKey);
   if ((header as { typ?: unknown }).typ !== 'kb+jwt') throw new Error('SD-JWT key-binding JWT has the wrong typ');
@@ -110,7 +115,8 @@ function checkKeyBinding(
     throw new Error('SD-JWT key-binding JWT is not current');
   }
   if (typeof payload.nonce !== 'string' || payload.nonce.length === 0) throw new Error('SD-JWT key-binding JWT has no nonce');
-  checkAud(payload, expectedAud);
+  if (expected.nonce !== undefined && payload.nonce !== expected.nonce) throw new Error('SD-JWT key-binding JWT is for another request (nonce)');
+  if (expected.aud !== undefined && payload.aud !== expected.aud) throw new Error('SD-JWT key-binding JWT is for another verifier (aud)');
 }
 
 interface TimedAudClaims {
@@ -198,7 +204,12 @@ export async function verifyVcJwt(
   checkTime(claims, now);
   checkAud(claims, opts.expectedAud);
   const holderDid = claims.sub ?? claims.vc?.credentialSubject?.id ?? null;
-  if (isSdJwt) checkKeyBinding(jwt, keyBindingJwt, claims, holderDid, now, opts.expectedAud);
+  // The cnf rule applies to plain JWT VCs too: their outer VP signature only
+  // proves the holder did:key, never a different confirmation key.
+  checkKeyBinding(isSdJwt ? jwt : null, keyBindingJwt, claims, holderDid, now, {
+    ...(opts.kbAud === undefined ? {} : { aud: opts.kbAud }),
+    ...(opts.keyBindingNonce === undefined ? {} : { nonce: opts.keyBindingNonce }),
+  });
 
   return {
     issuerDid: iss,
@@ -260,7 +271,13 @@ export async function verifyVpToken(
   for (const vc of vcJwts) {
     // verifyVcJwt throws if a single embedded credential fails — the whole
     // presentation is then rejected (fail closed).
-    const verified = await verifyVcJwt(vc, { now: opts.now, ...(opts.fetchPage === undefined ? {} : { fetchPage: opts.fetchPage }) });
+    const verified = await verifyVcJwt(vc, {
+      now: opts.now,
+      ...(opts.fetchPage === undefined ? {} : { fetchPage: opts.fetchPage }),
+      // A KB-JWT inside must answer this presentation's challenge, not an earlier one.
+      ...(opts.expectedAud === undefined ? {} : { kbAud: opts.expectedAud }),
+      ...(payload.nonce === undefined ? {} : { keyBindingNonce: payload.nonce }),
+    });
     // HOLDER BINDING: an embedded VC must be bound to the SAME holder that
     // signed the outer VP (`verified.holderDid`, from the VC's own
     // `sub`/`credentialSubject.id`, must equal `holder`, the VP's own
