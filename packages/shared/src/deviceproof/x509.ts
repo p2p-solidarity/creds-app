@@ -54,7 +54,6 @@ const HANDLED_CRITICAL: ReadonlySet<string> = new Set([
   '2.5.29.14', // subjectKeyIdentifier
   '2.5.29.35', // authorityKeyIdentifier
   '2.5.29.32', // certificatePolicies
-  '2.5.29.37', // extKeyUsage
   '2.5.29.17', // subjectAltName
 ]);
 
@@ -125,7 +124,11 @@ export function parseCertificate(der: Uint8Array): Certificate {
       if (id === OID_KEY_USAGE) {
         // BIT STRING: first byte = unused bits; keyCertSign is bit 5 (0x04 of the first byte).
         const bits = derExpect(derParse(value), DER.BIT_STRING).value;
-        if (bits.length < 1 || (bits[0] ?? 8) > 7) throw new Error('x509: bad keyUsage');
+        const unused = bits[0] ?? 8;
+        if (bits.length < 1 || unused > 7 || (bits.length === 1 && unused !== 0)) throw new Error('x509: bad keyUsage');
+        // DER: the unused trailing bits are zero; a set one is malformed, not a usage.
+        const last = bits[bits.length - 1] ?? 0;
+        if (bits.length > 1 && (last & ((1 << unused) - 1)) !== 0) throw new Error('x509: bad keyUsage');
         keyCertSign = bits.length >= 2 && ((bits[1] ?? 0) & 0x04) !== 0;
       }
     }

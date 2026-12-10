@@ -87,4 +87,20 @@ describe('verifyCertChain constraints', () => {
     expect(verify(chain({ leafExts: [odd] }))).toEqual({ ok: false, error: 'certificate 0: unhandled critical extension' });
     expect(verify(chain({ leafExts: [{ ...odd, critical: false }] })).ok).toBe(true);
   });
+
+  it('does not count a self-issued key-rollover CA against pathLen', () => {
+    // root (pathLen 1) → self-issued rollover "root" (new key) → mid2 → leaf: one counted CA.
+    const r = cert('root', 'root', root.pub, root.secret, [basicCA(1)]);
+    const rollover = cert('root', 'root', mid1.pub, root.secret, [basicCA()]);
+    const m2 = cert('mid2', 'root', mid2.pub, mid1.secret, [basicCA()]);
+    const l = cert('leaf', 'mid2', leaf.pub, mid2.secret, []);
+    expect(verify([l, m2, rollover, r]).ok).toBe(true);
+  });
+
+  it('rejects a keyUsage whose unused padding bits are set', () => {
+    // 0x87 with 1 unused bit: the padding bit is set.
+    expect(() => verify(chain({ mid2Exts: [basicCA(), keyUsage(0x87)] }))).not.toThrow();
+    expect(verify(chain({ mid2Exts: [basicCA(), keyUsage(0x87)] })).ok).toBe(false);
+  });
 });
+
