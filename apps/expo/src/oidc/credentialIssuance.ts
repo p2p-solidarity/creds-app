@@ -32,6 +32,7 @@ import {
   type TxCodeSpec,
 } from './credentialOffer';
 import { oidcError, type OidcError } from './errors';
+import { verifyVcJwt } from './proofVerifier';
 import { requestToken, type TokenResponse } from './tokenService';
 
 export type { CredentialOffer, TxCodeSpec };
@@ -381,22 +382,38 @@ interface DecodedVcPayload {
   };
 }
 
-function persistCredential(payload: CredentialResultPayload): Result<StoredCredential, OidcError> {
+/**
+ * Store only what verifies: the issuer's signature (did:key or did:web), the
+ * dates, and a subject that is the holder who asked for it. Wallet VCs stay
+ * L1 — a valid signature proves who issued it, not that the issuer is anyone
+ * the user should trust (audit 2026-12-10 V2/C7).
+ */
+async function persistCredential(
+  payload: CredentialResultPayload,
+  requestedHolderDid: string
+): Promise<Result<StoredCredential, OidcError>> {
+  let verified: Awaited<ReturnType<typeof verifyVcJwt>>;
+  try {
+    verified = await verifyVcJwt(payload.credentialJWT);
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    return err(oidcError('untrustedIssuer', `Issued credential does not verify: ${m}`));
+  }
+  if (verified.holderDid !== requestedHolderDid) {
+    return err(oidcError('untrustedIssuer', 'Issued credential names another holder'));
+  }
   try {
     const { payload: decoded } = decodeJwtUnsafe<DecodedVcPayload>(payload.credentialJWT);
-    const issuerDid = decoded.iss ?? payload.issuer;
-    const holderDid =
-      decoded.sub ?? decoded.vc?.credentialSubject?.id ?? '';
+    const issuerDid = verified.issuerDid;
     const issuedAtSec = decoded.iat ?? decoded.nbf ?? Math.floor(Date.now() / 1000);
-    const trustLevel = issuerDid.startsWith('did:web:') ? 'L2' : 'L1';
     const credentialType = decoded.vc?.type?.find((t) => t !== 'VerifiableCredential') ?? payload.credentialType;
     const stored: StoredCredential = {
       id: `${issuerDid}|${issuedAtSec}|${payload.credentialJWT.slice(-16)}`,
       type: credentialType,
       title: credentialType,
       issuerDid,
-      holderDid,
-      trustLevel,
+      holderDid: requestedHolderDid,
+      trustLevel: 'L1',
       rawJwt: payload.credentialJWT,
       issuedAt: new Date(issuedAtSec * 1000),
       ...(decoded.exp ? { expiresAt: new Date(decoded.exp * 1000) } : {}),
@@ -463,5 +480,5 @@ export async function requestCredential(
   });
   if (!credentialResult.ok) return credentialResult;
 
-  return persistCredential(credentialResult.value);
+  return persistCredential(credentialResult.value, holderDid);
 }
