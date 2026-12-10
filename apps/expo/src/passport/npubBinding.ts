@@ -31,7 +31,7 @@ import {
 import type { NostrEvent } from '@/nostr/nostrAdapter';
 import { getNostrPubkey, npubEncode, signNostrEvent } from '@/nostr/userKey';
 import { dropDeviceKey, preloadDeviceKey, signWithDeviceKey, type DeviceKeyFailure } from '@/witness/deviceKey';
-import { fetchEvents, publishWitness } from '@/witness/witness';
+import { fetchEvents, fetchEventsWithEose, publishWitness } from '@/witness/witness';
 import { viewerDeviceTrust } from '@/witness/deviceTrust';
 
 import {
@@ -160,6 +160,7 @@ function verifyAll(events: readonly NostrEvent[], nowSeconds: number): VerifiedP
  * How many distinct passports stand behind `npubHexes` (a Page's witnesses).
  * Every other statement for the same passports is fetched too, so a passport
  * bound by two device keys is seen as contested and counts for no one.
+ * Throws when no relay delivered a complete answer for those rivals.
  */
 export async function countPassportHolders(npubHexes: readonly string[], relays: readonly string[]): Promise<number> {
   if (npubHexes.length === 0) return 0;
@@ -170,9 +171,10 @@ export async function countPassportHolders(npubHexes: readonly string[], relays:
   );
   const nullifiers = [...new Set(own.flatMap((s) => (s.statement.nullifier === undefined ? [] : [s.statement.nullifier])))];
   if (nullifiers.length === 0) return 0;
-  const all = verifyAll(
-    await fetchEvents(relays, { kinds: [WITNESS_EVENT_KIND], '#d': [PASSPORT_STATEMENT_D_TAG], '#n': nullifiers }),
-    now,
-  );
+  // A missed rival statement would leave a contested passport counted (audit
+  // C15): with no relay that delivered its whole set, the count is unknown.
+  const rivals = await fetchEventsWithEose(relays, { kinds: [WITNESS_EVENT_KIND], '#d': [PASSPORT_STATEMENT_D_TAG], '#n': nullifiers });
+  if (rivals.eose === 0) throw new Error('passport statements: no relay delivered a complete answer');
+  const all = verifyAll(rivals.events, now);
   return countPassportWitnesses([...own, ...all], new Set(npubHexes));
 }

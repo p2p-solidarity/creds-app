@@ -108,29 +108,40 @@ export function publishWitness(event: NostrEvent, relays: readonly string[]): Pr
  * a missed event can inflate a count — an owner's own witness that excludes
  * their second npub, or a newer passport binding that moves a passport away.
  */
-export function fetchEvents(
+export async function fetchEvents(
   relays: readonly string[],
   filter: Parameters<typeof subscribeEvents>[1],
   timeoutMs = 4000,
 ): Promise<readonly NostrEvent[]> {
+  return (await fetchEventsWithEose(relays, filter, timeoutMs)).events;
+}
+
+/** `fetchEvents` plus how many relays answered EOSE (delivered their whole set) before the deadline. */
+export function fetchEventsWithEose(
+  relays: readonly string[],
+  filter: Parameters<typeof subscribeEvents>[1],
+  timeoutMs = 4000,
+): Promise<{ readonly events: readonly NostrEvent[]; readonly eose: number }> {
   return new Promise((resolve) => {
     const found = new Map<string, NostrEvent>();
     const handles: SubscriptionHandle[] = [];
     let pending = relays.length;
+    let eose = 0;
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       for (const h of handles) h.close();
-      resolve([...found.values()]);
+      resolve({ events: [...found.values()], eose });
     };
     const timer = setTimeout(finish, timeoutMs);
     const settled = new Set<number>();
     // Once per relay: a dropped socket reports through both ws.onerror and ws.onclose.
-    const settle = (index: number) => {
+    const settle = (index: number, complete: boolean) => {
       if (settled.has(index)) return;
       settled.add(index);
+      if (complete) eose += 1;
       pending -= 1;
       if (pending <= 0) finish();
     };
@@ -143,8 +154,8 @@ export function fetchEvents(
           (event) => {
             if (eventMatchesFilter(event, filter)) found.set(event.id, event);
           },
-          () => settle(index),
-          () => settle(index),
+          () => settle(index, true),
+          () => settle(index, false),
         ),
       );
     });
