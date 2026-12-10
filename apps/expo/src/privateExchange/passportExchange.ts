@@ -24,7 +24,7 @@ import { randomBytes } from '@noble/hashes/utils.js';
 import { translate } from '@/i18n';
 import { requireSensitiveAction } from '@/keychain/biometricGatekeeper';
 import { getNostrPubkey } from '@/nostr/userKey';
-import { readPassportPrivateClaims, type PassportPrivateClaims } from '@/passport/privateClaims';
+import { privateClaimsExpiry, readPassportPrivateClaims, type PassportPrivateClaims } from '@/passport/privateClaims';
 import { captureLocalDataEpoch } from '@/settings/localDataWipeBarrier';
 import { deviceAttestSupported, signWithDeviceKey } from '@/witness/deviceKey';
 
@@ -73,6 +73,7 @@ export type PassportAnswerFailure =
   | 'nothingChosen'
   | 'faceIdDenied'
   | 'expired'
+  | 'passportExpired'
   | 'deviceSignFailed';
 
 export interface PassportAnswerSent {
@@ -88,11 +89,20 @@ export async function answerPassportRequest(
   if (request.exp <= Math.floor(Date.now() / 1000)) return err('expired');
   const { stored, available } = passportClaimsFor(request);
   if (stored === null || chosen.some((c) => !available.includes(c))) return err('noPassport');
+  // Audit 2026-12-10 C5: L3 means a genuine creds app vouches for the chip
+  // read, so the app itself refuses an expired passport. With no known expiry
+  // (records from before 2.0.3 without a statement) the answer goes as
+  // unverified — L1 for the requester — until a rescan records it.
+  const expiresAt = privateClaimsExpiry(stored);
+  if (expiresAt !== null && expiresAt <= Math.floor(Date.now() / 1000)) return err('passportExpired');
+  const chip = expiresAt === null && stored.chip === 'passiveAuth' ? 'unverified' : stored.chip;
   const page = myEmbeddablePage();
   if (!page.ok) return page;
 
   const gate = await requireSensitiveAction('sendPrivate', translate('security.prompt.sendPrivate'));
   if (!gate.success) return err('faceIdDenied');
+  // The consent sheet may have sat open past midnight on the expiry day.
+  if (expiresAt !== null && expiresAt <= Math.floor(Date.now() / 1000)) return err('passportExpired');
 
   const me = await getNostrPubkey();
   if (!me.ok) return err('noNostrKey');
@@ -103,7 +113,7 @@ export async function answerPassportRequest(
     nonce: request.nonce,
     claims: { ...(stored.name === undefined ? {} : { name: stored.name }), ...(stored.nationality === undefined ? {} : { nationality: stored.nationality }) },
     chosen,
-    chip: stored.chip,
+    chip,
     readAt: stored.readAt,
     signedAt: Math.floor(Date.now() / 1000),
   });

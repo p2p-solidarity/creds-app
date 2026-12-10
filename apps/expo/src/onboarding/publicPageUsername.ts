@@ -1,3 +1,4 @@
+import type { Nip05UnavailableReason } from '@solidarity/shared';
 const USERNAME_RE = /^[a-z0-9]+$/u;
 const MIN_USERNAME_LENGTH = 3;
 const MAX_USERNAME_LENGTH = 30;
@@ -88,4 +89,18 @@ export function validatePublicPageUsername(
 
 export function publicPagePath(username: string): string {
   return `creds.id/${username}`;
+}
+
+/** One message per reason the directory gives (audit R4); "below" only when there are suggestions below. */
+export function unavailableKey(reason: Nip05UnavailableReason, hasSuggestions: boolean): string {
+  switch (reason) {
+    case 'taken':
+      return hasSuggestions ? 'ob.handle.unavailableTakenPick' : 'ob.handle.unavailableTaken';
+    case 'reserved':
+      return 'ob.handle.reserved';
+    case 'tombstoned':
+      return 'ob.handle.unavailableTombstoned';
+    case 'invalid':
+      return 'ob.handle.charset';
+  }
 }

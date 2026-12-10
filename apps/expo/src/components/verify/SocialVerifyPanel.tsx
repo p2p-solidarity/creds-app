@@ -4,7 +4,7 @@
  * checks inline through `src/socialProof/checkJobs.ts`; the old `/verify/social`
  * route is gone.)
  *
- *   intro    → 「複製並打開 X」copies creds.id/@name and opens the bio editor
+ *   intro    → 「複製並打開 X」copies creds.id/name and opens the bio editor
  *   waiting  → returning to the app (foreground) starts the proof by itself
  *   proving  → this phone fetches the public page and signs with its attested key
  *   found    → confirm card; 「加上綠勾」re-signs the Page (the one Face ID)
@@ -103,7 +103,7 @@ export function SocialVerifyPanel({
   }, [prove, screen.kind]);
 
   const platformName = t(`socialProof.platform.${target.platform}`);
-  const marker = `creds.id/@${name}`;
+  const marker = `creds.id/${name}`;
 
   const copyAndOpen = async () => {
     await Clipboard.setStringAsync(marker);

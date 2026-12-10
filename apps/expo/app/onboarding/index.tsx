@@ -158,15 +158,12 @@ export default function OnboardingFlow(): ReactNode {
             <ThemedText variant="headlineMedium">
               @{takenName} {t('ob.handle.taken_title')}
             </ThemedText>
+            <ThemedText variant="bodyMedium" tone="secondary">
+              {t('ob.handle.taken_body')}
+            </ThemedText>
             <ThemedButton
               label={t('ob.handle.pick_another')}
               variant="primary"
-              fullWidth
-              onPress={() => { setTakenName(null); }}
-            />
-            <ThemedButton
-              label={t('ob.handle.claim_later')}
-              variant="secondary"
               fullWidth
               onPress={() => {
                 setTakenName(null);

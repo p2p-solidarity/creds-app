@@ -51,8 +51,12 @@ export function credentialTrustDisplayFor(
 export function credentialTrustDisplayLevelFor(
   subject: CredentialTrustSubject
 ): TrustLevel {
-  if (!isPassportSubject(subject)) {
-    return subject.trustLevel;
+  // Only the app's own passport read earns more than L1. Wallet VCs and
+  // imported files (even ones typed "passport") were stored with levels the
+  // signature alone never justified; cap them here too so records saved
+  // before 2026-12-10 stop showing L2/L3 (audit V1/V2).
+  if (!isPassportSubject(subject) || isImported(subject)) {
+    return 'L1';
   }
   if (isRetiredPassportCredential(subject) || hasPassportFallbackEvidence(subject)) {
     return 'L1';
@@ -81,7 +85,7 @@ export function credentialTrustLabelForLevel(level: TrustLevel): string {
     case 'L2':
       return 'Level 2 - Verified';
     default:
-      return 'Level 1 - Fallback / Non-ZK';
+      return 'Level 1 - Unverified';
   }
 }
 
@@ -126,6 +130,10 @@ export function credentialTrustI18nKeyForLevel(
     default:
       return 'credentialDetail.levelL1';
   }
+}
+
+function isImported(subject: CredentialTrustSubject): boolean {
+  return subject.metadataTags?.some((tag) => tag.toLowerCase() === 'imported') ?? false;
 }
 
 function isPassportSubject(subject: CredentialTrustSubject): boolean {

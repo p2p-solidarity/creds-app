@@ -2,8 +2,8 @@
  * PresentCard — the one card (10 §4). The QR is the Page itself, in one of
  * two forms:
  *
- *   online   the claimed name (QR `creds.id/@name` until 15 §6 P3; printed
- *            and shared as `creds.id/name`), else a verified handle or the
+ *   online   the claimed name (`creds.id/name` in the QR, in print and when
+ *            shared), else a verified handle or the
  *            nostr short URL — always the latest Page. Needs this phone to
  *            be online too, so the form is off while it has no network.
  *   offline  the signed fragment URL — works with no network on either side,

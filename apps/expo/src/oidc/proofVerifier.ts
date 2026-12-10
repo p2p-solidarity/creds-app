@@ -3,7 +3,7 @@
  *
  * Steps:
  *   1. Decode the VC JWT header → extract `kid` (DID URL fragment).
- *   2. Resolve `kid` to a JWK (did:key for now; DID method registry comes later).
+ *   2. Resolve the issuer to a JWK: did:key, or did:web through the guarded fetch.
  *   3. Verify signature with verifyJwtEs256.
  *   4. Sanity-check claims: `iss`, `nbf`, `exp`, `aud` if provided.
  *
@@ -11,11 +11,16 @@
  * the badge (🟢/🔵/⚪) directly off the verify result.
  */
 import {
+  base64UrlEncode,
   decodeJwtUnsafe,
   resolveDidKey,
+  sha256Bytes,
+  utf8ToBytes,
+  type PageFetch,
   type PublicKeyJWK,
   verifyJwtEs256,
 } from '@solidarity/shared';
+import { resolveDidWebJwk } from '@/oidc/didWeb';
 import {
   parseSdJwt,
   reconstructSdJwtClaims,
@@ -35,6 +40,16 @@ export interface VerifyOptions {
   readonly expectedAud?: string;
   /** Optional clock override (test-only). */
   readonly now?: number;
+  /** did:web document fetch (test seam); defaults to the guarded public fetch. */
+  readonly fetchPage?: PageFetch;
+  /** The presentation this VC arrived in: a KB-JWT must carry this nonce and audience (RFC 9901 §7.3). */
+  readonly keyBindingNonce?: string;
+  readonly kbAud?: string;
+}
+
+async function guardedFetch(): Promise<PageFetch> {
+  const [{ fetch }, { createPublicPageFetch }] = await Promise.all([import('expo/fetch'), import('@/profile/httpsOwnership')]);
+  return createPublicPageFetch(fetch);
 }
 
 interface VcClaims {
@@ -45,7 +60,63 @@ interface VcClaims {
   readonly nbf?: number;
   readonly exp?: number;
   readonly vc?: { readonly credentialSubject?: { readonly id?: string } };
-  readonly trustLevel?: TrustLevel;
+  readonly cnf?: { readonly jwk?: PublicKeyJWK };
+}
+
+interface KbClaims {
+  readonly iat?: number;
+  readonly aud?: string | readonly string[];
+  readonly nonce?: string;
+  readonly sd_hash?: string;
+}
+
+/** A KB-JWT signed more than this long ago (or in the future) is not current. */
+const KB_MAX_AGE_SECONDS = 600;
+const KB_SKEW_SECONDS = 300;
+
+function sameKey(a: PublicKeyJWK, b: PublicKeyJWK): boolean {
+  return a.kty === b.kty && a.crv === b.crv && a.x === b.x && a.y === b.y;
+}
+
+/**
+ * RFC 9901 §4.3 key binding (audit 2026-12-10 C6). A KB-JWT that is present
+ * must verify — signature by the holder key (`cnf.jwk`, else the holder
+ * did:key), `typ: kb+jwt`, `sd_hash` over exactly the issuer JWT and the
+ * disclosures sent, a current `iat`, and the caller's aud — or the whole
+ * credential is rejected. Without one, holder binding rests on the outer VP
+ * signature, which only covers `cnf.jwk` when it IS the holder's did:key.
+ */
+function checkKeyBinding(
+  presented: { readonly combined: string | null; readonly keyBindingJwt: string | undefined },
+  claims: VcClaims & { readonly _sd_alg?: unknown },
+  holderDid: string | null,
+  now: number,
+  expected: { readonly aud?: string; readonly nonce?: string },
+): void {
+  const { combined, keyBindingJwt } = presented;
+  const holderKey = holderDid?.startsWith('did:key:') ? resolveDidKey(holderDid) : null;
+  const boundKey = claims.cnf?.jwk ?? holderKey;
+  if (keyBindingJwt === undefined) {
+    if (claims.cnf?.jwk !== undefined && (holderKey === null || !sameKey(claims.cnf.jwk, holderKey))) {
+      throw new Error('SD-JWT binds a key other than the holder did and carries no key-binding JWT');
+    }
+    return;
+  }
+  if (combined === null) throw new Error('key-binding JWT on a credential that is not an SD-JWT');
+  if (claims._sd_alg !== undefined && claims._sd_alg !== 'sha-256') throw new Error('SD-JWT uses an unsupported _sd_alg');
+  if (boundKey === null) throw new Error('SD-JWT key-binding JWT has no holder key to verify against');
+  const { header, payload } = verifyJwtEs256<KbClaims>(keyBindingJwt, boundKey);
+  if ((header as { typ?: unknown }).typ !== 'kb+jwt') throw new Error('SD-JWT key-binding JWT has the wrong typ');
+  const disclosed = combined.slice(0, combined.length - keyBindingJwt.length);
+  if (payload.sd_hash !== base64UrlEncode(sha256Bytes(utf8ToBytes(disclosed)))) {
+    throw new Error('SD-JWT key-binding JWT does not cover these disclosures');
+  }
+  if (typeof payload.iat !== 'number' || payload.iat > now + KB_SKEW_SECONDS || payload.iat < now - KB_MAX_AGE_SECONDS) {
+    throw new Error('SD-JWT key-binding JWT is not current');
+  }
+  if (typeof payload.nonce !== 'string' || payload.nonce.length === 0) throw new Error('SD-JWT key-binding JWT has no nonce');
+  if (expected.nonce !== undefined && payload.nonce !== expected.nonce) throw new Error('SD-JWT key-binding JWT is for another request (nonce)');
+  if (expected.aud !== undefined && payload.aud !== expected.aud) throw new Error('SD-JWT key-binding JWT is for another verifier (aud)');
 }
 
 interface TimedAudClaims {
@@ -54,10 +125,12 @@ interface TimedAudClaims {
   readonly exp?: number;
 }
 
-function inferTrust(claims: VcClaims): TrustLevel {
-  if (claims.trustLevel) return claims.trustLevel;
-  if (claims.iss?.startsWith('did:web:')) return 'L2';
-  if (claims.iss?.startsWith('did:key:')) return 'L1';
+/**
+ * A verified signature says who issued a VC, not that the issuer is anyone to
+ * trust; and a claim inside the VC can never raise its own level. Until an
+ * issuer trust list exists every wallet VC is L1 (audit 2026-12-10 V2).
+ */
+function inferTrust(): TrustLevel {
   return 'L1';
 }
 
@@ -78,9 +151,12 @@ function checkAud(claims: TimedAudClaims, expectedAud?: string): void {
   }
 }
 
-async function resolveIssuerJwk(iss: string): Promise<PublicKeyJWK> {
+async function resolveIssuerJwk(iss: string, kid?: string, fetchPage?: PageFetch): Promise<PublicKeyJWK> {
   if (iss.startsWith('did:key:')) {
     return resolveDidKey(iss);
+  }
+  if (iss.startsWith('did:web:')) {
+    return resolveDidWebJwk(iss, kid, fetchPage ?? (await guardedFetch()));
   }
   throw new Error(`unsupported issuer DID method: ${iss}`);
 }
@@ -98,18 +174,20 @@ export async function verifyVcJwt(
   const isSdJwt = jwt.includes('~');
   let issuerSegment = jwt;
   let disclosures: readonly string[] = [];
+  let keyBindingJwt: string | undefined;
   if (isSdJwt) {
     const parsed = parseSdJwt(jwt);
     if (!parsed.ok) throw new Error(parsed.error.message);
     issuerSegment = parsed.value.issuerJwt;
     disclosures = parsed.value.disclosures;
+    keyBindingJwt = parsed.value.keyBindingJwt;
   }
 
   const { header, payload: issuerPayload } = decodeJwtUnsafe<VcClaims>(issuerSegment);
   const iss = issuerPayload.iss ?? header.kid?.split('#')[0];
   if (!iss) throw new Error('VC has no issuer (iss / kid)');
 
-  const jwk = await resolveIssuerJwk(iss);
+  const jwk = await resolveIssuerJwk(iss, header.kid, opts.fetchPage);
   verifyJwtEs256<VcClaims>(issuerSegment, jwk);
 
   let claims: VcClaims = issuerPayload;
@@ -125,11 +203,18 @@ export async function verifyVcJwt(
   const now = opts.now ?? Math.floor(Date.now() / 1000);
   checkTime(claims, now);
   checkAud(claims, opts.expectedAud);
+  const holderDid = claims.sub ?? claims.vc?.credentialSubject?.id ?? null;
+  // The cnf rule applies to plain JWT VCs too: their outer VP signature only
+  // proves the holder did:key, never a different confirmation key.
+  checkKeyBinding({ combined: isSdJwt ? jwt : null, keyBindingJwt }, claims, holderDid, now, {
+    ...(opts.kbAud === undefined ? {} : { aud: opts.kbAud }),
+    ...(opts.keyBindingNonce === undefined ? {} : { nonce: opts.keyBindingNonce }),
+  });
 
   return {
     issuerDid: iss,
-    holderDid: claims.sub ?? claims.vc?.credentialSubject?.id ?? null,
-    trustLevel: inferTrust(claims),
+    holderDid,
+    trustLevel: inferTrust(),
     claims: claims as unknown as Record<string, unknown>,
   };
 }
@@ -169,7 +254,9 @@ export async function verifyVpToken(
   const holder = payload.iss ?? header.kid?.split('#')[0];
   if (!holder) throw new Error('VP has no holder (iss / kid)');
 
-  const jwk = await resolveIssuerJwk(holder);
+  // The holder is a phone's own did:key; only issuers may be did:web.
+  if (!holder.startsWith('did:key:')) throw new Error(`unsupported holder DID method: ${holder}`);
+  const jwk = resolveDidKey(holder);
   verifyJwtEs256<VpClaims>(vpJwt, jwk);
 
   const now = opts.now ?? Math.floor(Date.now() / 1000);
@@ -184,7 +271,13 @@ export async function verifyVpToken(
   for (const vc of vcJwts) {
     // verifyVcJwt throws if a single embedded credential fails — the whole
     // presentation is then rejected (fail closed).
-    const verified = await verifyVcJwt(vc, { now: opts.now });
+    const verified = await verifyVcJwt(vc, {
+      now: opts.now,
+      ...(opts.fetchPage === undefined ? {} : { fetchPage: opts.fetchPage }),
+      // A KB-JWT inside must answer this presentation's challenge, not an earlier one.
+      ...(opts.expectedAud === undefined ? {} : { kbAud: opts.expectedAud }),
+      ...(payload.nonce === undefined ? {} : { keyBindingNonce: payload.nonce }),
+    });
     // HOLDER BINDING: an embedded VC must be bound to the SAME holder that
     // signed the outer VP (`verified.holderDid`, from the VC's own
     // `sub`/`credentialSubject.id`, must equal `holder`, the VP's own

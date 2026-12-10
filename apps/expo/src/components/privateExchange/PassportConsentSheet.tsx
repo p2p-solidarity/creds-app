@@ -15,6 +15,7 @@ import { Colors } from '@/constants/Colors';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { getProfileSnapshot } from '@/people/profileSnapshots';
+import { privateClaimsExpiry } from '@/passport/privateClaims';
 import { answerPassportRequest, dismissPassportRequest, passportClaimsFor } from '@/privateExchange/passportExchange';
 import type { IncomingPassportRequest } from '@/privateExchange/store';
 import { deviceAttestSupported } from '@/witness/deviceKey';
@@ -47,6 +48,8 @@ function ConsentBody({ request, onClose }: { readonly request: IncomingPassportR
   const [failure, setFailure] = useState<string | null>(null);
   const inPeople = getProfileSnapshot(request.senderDid) !== undefined;
   const attestable = deviceAttestSupported();
+  const expiresAt = stored === null ? null : privateClaimsExpiry(stored);
+  const expired = expiresAt !== null && expiresAt <= Math.floor(Date.now() / 1000);
 
   const toggle = (claim: PassportRequestClaim, on: boolean): void => {
     setChosen((prev) => (on ? [...prev.filter((c) => c !== claim), claim] : prev.filter((c) => c !== claim)));
@@ -121,6 +124,11 @@ function ConsentBody({ request, onClose }: { readonly request: IncomingPassportR
           </View>
         )}
 
+        {stored !== null && expired ? (
+          <ThemedText variant="bodySmall" tone="error">{t('privateExchange.consent.passportExpired')}</ThemedText>
+        ) : stored !== null && expiresAt === null && stored.chip === 'passiveAuth' ? (
+          <ThemedText variant="bodySmall" tone="secondary">{t('privateExchange.consent.rescanForExpiry')}</ThemedText>
+        ) : null}
         {stored !== null && !attestable ? (
           <ThemedText variant="bodySmall" tone="secondary">{t('privateExchange.consent.noAttest')}</ThemedText>
         ) : null}

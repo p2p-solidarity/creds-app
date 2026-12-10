@@ -101,19 +101,34 @@ const HAS_KEY_MIRROR_KEY = 'nostr:hasKey:v1';
 // the key and its binding can never be written apart.
 const ROOT_BINDING_SEPARATOR = '\n';
 
+// `<scalar hex>\n?<root did>`: an unbound key from before the binding that
+// `rootDid` could not be shown to own. It is kept but not used until the
+// owner decides (`keepPendingNostrKey` / `replacePendingNostrKey`).
+const PENDING_MARK = '?';
+
 interface StoredNostrKey {
   readonly scalarHex: string;
   readonly rootDid: string | null;
+  /** The root that must decide about this unbound key before it is used. */
+  readonly pendingFor: string | null;
 }
 
 function parseStoredKey(value: string): StoredNostrKey {
   const at = value.indexOf(ROOT_BINDING_SEPARATOR);
-  if (at < 0) return { scalarHex: value, rootDid: null };
-  return { scalarHex: value.slice(0, at), rootDid: value.slice(at + 1) || null };
+  if (at < 0) return { scalarHex: value, rootDid: null, pendingFor: null };
+  const suffix = value.slice(at + 1);
+  if (suffix.startsWith(PENDING_MARK)) {
+    return { scalarHex: value.slice(0, at), rootDid: null, pendingFor: suffix.slice(PENDING_MARK.length) || null };
+  }
+  return { scalarHex: value.slice(0, at), rootDid: suffix || null, pendingFor: null };
 }
 
 function encodeStoredKey(scalarHex: string, rootDid: string | null): string {
   return rootDid ? `${scalarHex}${ROOT_BINDING_SEPARATOR}${rootDid}` : scalarHex;
+}
+
+function encodePendingKey(scalarHex: string, rootDid: string): string {
+  return `${scalarHex}${ROOT_BINDING_SEPARATOR}${PENDING_MARK}${rootDid}`;
 }
 
 // ── Storage — own alias, own namespace (never shares state with
@@ -305,6 +320,28 @@ let activeRootDidReader: RootDidReader = defaultRootDidReader;
 /** Test-only override. Pass `null` to restore the real root-DID reader. */
 export function __setNostrRootDidReaderForTesting(reader: RootDidReader | null): void {
   activeRootDidReader = reader ?? defaultRootDidReader;
+}
+
+/**
+ * Who owns an unbound key (imported before keys recorded their root): the
+ * root whose published Page claims its npub. `unknown` when no such Page can
+ * be read, which leaves the decision to the owner.
+ */
+export type LegacyKeyOwner = 'thisRoot' | 'otherRoot' | 'unknown';
+export type LegacyKeyOwnerReader = (npub: string, rootDid: string) => Promise<LegacyKeyOwner>;
+
+async function defaultLegacyKeyOwnerReader(npub: string, rootDid: string): Promise<LegacyKeyOwner> {
+  const { resolveProfileByNpub } = await import('@/nostr/resolveProfile');
+  const page = await resolveProfileByNpub(npub);
+  if (page.kind !== 'verified') return 'unknown';
+  return page.record.did === rootDid ? 'thisRoot' : 'otherRoot';
+}
+
+let activeLegacyKeyOwnerReader: LegacyKeyOwnerReader = defaultLegacyKeyOwnerReader;
+
+/** Test-only override. Pass `null` to restore the relay lookup. */
+export function __setLegacyKeyOwnerReaderForTesting(reader: LegacyKeyOwnerReader | null): void {
+  activeLegacyKeyOwnerReader = reader ?? defaultLegacyKeyOwnerReader;
 }
 
 function storageErrorMessage(e: unknown): string {
@@ -531,6 +568,26 @@ async function reconcileAtEpoch(
     return ok(undefined);
   }
 
+  // An unbound key (imported before the binding existed) may be this root's
+  // own import: keep it if this root's Page claims it, replace it if another
+  // root's does, and otherwise keep it unused until the owner decides.
+  if (stored && stored.rootDid === null) {
+    const owner = await legacyKeyOwner(stored.scalarHex, rootDid);
+    if (owner !== 'otherRoot') {
+      if (!canCommitLocalData(writeEpoch)) return err('localDataWipeInProgress');
+      const value = owner === 'thisRoot' ? encodeStoredKey(stored.scalarHex, rootDid) : encodePendingKey(stored.scalarHex, rootDid);
+      try {
+        await activeStorage.setScalarHex(value);
+      } catch {
+        // Can't record the decision: fall through and replace, as before.
+      }
+      if (await storedValueIs(value)) {
+        if (owner !== 'thisRoot') notifyPendingKey();
+        return ok(undefined);
+      }
+    }
+  }
+
   if (!canCommitLocalData(writeEpoch)) return err('localDataWipeInProgress');
 
   try {
@@ -551,6 +608,85 @@ async function reconcileAtEpoch(
   }
   activeMirrorStorage.setHasKey(true);
   return ok(undefined);
+}
+
+async function legacyKeyOwner(scalarHex: string, rootDid: string): Promise<LegacyKeyOwner> {
+  let npub: string;
+  try {
+    npub = bech32.encodeFromBytes(NPUB_HRP, schnorr.getPublicKey(hexDecode(scalarHex)));
+  } catch {
+    return 'otherRoot';
+  }
+  try {
+    return await activeLegacyKeyOwnerReader(npub, rootDid);
+  } catch {
+    return 'unknown';
+  }
+}
+
+async function storedValueIs(value: string): Promise<boolean> {
+  try {
+    return (await activeStorage.getScalarHex()) === value;
+  } catch {
+    return false;
+  }
+}
+
+const pendingListeners = new Set<() => void>();
+
+function notifyPendingKey(): void {
+  for (const listener of pendingListeners) listener();
+}
+
+/**
+ * Called when a key is set aside for the owner's decision mid-session (a root
+ * imported in Settings), so the keep/replace question is asked now — until it
+ * is answered, publishing and DMs refuse with `nostrKeyDecisionPending`.
+ */
+export function onNostrKeyPending(listener: () => void): () => void {
+  pendingListeners.add(listener);
+  return () => { pendingListeners.delete(listener); };
+}
+
+/** The npub of a key waiting for the active root's decision, if any. */
+export async function pendingNostrKeyNpub(): Promise<string | null> {
+  try {
+    const value = await activeStorage.getScalarHex();
+    const stored = value === null ? null : parseStoredKey(value);
+    if (stored?.pendingFor == null || stored.pendingFor !== (await activeRootDidReader())) return null;
+    return bech32.encodeFromBytes(NPUB_HRP, schnorr.getPublicKey(hexDecode(stored.scalarHex)));
+  } catch {
+    return null;
+  }
+}
+
+/** The owner says the waiting key is theirs: bind it to the active root. */
+export function keepPendingNostrKey(): Promise<Result<void, string>> {
+  return trackKeyWrite((async () => {
+    const epoch = captureLocalDataEpoch();
+    const rootDid = await activeRootDidReader();
+    let stored: StoredNostrKey | null;
+    try {
+      const value = await activeStorage.getScalarHex();
+      stored = value === null ? null : parseStoredKey(value);
+    } catch (e) {
+      return err(storageErrorMessage(e));
+    }
+    if (rootDid === null || stored?.pendingFor !== rootDid) return err('noPendingKey');
+    if (!canCommitLocalData(epoch)) return err('localDataWipeInProgress');
+    try {
+      await activeStorage.setScalarHex(encodeStoredKey(stored.scalarHex, rootDid));
+    } catch (e) {
+      return err(storageErrorMessage(e));
+    }
+    return ok(undefined);
+  })());
+}
+
+/** The owner says the waiting key is not theirs: switch to this root's own key (one Face ID read). */
+export async function replacePendingNostrKey(): Promise<Result<void, string>> {
+  const provisioned = await provisionFromRootMnemonic();
+  return provisioned.ok ? ok(undefined) : provisioned;
 }
 
 /** Whether a production Nostr key has been provisioned on this device. */
@@ -634,8 +770,11 @@ async function loadScalar(): Promise<Result<Uint8Array, string>> {
     return err(storageErrorMessage(e));
   }
   if (!scalarHex) return err('notProvisioned');
+  const stored = parseStoredKey(scalarHex);
+  // Never sign as a key the active identity has not claimed yet.
+  if (stored.pendingFor !== null) return err('nostrKeyDecisionPending');
   try {
-    return ok(hexDecode(parseStoredKey(scalarHex).scalarHex));
+    return ok(hexDecode(stored.scalarHex));
   } catch {
     // `hexDecode`'s own RangeError interpolates the offending substring
     // of `scalarHex` — i.e. a fragment of the secret scalar itself — into

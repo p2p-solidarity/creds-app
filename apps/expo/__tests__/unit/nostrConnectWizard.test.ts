@@ -359,6 +359,21 @@ describe('prepareNostrClaimForSave', () => {
     expect(provisionCalls).toBe(0);
   });
 
+  // #29: after switching identities the old npub claim stayed, first in line.
+  it('replaces the previous identity\'s npub claim and keeps unrelated claims', async () => {
+    const result = await prepareNostrClaimForSave(
+      ['nostr:npub1previous', 'at://alice.test', 'x:@alice'],
+      {
+        hasKey: async () => true,
+        provision: async () => ({ ok: false, error: 'unused' }),
+        getPubkey: async () => ({ ok: true, value: 'active-pubkey' }),
+        encodeNpub: () => ({ ok: true, value: 'npub1active' }),
+      }
+    );
+
+    expect(result).toEqual({ ok: true, value: ['at://alice.test', 'x:@alice', 'nostr:npub1active'] });
+  });
+
   it('returns a tagged failure without fabricating a claim when setup fails', async () => {
     const result = await prepareNostrClaimForSave([], {
       hasKey: async () => false,

@@ -26,6 +26,7 @@ import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { getNostrPubkey, npubDecode } from '@/nostr/userKey';
 import { countPassportHolders } from '@/passport/npubBinding';
 import { deviceAttestSupported } from '@/witness/deviceKey';
+import { refreshAttestationStatus } from '@/witness/deviceTrust';
 import { myWitnessAt, rememberMyWitness } from '@/witness/myWitnesses';
 import {
   checkOnThisPhone,
@@ -44,6 +45,8 @@ interface PageIdentity {
   readonly subject: string;
   readonly subjectHex: string;
   readonly name: string;
+  /** When the name last changed hands (unix s), or null. */
+  readonly reboundAt: number | null;
   readonly mine: boolean;
   /** This phone's npub (hex), to spot its own witness among the relays'. */
   readonly meHex: string | null;
@@ -59,7 +62,8 @@ function claimsOf(record: ProfileRecord): { claim: string; target: SocialTarget 
 export function WitnessSection({ record }: { readonly record: ProfileRecord }): ReactNode {
   const { t } = useTranslation();
   const claims = claimsOf(record);
-  const [identity, setIdentity] = useState<Load<PageIdentity | null>>({ kind: 'loading' });
+  const [identity, setIdentity] = useState<Load<PageIdentity | null> | { readonly kind: 'unreachable' }>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   const [summaries, setSummaries] = useState<Load<ReadonlyMap<string, WitnessSummary>>>({ kind: 'loading' });
   const [checks, setChecks] = useState<Readonly<Record<string, Check>>>({});
   const [witnessing, setWitnessing] = useState<string | null>(null);
@@ -79,17 +83,24 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
     // Witness events need no name: fetch them alongside the name lookup.
     const witnessEvents = fetchWitnessEvents(subjectHex.value, claimList, DEFAULT_RELAYS);
     void (async () => {
-      const [name, meHex] = await Promise.all([
+      const [lookup, , meHex] = await Promise.all([
         resolveCredsName(subjectHex.value, DEFAULT_RELAYS),
+        // So other people's Android witnesses are checked against a current revocation list.
+        refreshAttestationStatus(),
         getNostrPubkey().then((p) => (p.ok ? p.value : null)),
       ]);
       const mine = meHex === subjectHex.value;
       if (!live) return;
-      if (name === null) {
-        setIdentity({ kind: 'error' });
+      if (lookup.kind === 'unreachable') {
+        setIdentity({ kind: 'unreachable' });
         return;
       }
-      const page = { subject, subjectHex: subjectHex.value, name, mine, meHex };
+      if (lookup.kind === 'none') {
+        setIdentity({ kind: 'ready', value: null });
+        return;
+      }
+      const { name, reboundAt } = lookup;
+      const page = { subject, subjectHex: subjectHex.value, name, reboundAt, mine, meHex };
       setIdentity({ kind: 'ready', value: page });
       setChecks(Object.fromEntries(claims.map((c) => [c.claim, 'checking' as const])));
       void witnessEvents
@@ -124,9 +135,27 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
       live = false;
     };
     // claimKey stands in for `claims` (a fresh array every render).
-  }, [claimKey, record.alsoKnownAs]);
+  }, [claimKey, record.alsoKnownAs, attempt]);
 
   if (claims.length === 0) return null;
+  if (identity.kind === 'unreachable') {
+    return (
+      <View className="flex-row items-center gap-3 px-4 py-3" style={{ borderTopWidth: 0.5, borderTopColor: Colors.divider }}>
+        <ThemedText variant="caption" tone="tertiary" style={{ flex: 1 }}>
+          {t('witness.directoryUnreachable')}
+        </ThemedText>
+        <ThemedButton
+          label={t('witness.retry')}
+          variant="secondary"
+          size="sm"
+          onPress={() => {
+            setIdentity({ kind: 'loading' });
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </View>
+    );
+  }
   if (identity.kind === 'error' || (identity.kind === 'ready' && identity.value === null)) {
     return <CardNote text={t('witness.noName')} />;
   }
@@ -217,6 +246,9 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
 
   return (
     <>
+      {page?.reboundAt != null ? (
+        <CardNote text={t('witness.nameRebound', { name: page.name, date: new Date(page.reboundAt * 1000).toLocaleDateString() })} />
+      ) : null}
       {rows}
       {passports.kind === 'ready' && passports.value > 0 ? (
         <CardNote text={t('witness.passportCount', { count: passports.value })} />

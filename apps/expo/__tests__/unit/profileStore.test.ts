@@ -86,7 +86,7 @@ interface ProfileModuleSurface {
     getState: () => {
       readonly record: ProfileRecord | null;
       readonly jws: string | null;
-      readonly status: 'empty' | 'ready';
+      readonly status: 'empty' | 'ready' | 'unreadable';
       readonly linkVisibility: readonly LinkVisibilityShape[];
       readonly shared: SignedProjectionShape | null;
       readonly published: SignedProjectionShape | null;
@@ -113,7 +113,7 @@ interface ProfileModuleSurface {
       s: Partial<{
         record: ProfileRecord | null;
         jws: string | null;
-        status: 'empty' | 'ready';
+        status: 'empty' | 'ready' | 'unreadable';
         nostrPublishedJws: string | null;
       }>
     ) => void;
@@ -641,14 +641,25 @@ describe('hydrateProfile — MMKV round-trip', () => {
     expect(mod.useProfileStore.getState().record).toBeNull();
   });
 
-  it('fails closed to empty on a corrupt persisted blob', () => {
+  // An unreadable saved Page must not look like no Page (audit 2026-12-10 D1):
+  // the blob is kept aside and the store says `unreadable`, not `empty`.
+  it('keeps a corrupt persisted blob aside and reports unreadable', () => {
     kv.set('profile:v1', '{not json');
     mod.hydrateProfile();
-    expect(mod.useProfileStore.getState().status).toBe('empty');
+    expect(mod.useProfileStore.getState().status).toBe('unreadable');
+    expect(mod.useProfileStore.getState().record).toBeNull();
+    expect(kv.get('profile:v1:unreadable')).toBe('{not json');
   });
 
-  it('fails closed to empty when the persisted record fails schema validation', () => {
-    kv.set('profile:v1', JSON.stringify({ record: { v: 1, did: 'did:key:zBad' }, jws: 'a.b.c' }));
+  it('reports unreadable when the persisted record fails schema validation', () => {
+    const blob = JSON.stringify({ record: { v: 1, did: 'did:key:zBad' }, jws: 'a.b.c' });
+    kv.set('profile:v1', blob);
+    mod.hydrateProfile();
+    expect(mod.useProfileStore.getState().status).toBe('unreadable');
+    expect(kv.get('profile:v1:unreadable')).toBe(blob);
+  });
+
+  it('stays empty when nothing was ever saved', () => {
     mod.hydrateProfile();
     expect(mod.useProfileStore.getState().status).toBe('empty');
   });

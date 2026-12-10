@@ -13,6 +13,7 @@
  */
 import { decodeJwtUnsafe, err, ok, verifyCardKeyBinding, type Result } from '@solidarity/shared';
 
+import { DidWebUnreachableError } from '@/oidc/didWeb';
 import { verifyVpToken, type VerifiedVc } from '@/oidc/proofVerifier';
 
 const SKEW_SECONDS = 300;
@@ -52,7 +53,8 @@ export interface VerifiedCredentialAnswer {
   readonly presentedAt: number;
 }
 
-export type CredentialAnswerRejection = 'malformed' | 'notCurrent' | 'vpRejected' | 'nonceMismatch' | 'bindingRejected';
+/** `issuerUnreachable` is transient (a did:web host that didn't answer): the answer is opened again next sync, not dropped (audit C14). */
+export type CredentialAnswerRejection = 'malformed' | 'notCurrent' | 'vpRejected' | 'issuerUnreachable' | 'nonceMismatch' | 'bindingRejected';
 
 type Plain = string | number | boolean;
 const isPlain = (v: unknown): v is Plain => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
@@ -117,8 +119,8 @@ export async function verifyCredentialAnswer(
   let verified: Awaited<ReturnType<typeof verifyVpToken>>;
   try {
     verified = await verifyVpToken(wire.vp, { expectedAud: ctx.aud, now: iat });
-  } catch {
-    return err('vpRejected');
+  } catch (e) {
+    return err(e instanceof DidWebUnreachableError ? 'issuerUnreachable' : 'vpRejected');
   }
   if (verified.nonce !== ctx.nonce) return err('nonceMismatch');
 

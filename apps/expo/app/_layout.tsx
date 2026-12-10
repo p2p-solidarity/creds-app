@@ -56,7 +56,7 @@ import { useCredentialStore } from '@/credentials/store';
 import { useIssuerMetadataStore } from '@/credentials/issuerStore';
 import { handleDeepLink } from '@/deeplink/router';
 import { AppAlertOverlay } from '@/feedback/appAlert';
-import { ConfirmDialogOverlay } from '@/feedback/confirmDialog';
+import { confirmDialog, ConfirmDialogOverlay } from '@/feedback/confirmDialog';
 import { ToastOverlay } from '@/feedback/toast';
 import { prepareLeaveCards } from '@/contacts/leaveCardInbox';
 import { prepareRecentUpdates } from '@/contacts/recentUpdates';
@@ -64,13 +64,19 @@ import { useIdentityData } from '@/identity';
 import { installI18n } from '@/i18n';
 import { hydrateSensitiveActionPolicy } from '@/keychain';
 import { warmBadgeStatusCache } from '@/badges/badgeStatusCache';
-import { warmNostrKeyMirror } from '@/nostr/userKey';
+import {
+  keepPendingNostrKey,
+  onNostrKeyPending,
+  pendingNostrKeyNpub,
+  replacePendingNostrKey,
+  warmNostrKeyMirror,
+} from '@/nostr/userKey';
 import { maybeRefreshVerifiedContacts } from '@/people/contactAutoRefresh';
 import { hydrateProfileSnapshots } from '@/people/profileSnapshots';
 import { prepareProEntitlement } from '@/pro/entitlementStore';
 import { initProPurchases } from '@/pro/purchases';
 import { capabilities } from '@/platform/distribution';
-import { hydrateProfile } from '@/profile/store';
+import { hydrateProfile, useProfileStore } from '@/profile/store';
 import { pushToast } from '@/feedback/toast';
 import { translate } from '@/i18n';
 import { renewDueProofs } from '@/socialProof/flow';
@@ -79,6 +85,8 @@ import { dropRetiredPassportZkData } from '@/passport/retiredZkData';
 import { ensureOwnDmRelays } from '@/privateExchange/relays';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { hydrateSocialProofs } from '@/socialProof/store';
+import { retryPendingPublicPagePublish } from '@/nip05/backgroundPublish';
+import { refreshAttestationStatus } from '@/witness/deviceTrust';
 import { hydratePreferences, usePreferences } from '@/settings/preferences';
 import { runLegacyWipeOnce } from '@/settings/legacyWipe';
 import { initMmkv, ManifestStorage } from '@/storage';
@@ -134,6 +142,38 @@ function warnBoot(message: string, error?: unknown): void {
   console.warn(`${BOOT_LOG_PREFIX} ${message}`, error);
 }
 
+let decidingPendingKey = false;
+
+/** One keep/replace question at a time; nothing to ask when no key is pending. */
+async function decidePendingNostrKey(): Promise<void> {
+  if (decidingPendingKey) return;
+  decidingPendingKey = true;
+  try {
+    const npub = await pendingNostrKeyNpub();
+    if (npub === null) return;
+    const keep = await confirmDialog({
+      title: translate('nostrKeyPending.title'),
+      message: translate('nostrKeyPending.message').replace('{npub}', `${npub.slice(0, 12)}…${npub.slice(-6)}`),
+      confirmLabel: translate('nostrKeyPending.keep'),
+      cancelLabel: translate('nostrKeyPending.replace'),
+    });
+    if (!keep) {
+      // Closing the first dialog lands here too: removing the key needs its own yes.
+      const replace = await confirmDialog({
+        title: translate('nostrKeyPending.replaceTitle'),
+        message: translate('nostrKeyPending.replaceMessage'),
+        confirmLabel: translate('nostrKeyPending.replace'),
+        destructive: true,
+      });
+      if (!replace) return;
+    }
+    const done = keep ? await keepPendingNostrKey() : await replacePendingNostrKey();
+    if (!done.ok) pushToast(translate('nostrKeyPending.failed'), 'error');
+  } finally {
+    decidingPendingKey = false;
+  }
+}
+
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   // Launch: the logo animates while boot runs; the app mounts under it once
@@ -145,6 +185,7 @@ export default function RootLayout() {
   const receivedVerification = useReceivedCard((s) => s.verificationStatus);
   const receivedSource = useReceivedCard((s) => s.source);
   const receivedSealedRoute = useReceivedCard((s) => s.sealedRoute);
+  const receivedNotes = useReceivedCard((s) => s.notes);
   const receivedNostrPointer = useReceivedCard((s) => s.nostrPointer);
   const dismissReceived = useReceivedCard((s) => s.dismiss);
   const upsertContact = useContactStore((s) => s.upsert);
@@ -345,6 +386,8 @@ export default function RootLayout() {
         if (failed.length > 0) pushToast(translate('socialProof.renewFailed'), 'error');
       });
       void renewPassportStatement(DEFAULT_RELAYS);
+      retryPendingPublicPagePublish();
+      void refreshAttestationStatus();
       // Others can only send us NIP-17 messages once our kind 10050 is up;
       // waiting for the People tab left people unreachable.
       void ensureOwnDmRelays().catch(() => undefined);
@@ -357,6 +400,29 @@ export default function RootLayout() {
       sub.remove();
     };
   }, [hasCompletedOnboarding, ready]);
+
+  // A Nostr key imported before keys recorded their identity, that this
+  // identity's Page does not claim: it stays unused until the owner picks.
+  // Asked at launch and again whenever a root import sets a key aside
+  // mid-session (Settings › identity import), not only after a restart.
+  useEffect(() => {
+    if (!ready || !hasCompletedOnboarding) return;
+    void decidePendingNostrKey();
+    return onNostrKeyPending(() => { void decidePendingNostrKey(); });
+  }, [hasCompletedOnboarding, ready]);
+
+  // A relay-confirmed Page publish reopens an inbox that account deletion
+  // closed (empty kind 10050) for this same key; launch alone never does.
+  useEffect(
+    () =>
+      useProfileStore.subscribe((state, prev) => {
+        // prev.record null = boot hydration, not a publish.
+        if (prev.record !== null && state.nostrPublishedJws !== null && state.nostrPublishedJws !== prev.nostrPublishedJws) {
+          void ensureOwnDmRelays({ reopen: true }).catch(() => undefined);
+        }
+      }),
+    []
+  );
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -381,6 +447,7 @@ export default function RootLayout() {
                 verificationStatus={receivedVerification}
                 source={receivedSource}
                 sealedRoute={receivedSealedRoute}
+                notes={receivedNotes}
                 nostrPointer={receivedNostrPointer}
                 onSave={async (contact) => {
                   await upsertContact(contact);

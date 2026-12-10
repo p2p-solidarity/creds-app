@@ -23,7 +23,7 @@ describe('pickBestShareUrl', () => {
       kind: 'username',
       url: 'https://creds.id/alice',
       displayUrl: 'https://creds.id/alice',
-      qrUrl: 'https://creds.id/@alice',
+      qrUrl: 'https://creds.id/alice',
     };
 
     expect(pickBestShareUrl([OFFLINE, SHORT, username])).toEqual({
@@ -100,7 +100,7 @@ describe('buildProfileShareUrlSelection', () => {
       ...model,
       usernameUrl: 'https://creds.id/alice',
       usernameDisplayUrl: 'https://creds.id/alice',
-      usernameQrUrl: 'https://creds.id/@alice',
+      usernameQrUrl: 'https://creds.id/alice',
     };
 
     const resolution = buildProfileShareUrlSelection(usernameModel, null, false);
@@ -108,7 +108,7 @@ describe('buildProfileShareUrlSelection', () => {
       kind: 'username',
       url: 'https://creds.id/alice',
       displayUrl: 'https://creds.id/alice',
-      qrUrl: 'https://creds.id/@alice',
+      qrUrl: 'https://creds.id/alice',
     };
     expect(resolution.selection).toEqual({ kind: 'ready', candidate: usernameCandidate });
     expect(resolution.candidates[0]).toEqual(usernameCandidate);

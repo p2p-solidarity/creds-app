@@ -474,8 +474,11 @@ function submitButtonLabel(parseState: ParseState): string {
 
 function resolveVerifierDomain(parseState: ParseState, payload: string): string {
   if (parseState.kind === 'ready') {
-    const target =
-      parseState.parsed.request.redirect_uri ?? parseState.parsed.request.client_id;
+    // Name the host the VP is actually POSTed to (`submitResponse` prefers
+    // `response_uri`), not the one the request merely claims to come from:
+    // an unsigned request can say anything in `client_id` (audit C2).
+    const req = parseState.parsed.request;
+    const target = req.response_uri ?? req.redirect_uri ?? req.client_id;
     try {
       return new URL(target).host || target;
     } catch {

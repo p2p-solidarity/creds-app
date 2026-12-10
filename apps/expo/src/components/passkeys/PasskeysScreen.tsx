@@ -33,7 +33,8 @@ import { safeBack } from '@/navigation/safeBack';
 
 type ListState =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'error' }
+  /** `pending`: this phone's own not-yet-uploaded rows, still shown (with Retry) when the server list fails (audit C12). */
+  | { readonly kind: 'error'; readonly pending: readonly PasskeyRow[] }
   | { readonly kind: 'ready'; readonly rows: readonly IndexedPasskey[]; readonly pending: readonly PasskeyRow[] };
 
 const client = createPasskeyIndexClient();
@@ -72,7 +73,7 @@ export function PasskeysScreen() {
     if (web.state.kind === 'loading' || web.state.kind === 'ready' && web.state.busy !== null) return;
     const binding = web.binding;
     if (!binding) {
-      setList({ kind: 'error' });
+      setList({ kind: 'error', pending: [] });
       return;
     }
     let live = true;
@@ -83,7 +84,7 @@ export function PasskeysScreen() {
         listIndexedPasskeys({ access: value, client, localRows: local }));
       if (!live) return;
       if (local === null || !listed?.ok) {
-        setList({ kind: 'error' });
+        setList({ kind: 'error', pending: local?.filter(row => row.status === 'pending') ?? [] });
         return;
       }
       const onServer = new Set(listed.value.map(row => row.locator));
@@ -106,7 +107,7 @@ export function PasskeysScreen() {
   ].filter(Boolean).join(' · ');
 
   const rows = list.kind === 'ready' ? list.rows : [];
-  const pending = list.kind === 'ready' ? list.pending : [];
+  const pending = list.kind === 'loading' ? [] : list.pending;
 
   return (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>

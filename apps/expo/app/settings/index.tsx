@@ -112,6 +112,11 @@ export default function SettingsHub() {
                 : t('settingsHub.usernamePrompt')}
               onPress={() => { router.push('/settings/username'); }}
             />
+            <SettingsBlockRow
+              icon="arrow.counterclockwise"
+              title={t('settingsHub.nameRecovery')}
+              onPress={() => { router.push('/settings/name-recovery'); }}
+            />
           </SettingsBlockSection>
 
           {/* Account */}

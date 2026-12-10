@@ -70,7 +70,7 @@ export interface PageLivePreviewProps {
   /** Public mode is the signed visitor surface: show every item and allow
    * safe external URLs to open. Editor mode remains a compact preview. */
   readonly variant?: PageLivePreviewVariant;
-  /** Real, already-resolved page address (`creds.id/@name`). Rendered under
+  /** Real, already-resolved page address (`creds.id/name`). Rendered under
    * the display name exactly as the mock's `.pub-handle`; omitted entirely
    * when the caller has no address to show. */
   readonly handle?: string | null;

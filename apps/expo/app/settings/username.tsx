@@ -17,6 +17,7 @@ import { safeBack } from '@/navigation/safeBack';
 import {
   normalizePublicPageUsernameInput,
   publicPagePath,
+  unavailableKey,
   validatePublicPageUsername,
 } from '@/onboarding/publicPageUsername';
 import { usePreferences } from '@/settings/preferences';
@@ -89,7 +90,7 @@ export default function UsernameSettings(): ReactNode {
         case 'nameTaken':
           setPreference('publicPagePublishError', 'name_taken');
           haptic('error');
-          pushToast(t('ob.handle.unavailable'), 'error');
+          pushToast(t('ob.handle.unavailableTaken', { h: username }), 'error');
           break;
         case 'renameTooSoon':
           setPreference('publicPagePublishError', 'rename_too_soon');
@@ -157,7 +158,7 @@ export default function UsernameSettings(): ReactNode {
                 </View>
               ) : availability?.status === 'unavailable' ? (
                 <View className="gap-2">
-                  <ThemedText variant="bodySmall" tone="error">@{username} {t('ob.handle.unavailable')}</ThemedText>
+                  <ThemedText variant="bodySmall" tone="error">{t(unavailableKey(availability.reason, suggestions.length > 0), { h: username })}</ThemedText>
                   <View className="flex-row flex-wrap gap-2">
                     {suggestions.map((suggestion) => (
                       <PressableScale

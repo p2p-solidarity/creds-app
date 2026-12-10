@@ -45,6 +45,7 @@ import {
 } from '@/badges/badgeStatusCache';
 import { getRootDid, getRootSigner, type RootKeyError } from '@/identity/rootKey';
 import { publishProfile, updateKind0AlsoKnownAs, type PublishReport } from '@/nostr/publish';
+import { withActiveNostrClaim } from '@/nostr/nostrClaim';
 import { getNostrPubkey, npubEncode } from '@/nostr/userKey';
 import { canCommitLocalData, captureLocalDataEpoch } from '@/settings/localDataWipeBarrier';
 import { usePreferences } from '@/settings/preferences';
@@ -72,6 +73,8 @@ import {
 } from './projection';
 
 const KEY = 'profile:v1';
+/** Where an unreadable `profile:v1` blob is kept, so a later save can't destroy it. */
+const QUARANTINE_KEY = 'profile:v1:unreadable';
 
 // ── Nostr publish seam — own module-level DI (same pattern as `userKey.ts`'s
 //    `__setNostrKeyStorageForTesting` / `rootKey.ts`'s
@@ -110,7 +113,12 @@ export function __setNostrPublishForTesting(
   activeUpdateKind0AlsoKnownAs = overrides?.updateKind0AlsoKnownAs ?? updateKind0AlsoKnownAs;
 }
 
-export type ProfileStatus = 'empty' | 'ready';
+/**
+ * `unreadable`: a saved Page exists but no longer parses (schema drift, a
+ * downgrade, storage read with the wrong key). It must never look `empty`,
+ * where the natural next tap is "Create Page" over it (audit 2026-12-10 D1).
+ */
+export type ProfileStatus = 'empty' | 'ready' | 'unreadable';
 
 /** A signed projection of the local profile at one scope (T7). The `record`'s
  *  `scope` matches the projection; `jws` is a compact JWS signed by the root
@@ -580,7 +588,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
 
     const npubResult = npubEncode(pubkeyResult.value);
     if (!npubResult.ok) return err(`publishToNostr: ${npubResult.error}`);
-    const akaEntry = `nostr:${npubResult.value}`;
+    const alsoKnownAs = withActiveNostrClaim(current.record.alsoKnownAs, npubResult.value);
 
     let record = current.record;
     let jws = current.jws;
@@ -593,10 +601,10 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     // FULL record's alsoKnownAs and ALL THREE projections are re-signed (the
     // binding is identity-level, so the shared/public projections must
     // advertise it too), inside one biometric grace window.
-    if (!record.alsoKnownAs.includes(akaEntry)) {
+    if (alsoKnownAs !== record.alsoKnownAs) {
       const candidate = {
         ...record,
-        alsoKnownAs: [...record.alsoKnownAs, akaEntry],
+        alsoKnownAs,
         updatedAt: nextUpdatedAt(record.updatedAt),
       };
       const validated = parseProfile(candidate);
@@ -752,8 +760,8 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
  * Swap in the persisted `(record, jws)` pair from MMKV. Call once from the
  * root layout after `initMmkv()` resolves — matches `hydratePreferences()` /
  * `seedFromManifest()`'s sync-on-boot pattern (CLAUDE.md rule 10). A no-op
- * (stays `'empty'`) if nothing has ever been saved, or if the persisted blob
- * fails validation.
+ * (stays `'empty'`) if nothing has ever been saved; a blob that fails
+ * validation is copied aside and the store goes `'unreadable'`.
  */
 export function hydrateProfile(): void {
   const localDataEpoch = captureLocalDataEpoch();
@@ -769,5 +777,22 @@ export function hydrateProfile(): void {
       nostrPublishedJws: persisted.nostrPublishedJws,
       status: 'ready',
     });
+    return;
+  }
+  if (quarantineUnreadable() && canCommitLocalData(localDataEpoch)) {
+    useProfileStore.setState({ status: 'unreadable' });
+  }
+}
+
+/** True when `profile:v1` holds something `readPersisted` could not read; that blob is copied aside first. */
+function quarantineUnreadable(): boolean {
+  try {
+    const mmkv = getMmkv();
+    const raw = mmkv.getString(KEY);
+    if (raw === undefined || raw.length === 0) return false;
+    if (mmkv.getString(QUARANTINE_KEY) !== raw) mmkv.set(QUARANTINE_KEY, raw);
+    return true;
+  } catch {
+    return false;
   }
 }

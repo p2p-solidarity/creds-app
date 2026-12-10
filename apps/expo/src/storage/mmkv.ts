@@ -19,8 +19,8 @@
 import { createMMKV } from 'react-native-mmkv';
 import type { MMKV } from 'react-native-mmkv';
 
-import { createMmkvConfig } from './mmkvConfig';
-import { getMasterKey } from './secureMasterKey';
+import { createMmkvConfig, MMKV_INSTANCE_ID } from './mmkvConfig';
+import { getMasterKey, setBeforeMasterKeyMint } from './secureMasterKey';
 
 const GLOBAL_KEY = '__solidarity_mmkv__';
 const PENDING_KEY = '__solidarity_mmkv_pending__';
@@ -31,6 +31,46 @@ interface MmkvGlobal {
 }
 
 const slot = globalThis as unknown as MmkvGlobal;
+
+/** Set on the fresh store when an unreadable one was moved aside this launch. */
+export const MMKV_QUARANTINED_AT_KEY = 'storage:quarantinedAt';
+
+/**
+ * Audit D2: a store file left from before (restored from a device backup or
+ * Android Auto Backup) whose key didn't come along. Opening it with the new
+ * key reads garbage, and MMKV's CRC recovery then discards it. Move it out of
+ * MMKV's directory instead (react-native-mmkv's root is `<documents>/mmkv`
+ * on iOS, `filesDir/mmkv` on Android — both are `Paths.document`), so the
+ * bytes survive if the old key ever turns up, and start clean.
+ */
+let quarantinedThisLaunch = false;
+
+async function quarantineStoreWithoutKey(id: string): Promise<boolean> {
+  try {
+    // Loaded only on this rare path: keeps the native module off every cold start.
+    const { Directory, File, Paths } = await import('expo-file-system');
+    const dir = new Directory(Paths.document, 'mmkv');
+    const main = new File(dir, id);
+    if (!main.exists) return false;
+    const aside = new Directory(Paths.document, 'mmkv-unreadable');
+    if (!aside.exists) aside.create({ intermediates: true });
+    const stamp = String(Date.now());
+    await main.move(new File(aside, `${id}.${stamp}`));
+    const crc = new File(dir, `${id}.crc`);
+    if (crc.exists) await crc.move(new File(aside, `${id}.${stamp}.crc`));
+    quarantinedThisLaunch = true;
+    return true;
+  } catch (error) {
+    console.warn('[mmkv] could not move an unreadable store aside', error);
+    return false;
+  }
+}
+
+// Only before the store is open: a mint after account deletion re-keys the
+// live (already emptied) store through `rekeyEmptyMmkv` instead.
+setBeforeMasterKeyMint(async () => {
+  if (slot[GLOBAL_KEY] === undefined) await quarantineStoreWithoutKey(MMKV_INSTANCE_ID);
+});
 
 /** Lazily initialise MMKV with the master key as encryption passphrase. */
 export async function initMmkv(): Promise<MMKV> {
@@ -44,6 +84,7 @@ export async function initMmkv(): Promise<MMKV> {
     try {
       const masterKey = await getMasterKey();
       const created = createMMKV(createMmkvConfig(masterKey));
+      if (quarantinedThisLaunch) created.set(MMKV_QUARANTINED_AT_KEY, Date.now());
       slot[GLOBAL_KEY] = created;
       return created;
     } finally {

@@ -43,6 +43,7 @@ export interface ReceivedCardSheetProps {
   readonly verificationStatus: VerificationStatus;
   readonly source: ContactSource;
   readonly sealedRoute?: string;
+  readonly notes?: string;
   /** Sender's verified subscription pointer — after a successful save it
    *  kicks the silent-refresh bootstrap (existing dids only; see
    *  people/cardSubscriptionBootstrap.ts). */
@@ -58,6 +59,7 @@ export function ReceivedCardSheet({
   verificationStatus,
   source,
   sealedRoute,
+  notes,
   nostrPointer,
   onSave,
   onShowMine,
@@ -73,6 +75,7 @@ export function ReceivedCardSheet({
           verificationStatus={verificationStatus}
           source={source}
           sealedRoute={sealedRoute}
+          notes={notes}
           nostrPointer={nostrPointer}
           onSave={onSave}
           onShowMine={onShowMine}
@@ -88,6 +91,7 @@ function ReceivedCardContent({
   verificationStatus,
   source,
   sealedRoute,
+  notes,
   nostrPointer,
   onSave,
   onShowMine,
@@ -97,6 +101,7 @@ function ReceivedCardContent({
   readonly verificationStatus: VerificationStatus;
   readonly source: ContactSource;
   readonly sealedRoute?: string;
+  readonly notes?: string;
   readonly nostrPointer?: NostrPointerClaim;
   readonly onSave: (contact: Contact) => void | Promise<void>;
   readonly onShowMine: () => void;
@@ -116,6 +121,7 @@ function ReceivedCardContent({
       source,
       verificationStatus,
       sealedRoute,
+      ...(notes === undefined ? {} : { notes }),
     });
     setSaving(true);
     try {

@@ -2,7 +2,7 @@ import { visibilityAt, type LinkVisibility } from '@/profile/projection';
 import type { ProfileLink } from '@solidarity/shared';
 
 /**
- * Present is one card (10 §4): the QR is the Page — online `creds.id/@name`
+ * Present is one card (10 §4): the QR is the Page — online `creds.id/name`
  * or the offline fragment URL — and the list under it is exactly the public
  * links that Page shows. No card-only fields: nothing travels in a QR that
  * the Page itself does not carry.

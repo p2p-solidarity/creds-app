@@ -8,7 +8,6 @@
  * relay reached EOSE: a blind read must not skip messages.
  */
 import {
-  CREDS_DEVICE_TRUST,
   hexToNpub,
   pageBindsSender,
   parsePrivateMessage,
@@ -28,9 +27,10 @@ import { getNostrPubkey, unwrapForMe } from '@/nostr/userKey';
 import { useProfileSnapshotStore } from '@/people/profileSnapshots';
 import { verifyProfileJws } from '@/scan/verifiedPageHandler';
 import { captureLocalDataEpoch, type LocalDataEpoch } from '@/settings/localDataWipeBarrier';
+import { viewerDeviceTrust } from '@/witness/deviceTrust';
 
 import { verifyCredentialAnswer } from './credentialAnswer';
-import { collectEvents, ensureOwnDmRelays } from './relays';
+import { collectEvents, ensureOwnDmRelays, inboxAuth } from './relays';
 import { audienceFor } from './send';
 import { getPrivateExchangeSnapshot, usePrivateExchangeStore } from './store';
 
@@ -127,13 +127,13 @@ async function onCredentialResponse(
   sender: BoundSender,
   myHex: string,
   epoch: LocalDataEpoch
-): Promise<void> {
+): Promise<'retry' | null> {
   const request = parsed.replyTo === undefined ? undefined : getPrivateExchangeSnapshot().credentialOutgoing[parsed.replyTo];
-  if (request === undefined) { drop('noMatchingRequest'); return; }
-  if (request.answer !== null) { drop('alreadyAnswered'); return; }
-  if (request.recipientHex !== parsed.senderHex || request.recipientDid !== sender.did) { drop('wrongResponder'); return; }
+  if (request === undefined) { drop('noMatchingRequest'); return null; }
+  if (request.answer !== null) { drop('alreadyAnswered'); return null; }
+  if (request.recipientHex !== parsed.senderHex || request.recipientDid !== sender.did) { drop('wrongResponder'); return null; }
   const aud = audienceFor(myHex);
-  if (aud === null) { drop('noAudience'); return; }
+  if (aud === null) { drop('noAudience'); return null; }
   const now = Math.floor(Date.now() / 1000);
   const verified = await verifyCredentialAnswer(message, {
     senderRootDid: sender.did,
@@ -143,8 +143,12 @@ async function onCredentialResponse(
     requestExp: request.exp,
     nowSeconds: now,
   });
-  if (!verified.ok) { drop(verified.error); return; }
+  if (!verified.ok) {
+    drop(verified.error);
+    return verified.error === 'issuerUnreachable' ? 'retry' : null;
+  }
   usePrivateExchangeStore.getState().answerCredentialOutgoing(request.id, { ...verified.value, verifiedAt: now }, epoch);
+  return null;
 }
 
 function onContactShare(parsed: ParsedPrivateMessage, message: ContactShareMessage, sender: BoundSender, epoch: LocalDataEpoch): void {
@@ -188,7 +192,7 @@ function onResponse(
       requestExp: request.exp,
       nowSeconds: now,
     },
-    CREDS_DEVICE_TRUST
+    viewerDeviceTrust()
   );
   if (!verified.ok) { drop(verified.error); return; }
   usePrivateExchangeStore.getState().answerOutgoing(
@@ -217,7 +221,7 @@ async function runSync(): Promise<InboxSyncResult> {
   const state = getPrivateExchangeSnapshot();
   const since = state.cursor === null ? startedAt - FIRST_SYNC_LOOKBACK_SECONDS : state.cursor - WRAP_BACKDATE_SECONDS;
 
-  const { events, confirmed } = await collectEvents(relays, { kinds: [1059], '#p': [me.value], since, limit: FETCH_LIMIT });
+  const { events, confirmed } = await collectEvents(relays, { kinds: [1059], '#p': [me.value], since, limit: FETCH_LIMIT }, undefined, { auth: inboxAuth });
   const allUnseen = events.filter((e) => state.seen[e.id] === undefined);
   const unseen = allUnseen.slice(0, MAX_OPEN_PER_SYNC);
   const capped = unseen.length < allUnseen.length || events.length >= FETCH_LIMIT;
@@ -255,7 +259,9 @@ async function runSync(): Promise<InboxSyncResult> {
     if (message.type === 'proof.request') onRequest(parsed.value, message, sender, epoch);
     else if (message.type === 'proof.response') onResponse(parsed.value, message, sender, opened.value.myHex, epoch);
     else if (message.type === 'credential.request') onCredentialRequest(parsed.value, message, sender, epoch);
-    else if (message.type === 'credential.response') await onCredentialResponse(parsed.value, message, sender, opened.value.myHex, epoch);
+    else if (message.type === 'credential.response') {
+      if ((await onCredentialResponse(parsed.value, message, sender, opened.value.myHex, epoch)) === 'retry') retry.add(result.value.wrapId);
+    }
     else onContactShare(parsed.value, message, sender, epoch);
   }
 

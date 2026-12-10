@@ -1,5 +1,6 @@
 # 16 — 私密交換走 Nostr NIP-17 plan
 
+> **2026-12-10 狀態**：P1–P4 已做並隨 2.0.1 上線；模擬器 E2E 的 S2–S4（請求、同意、照實顯示等級）PASS，整體判定 INVALID（S1「冷啟動發布 10050」只有 harness 證據），真機 L3 未跑（`docs/e2e/2026-11-05-nip17-verify/result.md`、#30）。2.0.3：刪帳後同一把 key 重新發布 Page 會重開空的 10050（#36）；收件匣讀取會回應 NIP-42 AUTH，但 relay.damus.io 在 2026-12-10 已不送 AUTH challenge、對匿名讀取靜默回空（#31，見 `docs/e2e/2026-12-10-issues-2-0-3/result.md`）。
 > 2026-11-05 · 狀態：**Kidney 已回覆（§9）：先做護照私密出示（§11），其餘照建議**。P1 實作中。安全路徑（identity、keychain、crypto），size **L**。
 > 取代 10 §9 的方向說明；Pear／bare-kit 已在 14 §8 移除。決策都是當日的建議，新事實與它衝突時提出修改即可。
 > 程式碼基準：`b1e6df9e`（branch `claude/nip17-private-exchange-c25c08`）。
