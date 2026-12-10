@@ -16,7 +16,6 @@
  *   await initMmkv();             // call once at app launch (root layout)
  *   getMmkv().set('k', 'v');
  */
-import { Directory, File, Paths } from 'expo-file-system';
 import { createMMKV } from 'react-native-mmkv';
 import type { MMKV } from 'react-native-mmkv';
 
@@ -48,6 +47,8 @@ let quarantinedThisLaunch = false;
 
 async function quarantineStoreWithoutKey(id: string): Promise<boolean> {
   try {
+    // Loaded only on this rare path: keeps the native module off every cold start.
+    const { Directory, File, Paths } = await import('expo-file-system');
     const dir = new Directory(Paths.document, 'mmkv');
     const main = new File(dir, id);
     if (!main.exists) return false;
