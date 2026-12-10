@@ -210,10 +210,18 @@ export class Notary extends DurableObject<Env> {
 
     let checked = 0;
     let witnessed = 0;
+    // Every outbound round — a license renewal (whatever it returns) or a
+    // live-Page/directory read — spends the batch budget, so a creds-api
+    // outage can't turn one hourly run into thousands of sequential requests.
+    let spent = 0;
     for (const [key, entry] of await this.ctx.storage.list<Queued>({ prefix: 'q:' })) {
-      if (checked >= MAX_PER_BATCH) break;
+      if (spent >= MAX_PER_BATCH) break;
       if (entry.dueAt > now) continue;
-      const prepared = await prepareDueEntry(entry, now, (did) => this.renewLicense(did, scalar), (jws, did) => {
+      const renew = (did: string): Promise<RenewOutcome> => {
+        spent += 1;
+        return this.renewLicense(did, scalar);
+      };
+      const prepared = await prepareDueEntry(entry, now, renew, (jws, did) => {
         const license = verifyProLicense(jws, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: now, sub: did });
         return license.ok ? license.value.exp : null;
       });
@@ -228,6 +236,12 @@ export class Notary extends DurableObject<Env> {
         await this.ctx.storage.delete(key);
         continue;
       }
+      if (spent >= MAX_PER_BATCH) {
+        // Out of budget right after a renewal: keep the fresh license for next hour.
+        await this.ctx.storage.put(key, current);
+        break;
+      }
+      spent += 1;
       // The name moved to someone else, or the Page dropped every claim: stop.
       // Relays or the directory unreachable: try again next hour.
       const [stillNamed, liveClaims] = await Promise.all([
