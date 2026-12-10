@@ -27,6 +27,7 @@ import {
   type StepOutcome,
 } from '@/account/accountDeletion';
 import { deleteAccountEverywhere } from '@/account/productionAccountDeletion';
+import { wipeLocalDevice } from '@/settings/productionWipe';
 
 const SUBSCRIPTIONS_URL = Platform.select({
   ios: 'https://apps.apple.com/account/subscriptions',
@@ -102,6 +103,33 @@ export function DeleteAccountScreen() {
     setRun({ kind: 'incomplete', steps: result.steps });
   };
 
+  // creds.id unreachable must not trap the user: after a failed run they may
+  // wipe this phone anyway, told plainly what stays on the servers and that
+  // without this phone's key it can no longer be removed from here (audit
+  // 2026-12-10 local-first).
+  const onWipePhoneOnly = async () => {
+    if (run.kind !== 'incomplete') return;
+    const before = run.steps;
+    const ok = await confirmDialog({
+      title: t('deleteAccount.phoneOnlyConfirmTitle'),
+      message: t('deleteAccount.phoneOnlyConfirmMessage'),
+      confirmLabel: t('deleteAccount.phoneOnlyAction'),
+      destructive: true,
+    });
+    if (!ok) return;
+    const gate = await requireSensitiveAction('rotateMasterKey', t('security.prompt.deleteAccount'));
+    if (!gate.success) return;
+    setRun({ kind: 'running', current: 'local', steps: before });
+    const wiped = await wipeLocalDevice();
+    if (wiped.kind === 'ok') {
+      appAlert({ title: t('deleteAccount.phoneOnlyDoneTitle'), message: t('deleteAccount.phoneOnlyDoneMessage') });
+      router.replace('/onboarding');
+      return;
+    }
+    setRun({ kind: 'incomplete', steps: before });
+    appAlert({ title: t('deleteAccount.phoneOnlyFailedTitle'), message: t('deleteAccount.phoneOnlyFailedMessage') });
+  };
+
   const steps = run.kind === 'idle' ? null : run.steps;
 
   return (
@@ -164,6 +192,16 @@ export function DeleteAccountScreen() {
               loading={busy}
               onPress={() => { void onDelete(); }}
             />
+            {run.kind === 'incomplete' && run.steps.local.kind !== 'done' ? (
+              <View className="pt-3">
+                <ThemedButton
+                  label={t('deleteAccount.phoneOnlyAction')}
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => { void onWipePhoneOnly(); }}
+                />
+              </View>
+            ) : null}
             <ThemedText variant="caption" tone="tertiary" className="pt-3 text-center">
               {t('deleteAccount.webHint')}
             </ThemedText>
