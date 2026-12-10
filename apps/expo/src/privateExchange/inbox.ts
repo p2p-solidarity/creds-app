@@ -8,7 +8,6 @@
  * relay reached EOSE: a blind read must not skip messages.
  */
 import {
-  CREDS_DEVICE_TRUST,
   hexToNpub,
   pageBindsSender,
   parsePrivateMessage,
@@ -28,6 +27,7 @@ import { getNostrPubkey, unwrapForMe } from '@/nostr/userKey';
 import { useProfileSnapshotStore } from '@/people/profileSnapshots';
 import { verifyProfileJws } from '@/scan/verifiedPageHandler';
 import { captureLocalDataEpoch, type LocalDataEpoch } from '@/settings/localDataWipeBarrier';
+import { viewerDeviceTrust } from '@/witness/deviceTrust';
 
 import { verifyCredentialAnswer } from './credentialAnswer';
 import { collectEvents, ensureOwnDmRelays, inboxAuth } from './relays';
@@ -188,7 +188,7 @@ function onResponse(
       requestExp: request.exp,
       nowSeconds: now,
     },
-    CREDS_DEVICE_TRUST
+    viewerDeviceTrust()
   );
   if (!verified.ok) { drop(verified.error); return; }
   usePrivateExchangeStore.getState().answerOutgoing(

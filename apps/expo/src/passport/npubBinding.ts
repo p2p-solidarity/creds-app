@@ -32,6 +32,7 @@ import type { NostrEvent } from '@/nostr/nostrAdapter';
 import { getNostrPubkey, npubEncode, signNostrEvent } from '@/nostr/userKey';
 import { dropDeviceKey, preloadDeviceKey, signWithDeviceKey, type DeviceKeyFailure } from '@/witness/deviceKey';
 import { fetchEvents, publishWitness } from '@/witness/witness';
+import { viewerDeviceTrust } from '@/witness/deviceTrust';
 
 import {
   readStoredStatement,
@@ -149,7 +150,7 @@ export async function renewPassportStatement(relays: readonly string[], nowMs: n
 function verifyAll(events: readonly NostrEvent[], nowSeconds: number): VerifiedPassportStatement[] {
   const out: VerifiedPassportStatement[] = [];
   for (const event of events) {
-    const v = verifyPassportStatement(event, CREDS_DEVICE_TRUST, nowSeconds);
+    const v = verifyPassportStatement(event, viewerDeviceTrust(), nowSeconds);
     if (v.ok) out.push(v.value);
   }
   return out;

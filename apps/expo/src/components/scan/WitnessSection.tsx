@@ -26,6 +26,7 @@ import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { getNostrPubkey, npubDecode } from '@/nostr/userKey';
 import { countPassportHolders } from '@/passport/npubBinding';
 import { deviceAttestSupported } from '@/witness/deviceKey';
+import { refreshAttestationStatus } from '@/witness/deviceTrust';
 import { myWitnessAt, rememberMyWitness } from '@/witness/myWitnesses';
 import {
   checkOnThisPhone,
@@ -82,8 +83,10 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
     // Witness events need no name: fetch them alongside the name lookup.
     const witnessEvents = fetchWitnessEvents(subjectHex.value, claimList, DEFAULT_RELAYS);
     void (async () => {
-      const [lookup, meHex] = await Promise.all([
+      const [lookup, , meHex] = await Promise.all([
         resolveCredsName(subjectHex.value, DEFAULT_RELAYS),
+        // So other people's Android witnesses are checked against a current revocation list.
+        refreshAttestationStatus(),
         getNostrPubkey().then((p) => (p.ok ? p.value : null)),
       ]);
       const mine = meHex === subjectHex.value;

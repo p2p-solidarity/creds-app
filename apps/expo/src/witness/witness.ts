@@ -36,6 +36,7 @@ import { NIP05_SERVICE_ORIGIN } from '@/nip05/client';
 import { createPublicPageFetch } from '@/profile/httpsOwnership';
 
 import { dropDeviceKey, signWithDeviceKey, type DeviceKeyFailure } from './deviceKey';
+import { viewerDeviceTrust } from './deviceTrust';
 
 /**
  * Pages served to a phone. The host comes from someone else's Page, so every
@@ -172,7 +173,7 @@ export function summarizeWitnessEvents(
   return new Map(
     page.claims.map((claim) => [
       claim,
-      summarizeWitnesses(events, { subject: page.subject, claim, name: page.name }, CREDS_DEVICE_TRUST, now),
+      summarizeWitnesses(events, { subject: page.subject, claim, name: page.name }, viewerDeviceTrust(), now),
     ]),
   );
 }
