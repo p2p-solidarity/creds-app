@@ -21,20 +21,13 @@
  * and (for the verifier) reject any disclosure whose digest the issuer never
  * signed (an injected / altered disclosure).
  *
- * Pure + dependency-injectable: only `@solidarity/shared` crypto helpers, no
+ * Pure + dependency-injectable: only this package's crypto helpers, no
  * RN / keychain / network. Security-path discipline — tagged `Result`, never
  * throw for an expected "can't disclose this" outcome, never log PII.
  */
-import {
-  base64UrlDecode,
-  base64UrlEncode,
-  bytesToUtf8,
-  err,
-  ok,
-  type Result,
-  sha256Bytes,
-  utf8ToBytes,
-} from '@solidarity/shared';
+import { base64UrlDecode, base64UrlEncode, bytesToUtf8, utf8ToBytes } from '../crypto/base64';
+import { sha256Bytes } from '../crypto/hash';
+import { err, ok, type Result } from '../types/result';
 
 export type CredentialFormat = 'sd-jwt' | 'jwt-vc' | 'zk-proof' | 'opaque';
 

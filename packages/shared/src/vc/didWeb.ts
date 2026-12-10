@@ -1,11 +1,12 @@
 /**
  * `did:web` issuer keys (#31). The DID names a host the credential's issuer
  * controls; the key is read from that host's DID document over the same
- * https-only / no-private-IP fetch every other user-supplied URL takes
- * (`profile/httpsOwnership.ts`). Only a P-256 key the document lists for
+ * fetch the caller injects (the App: its https-only / no-private-IP guard;
+ * the website: a credential-less browser fetch). Only a P-256 key the document lists for
  * `assertionMethod` can sign a credential.
  */
-import { publicKeyJwkSchema, type PageFetch, type PublicKeyJWK } from '@solidarity/shared';
+import type { PageFetch } from '../socialProof/pageCheck';
+import { publicKeyJwkSchema, type PublicKeyJWK } from '../types/jwk';
 
 /** `did:web:example.com:users:alice` → `https://example.com/users/alice/did.json` (W3C did:web §3.2). */
 export function didWebDocumentUrl(did: string): string | null {
