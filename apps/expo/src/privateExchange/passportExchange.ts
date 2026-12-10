@@ -101,6 +101,8 @@ export async function answerPassportRequest(
 
   const gate = await requireSensitiveAction('sendPrivate', translate('security.prompt.sendPrivate'));
   if (!gate.success) return err('faceIdDenied');
+  // The consent sheet may have sat open past midnight on the expiry day.
+  if (expiresAt !== null && expiresAt <= Math.floor(Date.now() / 1000)) return err('passportExpired');
 
   const me = await getNostrPubkey();
   if (!me.ok) return err('noNostrKey');
