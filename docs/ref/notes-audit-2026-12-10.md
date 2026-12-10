@@ -157,3 +157,41 @@ Product calls taken on my recommendation (Kidney may overturn):
 5. **V6 is a warning, not a block**: witnesses on a re-registered name still count, with the caution shown.
 
 Not done (next tier, with reasons): C5 (statement renewal already stops at passport expiry; private answers still don't carry expiry), C6 (SD-JWT key-binding), C3 (Pro bind race / sandbox / SKU: creds-api), C8 (chain path-length / key usage), C9 (WebSign relay confirm), C12–C16, R2 (register before relays), R3/R4 (onboarding name copy), D2 (needs a key check value in MMKV, still suspected), the `/id/history` cross-pubkey redirect (Codex §5), and app UI for recovery enrollment.
+
+---
+
+## Finish 2.0.3 (2026-12-10, later the same day)
+
+Kidney: 「處理 #28 名稱恢復 還有審查機制處理好 把剩下處理一下 在同個 branch」. App commits straight on `2.0.3`; creds-api PR p2p-solidarity/creds-api#8 (→ `main`), creds-web PR p2p-solidarity/creds-web#28 (→ `2.0.2`). Evidence: `docs/e2e/2026-12-10-finish-2-0-3/result.md`.
+
+| Item | Done | Where |
+|---|---|---|
+| Name recovery UI | Settings › Name Recovery. **Protect**: type a domain → the app shows the `_did.<domain>` TXT (`did=<Page did>`, tap to copy) → Check DNS (Cloudflare + Google DoH must agree) → Turn On Recovery (adds `dns:<domain>` to the Page, one Face ID, NIP-98 enroll) → enrolled state + Turn Off. **Recover**: look up a lost name → creds.id says which domain → point its TXT at this Page → Check → Recover (confirm names the current name that will be released). A lost answer is checked against the directory; the Page and kind-0 must both reach a relay before the name counts as ready. | app `src/nip05/recovery.ts`, `components/settings/NameRecoveryScreen.tsx`; shared `nip05/recovery.ts`; creds-api `GET /id/recovery` |
+| Codex §5 `/id/history` | A redirect counts only while its target is active under the pubkey that renamed. | creds-api `repository.ts` |
+| #28 / C3 | One conditional UPSERT decides the rebind cooldown; store lookups and `verifyProLicense` only accept the Pro SKU. | creds-api `routes/pro`, `lib/pro/stores.ts`; shared `pro/license.ts` |
+| R2 | The name is registered first, then the Page and kind-0 go to relays. A relay miss leaves `registered` + `profile_publish_failed`, which the foreground retry finishes. | app `nip05/workflow.ts` |
+| R3 / R4 | One message per directory reason; "below" only with suggestions; zh no longer says *reserved* for *taken*. The taken sheet drops "appeal later" and points to Settings › Name Recovery. | app onboarding, Settings › Username |
+| C5 | The holder's app refuses a private passport answer after the passport's expiry day (checked again after Face ID). Records saved before 2.0.3 with no known expiry answer as unverified (L1) until a rescan. No wire change: L3 already means "a genuine creds app vouched", so the app's own check is the trust. | app `passport/privateClaims.ts`, `privateExchange/passportExchange.ts` |
+| C6 | A KB-JWT must verify (holder key, `typ`, `sd_hash` over the exact disclosures, `_sd_alg` sha-256, fresh `iat`, the VP's nonce and aud). A `cnf.jwk` that isn't the holder did needs a KB-JWT; plain JWT VCs with such a `cnf` are refused. | app `oidc/proofVerifier.ts` |
+| C8 | Chains enforce pathLenConstraint (self-issued CAs not counted), keyUsage keyCertSign (malformed padding refused), and fail on unhandled critical extensions (critical EKU included). The real Google/Apple fixture chains still pass. Android passport: DS certificate must be in its validity window; a DG read but not in the SOD fails. | shared `deviceproof/{x509,chain}.ts`; `HybridNfcPassport.kt` |
+| C9 | WebSign Nostr confirm only on a content-identical record; a newer different one is `superseded`. | creds-web `websign/confirm.ts` |
+| C12 | Passkeys keeps this phone's pending rows and Retry when the server list fails. | app `PasskeysScreen.tsx` |
+| C13 | A failed renewal falls back to the still-valid cached license; a notary witness that wasn't queued is told to the user. | app `pro/license.ts`, `socialProof/flow.ts` |
+| C14 | A did:web issuer that doesn't answer (network/5xx/429) keeps the credential answer for the next sync instead of dropping it. | app `oidc/didWeb.ts`, `privateExchange/inbox.ts` |
+| C15 | The passport-holder count needs ≥1 relay EOSE for the rival-statement query; otherwise the count shows its error state. | app `passport/npubBinding.ts`, `witness/witness.ts` |
+| D2 | Real: Android Auto Backup restores app files but not Keystore keys (and an unencrypted iOS backup drops Keychain items). When no stored key is found, the old MMKV file is moved to `<documents>/mmkv-unreadable/` **before** a new key is saved, then a clean store opens with `storage:quarantinedAt`. | app `storage/{mmkv,secureMasterKey}.ts` |
+
+Not real / not changed:
+- **C16**: `exp ≥ iat` is already in the schema, and `iat` is pinned to the request window with a single-use nonce and audience; checking `exp` against "now" would wrongly reject answers that waited on relays. No change.
+- **Sandbox receipts (C3)**: kept. App Review and TestFlight buy in sandbox; a sandbox subscription expires in minutes and the license never outlives the store expiry.
+- **Android factory chains not time-checked (C8)**: by design (factory certs outlive their dates); revocation covers leaks (V3).
+
+Product calls taken (Kidney may overturn):
+1. Recovery domain on the Page: enrolling adds `dns:<domain>` to the public Page (the server requires the record to claim it). Other `dns:` claims stay.
+2. The recovery status read (`GET /id/recovery`) is public: the domain is already on the public Page.
+3. Unknown passport expiry → private answers go as unverified (L1) until a rescan, not refused.
+4. Register-before-relays: a name can briefly resolve to an npub whose Page hasn't reached relays yet; the foreground retry publishes it.
+
+Codex read-only review (task `task-mxh8ur7y-5yv4wx`) found 7 medium + 3 low items in this work; all fixed except the last low one: `/id/history`'s holder check covers the moment of the read only. A target that changes hands between the read and the viewer's resolve could still redirect; the fix is a redirect that carries the expected pubkey, checked on resolve (app + web + api). Left as a follow-up.
+
+Still not done (not in this task's list): R5 (register response pubkey check), R6 (skip the name in onboarding), U3, U4, V7 UI copy, V8 (`appAccountToken`), V9, D3–D5, and the `/id/history` read-time race above.

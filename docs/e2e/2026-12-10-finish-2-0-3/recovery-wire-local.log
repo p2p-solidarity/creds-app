@@ -1,0 +1,10 @@
+1 register A: {"ok":true,"name":"rech9c6jb","pubkey":"64a98ab4cf85d78d8282a6ae6d00e8450928790b6d14eda2a8c4112ad07ca927","identifier":"rech9c6jb@creds.id"}
+2 status (expect notEnrolled): {"status":"notEnrolled","name":"rech9c6jb"}
+3 status unknown name (expect notFound): {"status":"notFound","name":"nobody9z"}
+4 enroll by B, record names A (expect pubkey_mismatch): {"ok":false,"error":"pubkey_mismatch"}
+5 enroll by A, example.com has no _did TXT (expect binding_not_transferred): {"ok":false,"error":"binding_not_transferred"}
+6 enroll bad domain (expect invalid_domain, nothing sent): {"ok":false,"error":"invalid_domain"}
+7 revoke by B (expect not_holder): {"ok":false,"error":"not_holder"}
+8 revoke by A (expect ok): {"ok":true,"enrolled":false,"domain":null}
+9 recover by B (expect not_enrolled): {"ok":false,"error":"not_enrolled"}
+10 directory still maps name to A: true
