@@ -30,12 +30,33 @@ export interface Certificate {
   /** extnID → extnValue contents, in certificate order. */
   readonly extensions: ReadonlyMap<string, Uint8Array>;
   readonly isCA: boolean;
+  /** basicConstraints pathLenConstraint; null when absent (no limit). */
+  readonly pathLen: number | null;
+  /** keyUsage keyCertSign; null when the certificate has no keyUsage extension. */
+  readonly keyCertSign: boolean | null;
+  /** Critical extensions this parser does not act on (RFC 5280 §4.2: such a certificate must be rejected). */
+  readonly unhandledCritical: readonly string[];
 }
 
 const OID_RSA = '1.2.840.113549.1.1.1';
 const OID_EC = '1.2.840.10045.2.1';
 const CURVES: Readonly<Record<string, 'p256' | 'p384'>> = { '1.2.840.10045.3.1.7': 'p256', '1.3.132.0.34': 'p384' };
 const OID_BASIC_CONSTRAINTS = '2.5.29.19';
+const OID_KEY_USAGE = '2.5.29.15';
+/**
+ * Critical extensions a chain check may accept: the two it enforces, plus
+ * identifiers and policies whose content doesn't change who may sign what for
+ * a pinned-root attestation chain. Anything else marked critical fails.
+ */
+const HANDLED_CRITICAL: ReadonlySet<string> = new Set([
+  OID_BASIC_CONSTRAINTS,
+  OID_KEY_USAGE,
+  '2.5.29.14', // subjectKeyIdentifier
+  '2.5.29.35', // authorityKeyIdentifier
+  '2.5.29.32', // certificatePolicies
+  '2.5.29.37', // extKeyUsage
+  '2.5.29.17', // subjectAltName
+]);
 
 const SIG_ALGS: Readonly<Record<string, { readonly kind: 'rsa' | 'ec'; readonly hash: RsaHash }>> = {
   '1.2.840.113549.1.1.11': { kind: 'rsa', hash: 'sha256' },
@@ -77,6 +98,9 @@ export function parseCertificate(der: Uint8Array): Certificate {
 
   const extensions = new Map<string, Uint8Array>();
   let isCA = false;
+  let pathLen: number | null = null;
+  let keyCertSign: boolean | null = null;
+  const unhandledCritical: string[] = [];
   for (; i < tbs.length; i++) {
     const node = tbs[i];
     if (node?.cls !== 2 || node.tag !== 3) continue; // [1]/[2] unique IDs
@@ -84,11 +108,25 @@ export function parseCertificate(der: Uint8Array): Certificate {
       const parts = derChildren(derExpect(ext, DER.SEQUENCE));
       const id = derOid(parts[0]);
       const value = derOctets(parts[parts.length - 1]);
+      const critical = parts.length === 3 ? derBoolean(parts[1]) : false;
       if (extensions.has(id)) throw new Error('x509: duplicate extension');
       extensions.set(id, value);
+      if (critical && !HANDLED_CRITICAL.has(id)) unhandledCritical.push(id);
       if (id === OID_BASIC_CONSTRAINTS) {
         const bc = derChildren(derExpect(derParse(value), DER.SEQUENCE));
         isCA = bc[0]?.tag === DER.BOOLEAN ? derBoolean(bc[0]) : false;
+        const lenNode = bc.find((node) => node.tag === DER.INTEGER);
+        if (lenNode !== undefined) {
+          const len = derInteger(lenNode);
+          if (len < 0n || len > 255n) throw new Error('x509: bad pathLenConstraint');
+          pathLen = Number(len);
+        }
+      }
+      if (id === OID_KEY_USAGE) {
+        // BIT STRING: first byte = unused bits; keyCertSign is bit 5 (0x04 of the first byte).
+        const bits = derExpect(derParse(value), DER.BIT_STRING).value;
+        if (bits.length < 1 || (bits[0] ?? 8) > 7) throw new Error('x509: bad keyUsage');
+        keyCertSign = bits.length >= 2 && ((bits[1] ?? 0) & 0x04) !== 0;
       }
     }
   }
@@ -110,6 +148,9 @@ export function parseCertificate(der: Uint8Array): Certificate {
     signature: derBitString(sigNode),
     extensions,
     isCA,
+    pathLen,
+    keyCertSign,
+    unhandledCritical,
   };
 }
 

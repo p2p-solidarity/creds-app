@@ -31,11 +31,16 @@ export function verifyCertChain(chain: readonly Uint8Array[], opts: ChainOptions
   if (!roots.ok) return err('malformed root');
 
   const list = certs.value;
+  const critical = list.findIndex((c) => c.unhandledCritical.length > 0);
+  if (critical >= 0) return err(`certificate ${critical}: unhandled critical extension`);
   for (let i = 0; i + 1 < list.length; i++) {
     const cert = list[i]!;
     const issuer = list[i + 1]!;
     if (!equalBytes(cert.issuer, issuer.subject)) return err(`certificate ${i}: issuer name does not match`);
     if (!issuer.isCA) return err(`certificate ${i + 1}: not a CA`);
+    if (issuer.keyCertSign === false) return err(`certificate ${i + 1}: key usage does not allow signing certificates`);
+    // RFC 5280 §4.2.1.9: CA certificates below `issuer`, the leaf not counted.
+    if (issuer.pathLen !== null && i > issuer.pathLen) return err(`certificate ${i + 1}: path length exceeded`);
     if (!isSignedBy(cert, issuer.key)) return err(`certificate ${i}: signature does not verify`);
   }
 

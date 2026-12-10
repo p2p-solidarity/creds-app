@@ -774,7 +774,13 @@ class HybridNfcPassport : HybridNfcPassportSpec() {
 
     for ((dgNumber, dgBytesOrNull) in dataGroups) {
       val dgBytes = dgBytesOrNull ?: continue
-      val expected = expectedHashes?.get(dgNumber) ?: continue
+      // A data group the chip returned but the SOD doesn't cover is not
+      // signed by anyone: fail rather than skip it (audit 2026-12-10 C8).
+      val expected = expectedHashes?.get(dgNumber)
+      if (expected == null) {
+        Log.w(TAG, "DG$dgNumber read but not covered by the SOD")
+        return false
+      }
       md.reset()
       val actual = md.digest(dgBytes)
       if (!actual.contentEquals(expected)) {
@@ -878,6 +884,15 @@ class HybridNfcPassport : HybridNfcPassportSpec() {
     // root whose Subject == docSigner.Issuer. We don't run a full PKIX
     // path validation because the bundle is flat (no intermediates) and
     // CSCAs are self-signed roots.
+    // ICAO 9303-12: a document signer certificate stays valid for the life
+    // of the passports it signed, so one outside its window at read time
+    // can't vouch for this chip (audit 2026-12-10 C8; the OpenSSL chain check on iOS already does).
+    try {
+      docSigner.checkValidity()
+    } catch (_: Throwable) {
+      Log.w(TAG, "Document signer certificate is outside its validity window")
+      return false
+    }
     val issuer = docSigner.issuerX500Principal
     for (anchor in anchors) {
       val trustedCert = anchor.trustedCert ?: continue
