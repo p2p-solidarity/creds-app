@@ -4,8 +4,11 @@ name: Android release
 # to production stays manual in Play Console.
 #
 # Triggers:
-# - release.yml calls this after it tags X.Y.Z (a tag pushed with
-#   GITHUB_TOKEN starts no workflow, so a plain `push: tags` would not fire).
+# - release.yml dispatches this on `main` with ref=X.Y.Z after it tags (a tag
+#   pushed with GITHUB_TOKEN starts no workflow). Running on `main` matters for
+#   the Gradle cache: GitHub only lets a run restore caches saved on its own
+#   ref or the default branch, so only main runs save it and everything else
+#   reads it.
 # - `android-*` tag: rerun Android alone. Never use a `2.*` tag for that:
 #   Xcode Cloud's "Release - App Store" starts on every `2.` tag.
 # - Manual run from the Actions tab with any ref.
@@ -15,12 +18,6 @@ name: Android release
 # this workflow has shipped.
 
 on:
-  workflow_call:
-    inputs:
-      ref:
-        description: Git ref to build (tag or SHA)
-        type: string
-        required: true
   workflow_dispatch:
     inputs:
       ref:
@@ -73,6 +70,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -116,7 +117,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew bundleRelease --console=plain --no-daemon
+        run: ./gradlew bundleRelease --console=plain --build-cache
 
       - name: Check signer and 16 KB alignment
         id: aab
