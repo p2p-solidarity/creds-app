@@ -4,7 +4,7 @@ import { publishPublicPageName } from '@/nip05/workflow';
 import { ok } from '@solidarity/shared';
 
 describe('publishPublicPageName', () => {
-  it('publishes the signed profile before directory registration, then completes kind-0', async () => {
+  it('claims the name before the relays, then publishes the Page and kind-0', async () => {
     const calls: string[] = [];
     const result = await publishPublicPageName(
       {
@@ -37,6 +37,22 @@ describe('publishPublicPageName', () => {
     );
 
     expect(result).toEqual({ status: 'ready', name: 'alice', identifier: 'alice@creds.id' });
-    expect(calls).toEqual(['profile', 'directory', 'kind0:alice@creds.id']);
+    expect(calls).toEqual(['directory', 'profile', 'kind0:alice@creds.id']);
+  });
+
+  it('keeps the name when the relays fail after the claim, and says the Page still needs publishing', async () => {
+    const result = await publishPublicPageName(
+      {
+        name: 'alice',
+        did: 'did:key:alice',
+        relays: ['wss://relay.example'],
+        publishProfile: async () => ok({ profile: { acceptedCount: 0 }, kind0: { acceptedCount: 0 } }),
+      },
+      {
+        register: async () => ({ ok: true, name: 'alice', pubkey: '11'.repeat(32), identifier: 'alice@creds.id' }),
+        updateKind0: async () => ok({ acceptedCount: 1 }),
+      }
+    );
+    expect(result).toEqual({ status: 'registered', name: 'alice', identifier: 'alice@creds.id', reason: 'profile_publish_failed' });
   });
 });

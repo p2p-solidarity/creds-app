@@ -12,7 +12,7 @@ export type PublicPageNamePublishResult =
       readonly status: 'registered';
       readonly name: string;
       readonly identifier: string;
-      readonly reason: 'kind0_publish_failed';
+      readonly reason: 'kind0_publish_failed' | 'profile_publish_failed';
     }
   | { readonly status: 'nameTaken'; readonly name: string }
   | { readonly status: 'renameTooSoon'; readonly name: string; readonly retryAt?: number }
@@ -66,25 +66,19 @@ function localDirectoryFailure(
 }
 
 /**
- * Publish in the only safe order for a public short name: signed profile
- * first, authenticated directory claim second, kind-0 reverse claim last.
- * The caller persists each returned state so a partial network failure never
- * makes an unpublished URL look ready.
+ * Claim the name first, then publish (audit 2026-12-10 R2). The directory
+ * claim is signed by the same Nostr key the Page is published under, so
+ * reserving it before the relays answer (~25 s measured) is safe, and a relay
+ * hiccup can no longer cost the user the name. If the Page or the kind-0
+ * reverse claim then misses the relays, the result is `registered` with the
+ * reason; the foreground retry re-runs this whole sequence (registering the
+ * same name again is a no-op for its holder).
  */
 export async function publishPublicPageName(
   options: PublishPublicPageNameOptions,
   dependencies: PublishPublicPageNameDependencies = {}
 ): Promise<PublicPageNamePublishResult> {
   const name = options.name.trim().toLowerCase();
-  const published = await options.publishProfile();
-  if (
-    !published.ok ||
-    published.value.profile.acceptedCount < 1 ||
-    published.value.kind0.acceptedCount < 1
-  ) {
-    return { status: 'localOnly', name, reason: 'profile_publish_failed' };
-  }
-
   const registration = await (dependencies.register ?? registerNip05Name)({
     name,
     relays: options.relays,
@@ -97,6 +91,15 @@ export async function publishPublicPageName(
         : { status: 'renameTooSoon', name, retryAt: registration.retryAt };
     }
     return localDirectoryFailure(name, registration.error);
+  }
+
+  const published = await options.publishProfile();
+  if (
+    !published.ok ||
+    published.value.profile.acceptedCount < 1 ||
+    published.value.kind0.acceptedCount < 1
+  ) {
+    return { status: 'registered', name, identifier: registration.identifier, reason: 'profile_publish_failed' };
   }
 
   const kind0 = await (dependencies.updateKind0 ?? updateKind0AlsoKnownAs)({

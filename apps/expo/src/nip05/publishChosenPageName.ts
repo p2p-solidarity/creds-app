@@ -11,6 +11,16 @@ export async function publishChosenPageName(name: string): Promise<PublicPageNam
   if (profile.record === null) {
     return { status: 'localOnly', name, reason: 'profile_publish_failed' };
   }
+  // The directory claim is signed by the Nostr key and now comes first, so
+  // the key must exist before anything is sent.
+  try {
+    if (!(await hasNostrKey())) {
+      const provisioned = await provisionFromRootMnemonic();
+      if (!provisioned.ok) return { status: 'localOnly', name, reason: 'profile_publish_failed' };
+    }
+  } catch {
+    return { status: 'localOnly', name, reason: 'profile_publish_failed' };
+  }
   return publishPublicPageName({
     name,
     did: profile.record.did,
