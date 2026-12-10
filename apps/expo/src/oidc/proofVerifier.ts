@@ -87,13 +87,13 @@ function sameKey(a: PublicKeyJWK, b: PublicKeyJWK): boolean {
  * signature, which only covers `cnf.jwk` when it IS the holder's did:key.
  */
 function checkKeyBinding(
-  combined: string | null,
-  keyBindingJwt: string | undefined,
+  presented: { readonly combined: string | null; readonly keyBindingJwt: string | undefined },
   claims: VcClaims & { readonly _sd_alg?: unknown },
   holderDid: string | null,
   now: number,
   expected: { readonly aud?: string; readonly nonce?: string },
 ): void {
+  const { combined, keyBindingJwt } = presented;
   const holderKey = holderDid?.startsWith('did:key:') ? resolveDidKey(holderDid) : null;
   const boundKey = claims.cnf?.jwk ?? holderKey;
   if (keyBindingJwt === undefined) {
@@ -107,8 +107,8 @@ function checkKeyBinding(
   if (boundKey === null) throw new Error('SD-JWT key-binding JWT has no holder key to verify against');
   const { header, payload } = verifyJwtEs256<KbClaims>(keyBindingJwt, boundKey);
   if ((header as { typ?: unknown }).typ !== 'kb+jwt') throw new Error('SD-JWT key-binding JWT has the wrong typ');
-  const presented = combined.slice(0, combined.length - keyBindingJwt.length);
-  if (payload.sd_hash !== base64UrlEncode(sha256Bytes(utf8ToBytes(presented)))) {
+  const disclosed = combined.slice(0, combined.length - keyBindingJwt.length);
+  if (payload.sd_hash !== base64UrlEncode(sha256Bytes(utf8ToBytes(disclosed)))) {
     throw new Error('SD-JWT key-binding JWT does not cover these disclosures');
   }
   if (typeof payload.iat !== 'number' || payload.iat > now + KB_SKEW_SECONDS || payload.iat < now - KB_MAX_AGE_SECONDS) {
@@ -206,7 +206,7 @@ export async function verifyVcJwt(
   const holderDid = claims.sub ?? claims.vc?.credentialSubject?.id ?? null;
   // The cnf rule applies to plain JWT VCs too: their outer VP signature only
   // proves the holder did:key, never a different confirmation key.
-  checkKeyBinding(isSdJwt ? jwt : null, keyBindingJwt, claims, holderDid, now, {
+  checkKeyBinding({ combined: isSdJwt ? jwt : null, keyBindingJwt }, claims, holderDid, now, {
     ...(opts.kbAud === undefined ? {} : { aud: opts.kbAud }),
     ...(opts.keyBindingNonce === undefined ? {} : { nonce: opts.keyBindingNonce }),
   });

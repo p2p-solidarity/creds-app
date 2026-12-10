@@ -127,13 +127,13 @@ async function onCredentialResponse(
   sender: BoundSender,
   myHex: string,
   epoch: LocalDataEpoch
-): Promise<'retry' | void> {
+): Promise<'retry' | null> {
   const request = parsed.replyTo === undefined ? undefined : getPrivateExchangeSnapshot().credentialOutgoing[parsed.replyTo];
-  if (request === undefined) { drop('noMatchingRequest'); return; }
-  if (request.answer !== null) { drop('alreadyAnswered'); return; }
-  if (request.recipientHex !== parsed.senderHex || request.recipientDid !== sender.did) { drop('wrongResponder'); return; }
+  if (request === undefined) { drop('noMatchingRequest'); return null; }
+  if (request.answer !== null) { drop('alreadyAnswered'); return null; }
+  if (request.recipientHex !== parsed.senderHex || request.recipientDid !== sender.did) { drop('wrongResponder'); return null; }
   const aud = audienceFor(myHex);
-  if (aud === null) { drop('noAudience'); return; }
+  if (aud === null) { drop('noAudience'); return null; }
   const now = Math.floor(Date.now() / 1000);
   const verified = await verifyCredentialAnswer(message, {
     senderRootDid: sender.did,
@@ -145,9 +145,10 @@ async function onCredentialResponse(
   });
   if (!verified.ok) {
     drop(verified.error);
-    return verified.error === 'issuerUnreachable' ? 'retry' : undefined;
+    return verified.error === 'issuerUnreachable' ? 'retry' : null;
   }
   usePrivateExchangeStore.getState().answerCredentialOutgoing(request.id, { ...verified.value, verifiedAt: now }, epoch);
+  return null;
 }
 
 function onContactShare(parsed: ParsedPrivateMessage, message: ContactShareMessage, sender: BoundSender, epoch: LocalDataEpoch): void {

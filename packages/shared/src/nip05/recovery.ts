@@ -16,7 +16,6 @@ import {
   normalizeNip05Input,
   NIP05_REQUEST_TIMEOUT_MS,
   type FetchInitLike,
-  type FetchLike,
   type FetchResponseLike,
   type Nip05ClientOptions,
   type Nip05SignEvent,
