@@ -103,9 +103,21 @@ async function getJson(fetch: PageFetch, url: string): Promise<{ readonly kind: 
 }
 
 async function checkDns(domain: string, did: string, io: ResolverIO): Promise<SelfCheckStatus> {
-  const resolved = await new DnsHandleResolver().resolve(domain, io);
+  // Remember what DNS itself said: a browser usually cannot read /.well-known/did
+  // (no CORS), and "DNS has no record + that file unreadable" is notFound, not
+  // a transient failure the wizard should tell people to retry.
+  let dnsSaidNone = false;
+  const watched: ResolverIO = {
+    ...io,
+    dnsTxt: async (name) => {
+      const r = await io.dnsTxt(name);
+      dnsSaidNone = r.ok ? r.value.length === 0 : r.error === 'notFound';
+      return r;
+    },
+  };
+  const resolved = await new DnsHandleResolver().resolve(domain, watched);
   if (resolved.ok) return 'did' in resolved.value && resolved.value.did === did ? 'verified' : 'mismatch';
-  if (resolved.error === 'notFound') return 'notFound';
+  if (resolved.error === 'notFound' || (resolved.error === 'unreachable' && dnsSaidNone)) return 'notFound';
   if (resolved.error === 'malformedDid' || resolved.error === 'conflictingRecords') return 'mismatch';
   return 'unreachable';
 }

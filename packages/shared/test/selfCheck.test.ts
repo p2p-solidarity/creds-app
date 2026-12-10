@@ -70,6 +70,9 @@ describe('dns', () => {
     expect(await checkSelfClaim('dns:example.com', DID, deps({ io: io({}, { 'https://example.com/.well-known/did': DID }) }))).toBe('verified');
     expect(await checkSelfClaim('dns:example.com', DID, deps())).toBe('notFound');
     expect(await checkSelfClaim('dns:example.com', DID, deps({ io: io({ '_did.example.com': 'unreachable' }) }))).toBe('unreachable');
+    // A browser that cannot read the well-known file (no CORS) after DNS said "none" (E2E 2026-12-10 N3).
+    const noCors: ResolverIO = { dnsTxt: async () => ({ ok: false, error: 'notFound' }), fetchText: async () => ({ ok: false, error: 'unreachable' }) };
+    expect(await checkSelfClaim('dns:example.com', DID, deps({ io: noCors }))).toBe('notFound');
   });
 });
 
