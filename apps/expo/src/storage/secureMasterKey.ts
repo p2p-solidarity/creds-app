@@ -129,17 +129,19 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 // or resetMasterKeyForTesting().
 let cachedKey: Uint8Array | null = null;
 let pending: Promise<Uint8Array> | null = null;
-let mintedThisLaunch = false;
+let deletionPending: Promise<LocalDeletionResult> | null = null;
+let beforeMint: (() => void) | null = null;
 
 /**
- * True when this launch found no stored key and made a new one. Anything
- * already encrypted on disk was written under a key this phone no longer has
- * (a backup restored without its Keychain/Keystore item) — audit D2.
+ * Run `hook` when no stored key is found, BEFORE a new one is persisted.
+ * Anything already encrypted on disk was written under a key this phone no
+ * longer has (a backup restored without its Keychain/Keystore item, audit
+ * D2); the hook moves it aside first, so an interrupted launch can't come
+ * back with the new key stored and the old file still in place.
  */
-export function masterKeyWasMinted(): boolean {
-  return mintedThisLaunch;
+export function setBeforeMasterKeyMint(hook: () => void): void {
+  beforeMint = hook;
 }
-let deletionPending: Promise<LocalDeletionResult> | null = null;
 
 /**
  * Get the active master key. Reconciles a Swift-era legacy key into the v2
@@ -171,9 +173,9 @@ export async function getMasterKey(): Promise<Uint8Array> {
 
       if (v2) { cachedKey = v2; return v2; }
 
+      beforeMint?.();
       const fresh = generateAesKey();
       await writeKey(MASTER_KEY_ALIAS_V2, fresh);
-      mintedThisLaunch = true;
       cachedKey = fresh;
       return fresh;
     } finally {

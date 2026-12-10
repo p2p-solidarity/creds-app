@@ -20,8 +20,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { createMMKV } from 'react-native-mmkv';
 import type { MMKV } from 'react-native-mmkv';
 
-import { createMmkvConfig } from './mmkvConfig';
-import { getMasterKey, masterKeyWasMinted } from './secureMasterKey';
+import { createMmkvConfig, MMKV_INSTANCE_ID } from './mmkvConfig';
+import { getMasterKey, setBeforeMasterKeyMint } from './secureMasterKey';
 
 const GLOBAL_KEY = '__solidarity_mmkv__';
 const PENDING_KEY = '__solidarity_mmkv_pending__';
@@ -44,6 +44,8 @@ export const MMKV_QUARANTINED_AT_KEY = 'storage:quarantinedAt';
  * on iOS, `filesDir/mmkv` on Android — both are `Paths.document`), so the
  * bytes survive if the old key ever turns up, and start clean.
  */
+let quarantinedThisLaunch = false;
+
 function quarantineStoreWithoutKey(id: string): boolean {
   try {
     const dir = new Directory(Paths.document, 'mmkv');
@@ -55,12 +57,19 @@ function quarantineStoreWithoutKey(id: string): boolean {
     main.move(new File(aside, `${id}.${stamp}`));
     const crc = new File(dir, `${id}.crc`);
     if (crc.exists) crc.move(new File(aside, `${id}.${stamp}.crc`));
+    quarantinedThisLaunch = true;
     return true;
   } catch (error) {
     console.warn('[mmkv] could not move an unreadable store aside', error);
     return false;
   }
 }
+
+// Only before the store is open: a mint after account deletion re-keys the
+// live (already emptied) store through `rekeyEmptyMmkv` instead.
+setBeforeMasterKeyMint(() => {
+  if (slot[GLOBAL_KEY] === undefined) quarantineStoreWithoutKey(MMKV_INSTANCE_ID);
+});
 
 /** Lazily initialise MMKV with the master key as encryption passphrase. */
 export async function initMmkv(): Promise<MMKV> {
@@ -73,10 +82,8 @@ export async function initMmkv(): Promise<MMKV> {
   const promise = (async () => {
     try {
       const masterKey = await getMasterKey();
-      const config = createMmkvConfig(masterKey);
-      const quarantined = masterKeyWasMinted() && quarantineStoreWithoutKey(config.id);
-      const created = createMMKV(config);
-      if (quarantined) created.set(MMKV_QUARANTINED_AT_KEY, Date.now());
+      const created = createMMKV(createMmkvConfig(masterKey));
+      if (quarantinedThisLaunch) created.set(MMKV_QUARANTINED_AT_KEY, Date.now());
       slot[GLOBAL_KEY] = created;
       return created;
     } finally {
