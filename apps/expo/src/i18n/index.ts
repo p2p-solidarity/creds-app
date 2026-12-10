@@ -32,7 +32,6 @@ export async function installI18n(preferred?: string): Promise<void> {
   const lng = isSupported ? preferred : deviceLng;
 
   await i18n.use(initReactI18next).init({
-    compatibilityJSON: 'v4',
     lng,
     fallbackLng: 'en',
     resources: {
