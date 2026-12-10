@@ -167,7 +167,7 @@ function decodedByteLength(value: string): number {
 
 const b64urlWithMinBytes = (minBytes: number) =>
   z.string().refine((s) => B64URL_RE.test(s) && decodedByteLength(s) >= minBytes, {
-    message: `must be base64url encoding at least ${String(minBytes)} bytes`,
+    error: `must be base64url encoding at least ${String(minBytes)} bytes`,
   });
 
 const unixSeconds = z.number().int().nonnegative();

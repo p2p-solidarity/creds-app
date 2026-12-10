@@ -20,6 +20,7 @@ const quote = (text: string, fallback: string): string => {
 export function pagePublishProblem(page: PublicPageDesign, links: readonly ProfileLink[], t: TFn): string | null {
   for (const link of links) {
     if (!profileLinkSchema.safeParse(link).success) {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
       return t('meEdit.invalidLink', { link: linkDisplay(link.label, link.url).text });
     }
   }

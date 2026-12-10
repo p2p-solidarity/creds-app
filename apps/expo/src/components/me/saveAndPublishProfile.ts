@@ -50,6 +50,7 @@ export function failureSummary(error: string, links: ProfileEditableFields['link
   const index = /\blinks\.(\d+)\b/u.exec(error)?.[1];
   const link = index === undefined ? undefined : links[Number(index)];
   if (link === undefined) return fallback;
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
   return t('meEdit.invalidLink', { link: linkDisplay(link.label, link.url).text });
 }
 

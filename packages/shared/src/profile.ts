@@ -51,7 +51,7 @@ export const profileLinkSchema = z
   .object({
     label: z.string(),
     url: z.string().refine(isRenderableLinkUrl, {
-      message: 'must be an http:// or https:// URL with no leading/trailing whitespace',
+      error: 'must be an http:// or https:// URL with no leading/trailing whitespace',
     }),
   })
   .strict();
@@ -111,10 +111,10 @@ export const publicPageBlockItemSchema = z
     id: z.string().min(1).max(64),
     title: z.string().min(1).max(160),
     url: z.string().refine(isRenderableLinkUrl, {
-      message: 'must be an http:// or https:// URL with no leading/trailing whitespace',
+      error: 'must be an http:// or https:// URL with no leading/trailing whitespace',
     }).optional(),
     media: z.string().refine(isRenderableLinkUrl, {
-      message: 'must be an http:// or https:// URL with no leading/trailing whitespace',
+      error: 'must be an http:// or https:// URL with no leading/trailing whitespace',
     }).optional(),
     price: z.string().max(64).optional(),
   })

@@ -207,6 +207,7 @@ export default function MeEditScreen() {
     const link = links.find((l) => l.id === id);
     if (link === undefined) return;
     void confirmDialog({
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
       title: t('meEdit.removeLinkTitle', { link: linkDisplay(link.label, link.url).text }),
       message: t('meEdit.removeLinkMessage'),
       confirmLabel: t('meEdit.removeLink'),
