@@ -34,6 +34,14 @@ function absolute(did: string, id: string): string {
   return id.startsWith('#') ? `${did}${id}` : id;
 }
 
+/** The did:web host didn't answer (network, 5xx, 429): try again later, it says nothing about the credential. */
+export class DidWebUnreachableError extends Error {
+  constructor() {
+    super('did:web document unreachable');
+    this.name = 'DidWebUnreachableError';
+  }
+}
+
 /**
  * The issuer key for `did` (and `kid` from the JWT header, when present).
  * Throws on anything doubtful: wrong document id, a key not listed for
@@ -43,7 +51,8 @@ export async function resolveDidWebJwk(did: string, kid: string | undefined, fet
   const url = didWebDocumentUrl(did);
   if (url === null) throw new Error('invalid did:web');
   const res = await fetchPage(url);
-  if (!res.ok || res.value.status !== 200) throw new Error('did:web document unreachable');
+  if (!res.ok || res.value.status >= 500 || res.value.status === 429) throw new DidWebUnreachableError();
+  if (res.value.status !== 200) throw new Error('did:web document not found');
   let doc: { id?: unknown; verificationMethod?: unknown; assertionMethod?: unknown };
   try {
     doc = JSON.parse(res.value.body) as typeof doc;
