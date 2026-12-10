@@ -14,6 +14,7 @@ import {
 } from '@/onboarding/publicPageUsername';
 import { usePreferences } from '@/settings/preferences';
 import { useNameAvailability } from '@/nip05/useNameAvailability';
+import { unavailableKey } from '@/onboarding/publicPageUsername';
 
 import { V2OnboardingScaffold } from './V2OnboardingScaffold';
 
@@ -59,6 +60,7 @@ export function UsernameStep({
     }
   })();
   const nameIsTaken = availability?.status === 'unavailable';
+
 
   return (
     <V2OnboardingScaffold
@@ -121,7 +123,7 @@ export function UsernameStep({
         ) : nameIsTaken ? (
           <View style={{ gap: 10 }}>
             <ThemedText variant="bodySmall" tone="error">
-              @{username} {t('ob.handle.unavailable')}
+              {t(unavailableKey(availability.reason, suggestions.length > 0), { h: username })}
             </ThemedText>
             {suggestions.length > 0 ? (
               <View className="flex-row flex-wrap gap-2">
@@ -141,14 +143,16 @@ export function UsernameStep({
                 ))}
               </View>
             ) : null}
-            <ThemedButton
-              label={t('ob.handle.claim')}
-              variant="secondary"
-              fullWidth
-              onPress={() => {
-                onTaken(username, () => { setUsername(''); });
-              }}
-            />
+            {availability.reason === 'taken' ? (
+              <ThemedButton
+                label={t('ob.handle.claim')}
+                variant="secondary"
+                fullWidth
+                onPress={() => {
+                  onTaken(username, () => { setUsername(''); });
+                }}
+              />
+            ) : null}
           </View>
         ) : availability?.status === 'unreachable' ? (
           <ThemedText variant="bodySmall" style={{ color: Colors.warning }}>
@@ -171,3 +175,4 @@ export function UsernameStep({
     </V2OnboardingScaffold>
   );
 }
+

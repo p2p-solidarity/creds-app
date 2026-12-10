@@ -2,11 +2,9 @@
   "ob.handle.placeholder": "英文或數字",
   "ob.handle.checking": "正在確認名稱是否可用…",
   "ob.handle.available": "@{{h}} 可以使用",
-  "ob.handle.unavailable": "這個名稱已被保留，請改用下列的選項。",
   "ob.handle.claim": "這是我的名字",
   "ob.handle.taken_title": "已經有人在用",
   "ob.handle.pick_another": "換一個名稱",
-  "ob.handle.claim_later": "先用別的名稱開始，稍後申訴",
   "ob.handle.offline": "目前無法確認名稱。你仍可繼續，重試成功後短連結才會生效。",
   "ob.handle.publicDirectory": "發布後，名稱與頁面的公開 ID 會加入 creds.id 目錄；簽名頁面本來就會發布到公開伺服器。",
   "ob.handle.publicDirectoryTitle": "公開目錄",
@@ -1701,5 +1699,9 @@
   "nameRecovery.err.stateChanged": "期間有變動。請重新查詢名稱。",
   "nameRecovery.err.rateLimited": "嘗試太多次，請等一分鐘。",
   "nameRecovery.err.notHolder": "這支手機沒有持有那個名稱。",
-  "nameRecovery.err.generic": "creds.id 拒絕了這個請求（{{code}}）。"
+  "nameRecovery.err.generic": "creds.id 拒絕了這個請求（{{code}}）。",
+  "ob.handle.unavailableTaken": "@{{h}} 已經有人在用。",
+  "ob.handle.unavailableTakenPick": "@{{h}} 已經有人在用，請改用下列的選項。",
+  "ob.handle.unavailableTombstoned": "@{{h}} 已被原持有人刪除，無法使用。",
+  "ob.handle.taken_body": "如果這是你的名稱，而且你用網域開過名稱恢復，先用別的名稱開始，之後到「設定 › 名稱恢復」拿回來。"
 }

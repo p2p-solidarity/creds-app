@@ -2,11 +2,9 @@
   "ob.handle.placeholder": "letters or digits",
   "ob.handle.checking": "Checking availability…",
   "ob.handle.available": "@{{h}} is available",
-  "ob.handle.unavailable": "is taken — pick one of the suggestions below.",
   "ob.handle.claim": "This Is My Name",
   "ob.handle.taken_title": "is already taken",
   "ob.handle.pick_another": "Pick Another Name",
-  "ob.handle.claim_later": "Start with another name, appeal later",
   "ob.handle.offline": "Can't check right now. You can continue; the short link goes live once a retry succeeds.",
   "ob.handle.publicDirectory": "Publishing adds your name and your page's public ID to the creds.id directory. The signed page goes to public servers either way.",
   "ob.handle.publicDirectoryTitle": "Public directory",
@@ -1701,5 +1699,9 @@
   "nameRecovery.err.stateChanged": "Something changed meanwhile. Look the name up again.",
   "nameRecovery.err.rateLimited": "Too many tries. Wait a minute.",
   "nameRecovery.err.notHolder": "This phone doesn't hold that name.",
-  "nameRecovery.err.generic": "creds.id refused the request ({{code}})."
+  "nameRecovery.err.generic": "creds.id refused the request ({{code}}).",
+  "ob.handle.unavailableTaken": "@{{h}} is taken.",
+  "ob.handle.unavailableTakenPick": "@{{h}} is taken. Pick one of the suggestions below.",
+  "ob.handle.unavailableTombstoned": "@{{h}} was deleted by its owner and can't be used.",
+  "ob.handle.taken_body": "If it's yours and you turned on name recovery with a domain, start with another name now. Then take this one back in Settings › Name Recovery."
 }
