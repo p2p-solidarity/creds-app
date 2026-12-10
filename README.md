@@ -1,17 +1,18 @@
 <div align="center">
 
-<img src="./apps/expo/assets/icon.png" width="140" alt="creds.id app icon" />
+<img src="./apps/expo/assets/icon.png" width="140" alt="creds.id — open-source verified link-in-bio and digital business card app" />
 
-<h1>creds.id</h1>
+<h1>creds.id — verified link-in-bio page and digital business card you own</h1>
 
 <p>
-<strong>A verified page and card that you own outright.</strong><br />
-Local-first, no server in the trust path — if creds.id disappeared tomorrow, every page and every
-check it ever produced would still verify.
+<strong>An open-source, self-sovereign Linktree alternative for iOS and Android.</strong><br />
+Verify your X, GitHub, Telegram, Bluesky, Nostr and website links, share them as one QR business
+card, and keep the keys on your phone. Local-first, no server in the trust path — if creds.id
+disappeared tomorrow, every page and every check it ever produced would still verify.
 </p>
 
 [![License: Apache 2.0](https://img.shields.io/github/license/p2p-solidarity/creds-app)](./LICENSE)
-[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-2b6cb0)](./apps/expo/app.json)
+[![Latest release](https://img.shields.io/github/v/release/p2p-solidarity/creds-app?color=2b6cb0)](https://github.com/p2p-solidarity/creds-app/releases/latest)
 [![Platforms](https://img.shields.io/badge/platform-iOS%2017%2B%20%C2%B7%20Android%2010%2B-4a5568)](#build--release)
 
 [creds.id](https://creds.id) · App repo `p2p-solidarity/creds-app` (this one, historically `airmeishi`) ·
@@ -30,6 +31,18 @@ page at `creds.id/@name` is a static, replaceable renderer.
 **North star — "the company dies, the page still works."** Your data lives on your device and in
 _your_ cloud (iCloud Drive / Google Drive), the Page is published to open networks (Nostr, atproto,
 a URL fragment), and verification runs on the reader's own client.
+
+### At a glance
+
+- **Verified social links** — prove you control an X / Twitter, GitHub, Telegram, Bluesky or Nostr
+  account or a website domain, checked by the viewer's own phone.
+- **Digital business card** — one QR card that works online (`creds.id/@name`) and offline.
+- **Passkey sign-in, no seed-phrase UX** — a decentralized identity (`did:key` + Nostr `npub`)
+  wrapped by a WebAuthn PRF passkey.
+- **NFC passport verification** — passive authentication of the ePassport chip on the phone.
+- **Open publishing** — Nostr (NIP-78, NIP-05 `name@creds.id`), Bluesky / atproto, or a URL
+  fragment. No lock-in, no central database.
+- **Open source** — Expo + React Native + Nitro Modules, Apache 2.0.
 
 ### Five user stories (the whole main line)
 
