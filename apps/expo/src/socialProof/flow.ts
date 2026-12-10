@@ -9,6 +9,8 @@
  *                       republished; the Page is not touched. A failure is
  *                       told once.
  */
+import { pushToast } from '@/feedback/toast';
+import { translate } from '@/i18n';
 import { withActiveNostrClaim } from '@/nostr/nostrClaim';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import type { NostrEvent } from '@/nostr/nostrAdapter';
@@ -64,7 +66,11 @@ export async function confirmSocialClaim(event: NostrEvent): Promise<Result<Conf
   const jws = useProfileStore.getState().jws;
   const name = usePreferences.getState().publicPageRegisteredUsername;
   if (isProActive(selectProStatus(useProEntitlementStore.getState())) && jws !== null && name !== '') {
-    void queueNotaryWitness({ jws, name });
+    // Not awaited (the notary batch is hourly), but never silent: the user
+    // paid for this witness and should know when it wasn't queued (audit C13).
+    void queueNotaryWitness({ jws, name }).then((queued) => {
+      if (!queued.ok && queued.error !== 'noPurchase') pushToast(translate('socialProof.notaryNotQueued'), 'error');
+    });
   }
   return ok({ published: page.ok && published.success });
 }

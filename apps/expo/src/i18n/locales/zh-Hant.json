@@ -1706,5 +1706,6 @@
   "ob.handle.taken_body": "如果這是你的名稱，而且你用網域開過名稱恢復，先用別的名稱開始，之後到「設定 › 名稱恢復」拿回來。",
   "privateExchange.error.passportExpired": "你的護照已過期。請先掃描新護照再回覆。",
   "privateExchange.consent.passportExpired": "你的護照已過期，無法用來回覆。請先掃描新護照。",
-  "privateExchange.consent.rescanForExpiry": "這本護照掃描時，creds 還沒記錄到期日，所以回覆會顯示為未驗證。重新掃描後就能送出經檢查的回覆。"
+  "privateExchange.consent.rescanForExpiry": "這本護照掃描時，creds 還沒記錄到期日，所以回覆會顯示為未驗證。重新掃描後就能送出經檢查的回覆。",
+  "socialProof.notaryNotQueued": "這次檢查沒能向 creds.id 申請見證。稍後再檢查一次即可重新申請。"
 }

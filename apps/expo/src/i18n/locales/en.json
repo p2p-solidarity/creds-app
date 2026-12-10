@@ -1706,5 +1706,6 @@
   "ob.handle.taken_body": "If it's yours and you turned on name recovery with a domain, start with another name now. Then take this one back in Settings › Name Recovery.",
   "privateExchange.error.passportExpired": "Your passport has expired. Scan your new passport to answer.",
   "privateExchange.consent.passportExpired": "Your passport has expired, so it can't answer. Scan your new passport first.",
-  "privateExchange.consent.rescanForExpiry": "This passport was scanned before creds recorded its expiry date, so the answer shows as unverified. Rescan it to send a checked answer."
+  "privateExchange.consent.rescanForExpiry": "This passport was scanned before creds recorded its expiry date, so the answer shows as unverified. Rescan it to send a checked answer.",
+  "socialProof.notaryNotQueued": "Couldn’t request the creds.id witness for this check. Run the check again later to ask again."
 }

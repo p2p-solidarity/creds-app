@@ -27,15 +27,21 @@ const RENEW_BEFORE_SECONDS = 86_400;
 
 export type LicenseFailure = 'noPurchase' | 'noIdentity' | 'unreachable' | 'refused' | 'invalid';
 
-function cached(did: string, nowSeconds: number): string | null {
+/** The cached license if it is still valid at `atSeconds`. */
+function cachedAt(did: string, atSeconds: number): string | null {
   try {
     const jws = getMmkv().getString(KEY);
     if (jws === undefined) return null;
-    const r = verifyProLicense(jws, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: nowSeconds + RENEW_BEFORE_SECONDS, sub: did });
+    const r = verifyProLicense(jws, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: atSeconds, sub: did });
     return r.ok ? jws : null;
   } catch {
     return null;
   }
+}
+
+/** The cached license if it does not need renewing yet. */
+function cached(did: string, nowSeconds: number): string | null {
+  return cachedAt(did, nowSeconds + RENEW_BEFORE_SECONDS);
 }
 
 /** A current license for this identity: the cached one, or a fresh one from creds.id. */
@@ -45,6 +51,15 @@ export async function ensureProLicense(): Promise<Result<string, LicenseFailure>
   const now = Math.floor(Date.now() / 1000);
   const hit = cached(did.value, now);
   if (hit !== null) return ok(hit);
+  // Renewal starts a day early; while the cached license is still current, a
+  // failed renewal must not stop the request it was for (audit C13).
+  const minted = await mintLicense(did.value, now);
+  if (minted.ok) return minted;
+  const current = cachedAt(did.value, now);
+  return current === null ? minted : ok(current);
+}
+
+async function mintLicense(did: string, now: number): Promise<Result<string, LicenseFailure>> {
 
   const store = await connectProStore();
   if (store === null) return err('unreachable');
@@ -66,8 +81,8 @@ export async function ensureProLicense(): Promise<Result<string, LicenseFailure>
   let request: string;
   try {
     request = await signCompact(
-      { did: did.value, platform: Platform.OS === 'android' ? 'android' : 'ios', purchase, aud: 'creds.id/pro/license', iat: now },
-      did.value,
+      { did: did, platform: Platform.OS === 'android' ? 'android' : 'ios', purchase, aud: 'creds.id/pro/license', iat: now },
+      did,
       signer.value,
     );
   } catch {
@@ -88,7 +103,7 @@ export async function ensureProLicense(): Promise<Result<string, LicenseFailure>
     return err('unreachable');
   }
   if (typeof license !== 'string') return err('invalid');
-  if (!verifyProLicense(license, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: now, sub: did.value }).ok) return err('invalid');
+  if (!verifyProLicense(license, { issuers: CREDS_LICENSE_ISSUERS, nowSeconds: now, sub: did }).ok) return err('invalid');
   try {
     getMmkv().set(KEY, license);
   } catch {
