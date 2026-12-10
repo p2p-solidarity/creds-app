@@ -16,7 +16,7 @@ import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
-import type { PresentedCredentialView } from '@/privateExchange/credentialAnswer';
+import type { PresentedCredentialView } from '@solidarity/shared';
 import { sendCredentialRequest } from '@/privateExchange/credentialExchange';
 import { recipientHexOf } from '@/privateExchange/send';
 import type { OutgoingCredentialRequest } from '@/privateExchange/store';
