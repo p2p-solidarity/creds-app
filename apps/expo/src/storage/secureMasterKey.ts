@@ -130,7 +130,7 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 let cachedKey: Uint8Array | null = null;
 let pending: Promise<Uint8Array> | null = null;
 let deletionPending: Promise<LocalDeletionResult> | null = null;
-let beforeMint: (() => void) | null = null;
+let beforeMint: (() => Promise<void>) | null = null;
 
 /**
  * Run `hook` when no stored key is found, BEFORE a new one is persisted.
@@ -139,7 +139,7 @@ let beforeMint: (() => void) | null = null;
  * D2); the hook moves it aside first, so an interrupted launch can't come
  * back with the new key stored and the old file still in place.
  */
-export function setBeforeMasterKeyMint(hook: () => void): void {
+export function setBeforeMasterKeyMint(hook: () => Promise<void>): void {
   beforeMint = hook;
 }
 
@@ -173,7 +173,7 @@ export async function getMasterKey(): Promise<Uint8Array> {
 
       if (v2) { cachedKey = v2; return v2; }
 
-      beforeMint?.();
+      if (beforeMint !== null) await beforeMint();
       const fresh = generateAesKey();
       await writeKey(MASTER_KEY_ALIAS_V2, fresh);
       cachedKey = fresh;

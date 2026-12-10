@@ -46,7 +46,7 @@ export const MMKV_QUARANTINED_AT_KEY = 'storage:quarantinedAt';
  */
 let quarantinedThisLaunch = false;
 
-function quarantineStoreWithoutKey(id: string): boolean {
+async function quarantineStoreWithoutKey(id: string): Promise<boolean> {
   try {
     const dir = new Directory(Paths.document, 'mmkv');
     const main = new File(dir, id);
@@ -54,9 +54,9 @@ function quarantineStoreWithoutKey(id: string): boolean {
     const aside = new Directory(Paths.document, 'mmkv-unreadable');
     if (!aside.exists) aside.create({ intermediates: true });
     const stamp = String(Date.now());
-    main.move(new File(aside, `${id}.${stamp}`));
+    await main.move(new File(aside, `${id}.${stamp}`));
     const crc = new File(dir, `${id}.crc`);
-    if (crc.exists) crc.move(new File(aside, `${id}.${stamp}.crc`));
+    if (crc.exists) await crc.move(new File(aside, `${id}.${stamp}.crc`));
     quarantinedThisLaunch = true;
     return true;
   } catch (error) {
@@ -67,8 +67,8 @@ function quarantineStoreWithoutKey(id: string): boolean {
 
 // Only before the store is open: a mint after account deletion re-keys the
 // live (already emptied) store through `rekeyEmptyMmkv` instead.
-setBeforeMasterKeyMint(() => {
-  if (slot[GLOBAL_KEY] === undefined) quarantineStoreWithoutKey(MMKV_INSTANCE_ID);
+setBeforeMasterKeyMint(async () => {
+  if (slot[GLOBAL_KEY] === undefined) await quarantineStoreWithoutKey(MMKV_INSTANCE_ID);
 });
 
 /** Lazily initialise MMKV with the master key as encryption passphrase. */
