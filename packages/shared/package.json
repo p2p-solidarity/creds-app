@@ -1,6 +1,6 @@
 {
   "name": "@solidarity/shared",
-  "version": "3.3.2",
+  "version": "3.3.3",
   "private": true,
   "description": "Shared TypeScript types, Zod schemas, and pure utilities (DID, JWT, crypto helpers) used by apps/expo and nitro-modules.",
   "main": "./src/index.ts",
@@ -24,12 +24,12 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@noble/ciphers": "^2.4.0",
-    "@noble/curves": "^2.4.0",
-    "@noble/hashes": "^2.4.0",
-    "@scure/base": "^2.4.0",
-    "@scure/bip39": "^2.4.0",
-    "fflate": "^0.8.3",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
+    "@scure/base": "^2.5.1",
+    "@scure/bip39": "^2.5.0",
+    "fflate": "^0.8.4",
     "zod": "^4.6.5"
   }
 }
