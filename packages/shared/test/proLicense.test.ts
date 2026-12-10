@@ -24,13 +24,13 @@ const stranger = key();
 const buyer = key();
 const NOW = 1_800_000_000;
 const mint = (k = issuer, over: Record<string, unknown> = {}) =>
-  signCompact({ typ: LICENSE_TYP, sub: buyer.did, product: 'creds.pro.monthly', iat: NOW, exp: NOW + 86_400, ...over }, k.did, k.sign);
+  signCompact({ typ: LICENSE_TYP, sub: buyer.did, product: 'gg.solidarity.pro.yearly', iat: NOW, exp: NOW + 86_400, ...over }, k.did, k.sign);
 const opts = { issuers: [issuer.did], nowSeconds: NOW + 60 };
 
 describe('verifyProLicense', () => {
   test('a pinned, current license for the buyer verifies', async () => {
     const r = verifyProLicense(await mint(), { ...opts, sub: buyer.did });
-    expect(r.ok && r.value.product).toBe('creds.pro.monthly');
+    expect(r.ok && r.value.product).toBe('gg.solidarity.pro.yearly');
   });
   test('an unpinned issuer is refused', async () => {
     expect(verifyProLicense(await mint(stranger), opts).ok).toBe(false);
@@ -39,6 +39,9 @@ describe('verifyProLicense', () => {
     expect(verifyProLicense(await mint(), { ...opts, nowSeconds: NOW + 86_400 }).ok).toBe(false);
     expect(verifyProLicense(await mint(issuer, { iat: NOW + 3600, exp: NOW + 7200 }), opts).ok).toBe(false);
     expect(verifyProLicense(await mint(issuer, { exp: NOW + 8 * 86_400 }), opts).ok).toBe(false);
+  });
+  test('a license for a product that is not Pro is refused', async () => {
+    expect(verifyProLicense(await mint(issuer, { product: 'creds.pro.monthly' }), opts).ok).toBe(false);
   });
   test('a license for another did is refused', async () => {
     expect(verifyProLicense(await mint(), { ...opts, sub: stranger.did }).ok).toBe(false);

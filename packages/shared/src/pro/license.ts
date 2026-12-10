@@ -26,6 +26,14 @@ const SKEW_SECONDS = 300;
  */
 export const CREDS_LICENSE_ISSUERS: readonly string[] = ['did:key:zDnaes2SfS91nr5v4Dz4fwExpjL3BSpzUTsDFpyJpXhJ1uLBN'];
 
+/**
+ * The store SKUs a Pro license may name (one id in both stores, the app's
+ * `PRO_YEARLY_PRODUCT_ID`). creds.id mints only for these; a license for any
+ * other product is refused here too, so a future non-Pro subscription can
+ * never unlock Pro (audit 2026-12-10 C3).
+ */
+export const PRO_PRODUCT_IDS: readonly string[] = ['gg.solidarity.pro.yearly'];
+
 const licenseSchema = z
   .object({
     typ: z.literal(LICENSE_TYP),
@@ -59,6 +67,7 @@ export function verifyProLicense(
   const parsed = licenseSchema.safeParse(payload.value);
   if (!parsed.success) return err('malformed license');
   const l = parsed.data;
+  if (!PRO_PRODUCT_IDS.includes(l.product)) return err('license is not for creds Pro');
   if (l.exp - l.iat > LICENSE_MAX_SECONDS) return err('license lifetime is too long');
   if (opts.nowSeconds < l.iat - SKEW_SECONDS || opts.nowSeconds >= l.exp) return err('license is not current');
   if (opts.sub !== undefined && l.sub !== opts.sub) return err('license is for another identity');
