@@ -1703,5 +1703,8 @@
   "ob.handle.unavailableTaken": "@{{h}} is taken.",
   "ob.handle.unavailableTakenPick": "@{{h}} is taken. Pick one of the suggestions below.",
   "ob.handle.unavailableTombstoned": "@{{h}} was deleted by its owner and can't be used.",
-  "ob.handle.taken_body": "If it's yours and you turned on name recovery with a domain, start with another name now. Then take this one back in Settings › Name Recovery."
+  "ob.handle.taken_body": "If it's yours and you turned on name recovery with a domain, start with another name now. Then take this one back in Settings › Name Recovery.",
+  "privateExchange.error.passportExpired": "Your passport has expired. Scan your new passport to answer.",
+  "privateExchange.consent.passportExpired": "Your passport has expired, so it can't answer. Scan your new passport first.",
+  "privateExchange.consent.rescanForExpiry": "This passport was scanned before creds recorded its expiry date, so the answer shows as unverified. Rescan it to send a checked answer."
 }

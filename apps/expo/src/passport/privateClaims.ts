@@ -7,6 +7,8 @@ import type { PassportChipState } from '@solidarity/shared';
 
 import { getMmkv } from '@/storage/mmkv';
 
+import { readStoredStatement } from './statementStore';
+
 import {
   derivePassportName,
   derivePassportPublicSignals,
@@ -24,6 +26,8 @@ export interface PassportPrivateClaims {
   readonly chip: PassportChipState;
   /** When the chip was read (unix s). */
   readonly readAt: number;
+  /** End of the passport's expiry day (unix s). Absent on records saved before 2.0.3. */
+  readonly expiresAt?: number;
 }
 
 export function readPassportPrivateClaims(): PassportPrivateClaims | null {
@@ -61,6 +65,8 @@ export function recordPassportPrivateClaims(args: {
   readonly chip: PassportChipSnapshot;
   readonly draft: PassportMRZDraft;
   readonly chipVerified: boolean;
+  /** The MRZ expiry date (start of that day), or null when the MRZ had none. */
+  readonly expiry: Date | null;
   readonly now: Date;
 }): void {
   const { chip } = args;
@@ -76,5 +82,20 @@ export function recordPassportPrivateClaims(args: {
     ...(/^[A-Z]{3}$/u.test(signals.nationality) ? { nationality: signals.nationality } : {}),
     chip: args.chipVerified ? 'passiveAuth' : chip.isSimulated ? 'simulated' : 'unverified',
     readAt: Math.floor(chip.readAt.getTime() / 1000),
+    ...(args.expiry === null ? {} : { expiresAt: Math.floor((args.expiry.getTime() + DAY_MS) / 1000) }),
   });
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * When this passport stops being valid (unix s), or null when unknown. Older
+ * records carry no expiry; the public statement for the same passport kept one.
+ */
+export function privateClaimsExpiry(claims: PassportPrivateClaims): number | null {
+  if (claims.expiresAt !== undefined) return claims.expiresAt;
+  const statement = readStoredStatement();
+  if (statement === null || statement.passportExpiresAt === null) return null;
+  if (statement.credentialId !== undefined && statement.credentialId !== claims.credentialId) return null;
+  return Math.floor((statement.passportExpiresAt + DAY_MS) / 1000);
 }

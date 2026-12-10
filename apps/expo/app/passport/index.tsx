@@ -406,7 +406,7 @@ export default function PassportSetup() {
       for (const c of claims) {
         await useIdentityData.getState().upsertProvableClaim(c);
       }
-      recordPassportPrivateClaims({ credentialId: cardId, chip, draft, chipVerified, now });
+      recordPassportPrivateClaims({ credentialId: cardId, chip, draft, chipVerified, expiry, now });
 
       pushToast(
         developerMode && chip.isSimulated
