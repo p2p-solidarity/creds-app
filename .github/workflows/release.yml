@@ -21,6 +21,9 @@ jobs:
        (startsWith(github.event.pull_request.head.ref, '1.') ||
         startsWith(github.event.pull_request.head.ref, '2.')))
     runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.version.outputs.skip }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,11 +33,14 @@ jobs:
 
       - name: Resolve version
         id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+            VERSION="$INPUT_VERSION"
           else
-            VERSION="${{ github.event.pull_request.head.ref }}"
+            VERSION="$HEAD_REF"
           fi
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Version '$VERSION' is not valid (expected X.Y.Z). Skipping."
@@ -54,13 +60,17 @@ jobs:
 
       - name: Build changelog
         if: steps.version.outputs.skip != 'true'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           PREV_TAG="${{ steps.prev.outputs.prev_tag }}"
           {
             echo "## What's Changed"
             echo ""
             if [ "${{ github.event_name }}" = "pull_request" ]; then
-              echo "${{ github.event.pull_request.title }} by @${{ github.event.pull_request.user.login }} in #${{ github.event.pull_request.number }}"
+              echo "${PR_TITLE} by @${PR_AUTHOR} in #${PR_NUMBER}"
               echo ""
             fi
             echo "### Commits"
@@ -106,3 +116,11 @@ jobs:
             --title "v${{ steps.version.outputs.version }}" \
             --notes-file release_notes.md \
             --target main
+
+  android:
+    needs: release
+    if: needs.release.outputs.skip != 'true'
+    uses: ./.github/workflows/android-release.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit
