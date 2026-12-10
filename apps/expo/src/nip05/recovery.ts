@@ -59,14 +59,15 @@ export function loadRecoveryStatus(name: string): Promise<RecoveryStatus> {
 export type PageClaimFailure = 'noProfile' | 'noNostrKey' | 'invalidDomain' | 'signDenied';
 
 /**
- * Make the Page claim `dns:<domain>` (one domain: any other `dns:` claim is
- * replaced) and this phone's npub, re-signing it when that changes (one Face
- * ID), then publish it. Returns the signed Page record the server checks.
+ * Make the Page claim `dns:<domain>` and this phone's npub, re-signing it when
+ * that changes (one Face ID). Other `dns:` claims stay: they may be a domain
+ * handle the owner shows on the Page. Returns the signed Page record the
+ * server checks; publishing is the caller's step.
  */
 export async function ensurePageDomainClaim(domain: string): Promise<Result<{ readonly jws: string; readonly did: string }, PageClaimFailure>> {
   const binding = recoveryBinding(domain);
   if (binding === null) return err('invalidDomain');
-  const { record, jws, linkVisibility, saveProfile, publishToNostr } = useProfileStore.getState();
+  const { record, jws, linkVisibility, saveProfile } = useProfileStore.getState();
   if (record === null || jws === null) return err('noProfile');
   const pubkey = await getNostrPubkey();
   if (!pubkey.ok) return err('noNostrKey');
@@ -74,21 +75,22 @@ export async function ensurePageDomainClaim(domain: string): Promise<Result<{ re
   if (!npub.ok) return err('noNostrKey');
 
   const withNpub = withActiveNostrClaim(record.alsoKnownAs, npub.value);
-  const others = withNpub.filter((claim) => !claim.startsWith('dns:'));
-  const unchanged = withNpub === record.alsoKnownAs && record.alsoKnownAs.filter((c) => c.startsWith('dns:')).join() === binding;
-  if (unchanged) return ok({ jws, did: record.did });
+  if (withNpub === record.alsoKnownAs && withNpub.includes(binding)) return ok({ jws, did: record.did });
 
   const saved = await saveProfile(
     { displayName: record.displayName, bio: record.bio, links: record.links, linkVisibility },
-    { alsoKnownAs: [...others, binding] },
+    { alsoKnownAs: withNpub.includes(binding) ? withNpub : [...withNpub, binding] },
   );
   if (!saved.ok) return err('signDenied');
   const next = useProfileStore.getState();
   if (next.jws === null || next.record === null) return err('noProfile');
-  // The server reads the record from the request, not from relays; publishing
-  // keeps the public Page honest about the claim. A relay failure is not fatal.
-  await publishToNostr(DEFAULT_RELAYS);
   return ok({ jws: next.jws, did: next.record.did });
+}
+
+/** Publish the Page (profile + kind-0); true only when both reached a relay. */
+async function publishPage(): Promise<boolean> {
+  const published = await useProfileStore.getState().publishToNostr(DEFAULT_RELAYS);
+  return published.ok && published.value.profile.acceptedCount > 0 && published.value.kind0.acceptedCount > 0;
 }
 
 export type EnrollFailure = PageClaimFailure | 'noName' | RecoveryFailure;
@@ -100,6 +102,9 @@ export async function enrollRecovery(domain: string): Promise<Result<{ readonly 
   if (!page.ok) return page;
   const enrolled = await enrollNameRecovery({ name, domain, recordJws: page.value.jws }, { ...clientOptions, signEvent: signNostrEvent });
   if (!enrolled.ok) return err(enrolled.error);
+  // The server read the record from the request; publishing keeps the public
+  // Page honest about the claim. A relay miss is retried with the next publish.
+  await publishPage();
   return ok({ domain: enrolled.domain ?? domain });
 }
 
@@ -114,33 +119,56 @@ export type RecoverFailure = PageClaimFailure | RecoveryFailure;
 
 export interface RecoveredName {
   readonly name: string;
-  /** False when the name moved but the kind-0 `nip05` reverse claim did not reach a relay; the foreground retry finishes it. */
+  /** False when the name moved but the Page or the kind-0 `nip05` claim missed the relays; the foreground retry finishes it. */
   readonly bindingReady: boolean;
+}
+
+/** Does the directory map `name` to `pubkeyHex` right now? null when it can't be read. */
+async function directoryHolds(name: string, pubkeyHex: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${NIP05_SERVICE_ORIGIN}/.well-known/nostr.json?name=${encodeURIComponent(name)}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { names?: Record<string, unknown> };
+    return body.names?.[name] === pubkeyHex;
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Take `name` back onto this phone's key. The caller has already shown that
- * `_did.<domain>` points at this Page's did (`checkDomainPointsAt`).
+ * `_did.<domain>` points at this Page's did (`checkDomainPointsAt`), and the
+ * user confirmed that `releaseName` (this phone's current name, '' for none)
+ * will be released.
  */
-export async function recoverName(name: string, domain: string): Promise<Result<RecoveredName, RecoverFailure>> {
+export async function recoverName(name: string, domain: string, releaseName: string): Promise<Result<RecoveredName, RecoverFailure>> {
   const page = await ensurePageDomainClaim(domain);
   if (!page.ok) return page;
   const pubkey = await getNostrPubkey();
   if (!pubkey.ok) return err('noNostrKey');
   const prefs = usePreferences.getState();
-  const current = prefs.publicPageRegisteredUsername;
+  // A background publish may have changed this phone's name since the user
+  // confirmed; never release a name they didn't see.
+  if (prefs.publicPageRegisteredUsername !== releaseName) return err('state_changed');
   const recovered = await recoverNip05Name(
-    { name, newRecordJws: page.value.jws, releaseName: current === '' ? null : current, expectedPubkey: pubkey.value },
+    { name, newRecordJws: page.value.jws, releaseName: releaseName === '' ? null : releaseName, expectedPubkey: pubkey.value },
     { ...clientOptions, signEvent: signNostrEvent },
   );
-  if (!recovered.ok) return err(recovered.error);
+  if (!recovered.ok) {
+    // The move commits in one batch; a lost answer may hide a success that a
+    // retry can't repeat (the enrollment is spent). Ask the directory.
+    const transient = recovered.error === 'unreachable' || recovered.error === 'server_error';
+    if (!transient || (await directoryHolds(name, pubkey.value)) !== true) return err(recovered.error);
+  }
 
-  prefs.set('publicPageUsername', recovered.name);
-  prefs.set('publicPageRegisteredUsername', recovered.name);
+  prefs.set('publicPageUsername', name);
+  prefs.set('publicPageRegisteredUsername', name);
   prefs.set('publicPageRetryAt', null);
-  const kind0 = await updateKind0AlsoKnownAs({ did: page.value.did, nip05: recovered.identifier, relays: DEFAULT_RELAYS });
-  const bindingReady = kind0.ok && kind0.value.acceptedCount > 0;
+  const pagePublished = await publishPage();
+  const kind0 = await updateKind0AlsoKnownAs({ did: page.value.did, nip05: `${name}@creds.id`, relays: DEFAULT_RELAYS });
+  const kind0Published = kind0.ok && kind0.value.acceptedCount > 0;
+  const bindingReady = pagePublished && kind0Published;
   prefs.set('publicPageBindingReady', bindingReady);
-  prefs.set('publicPagePublishError', bindingReady ? '' : 'kind0_publish_failed');
-  return ok({ name: recovered.name, bindingReady });
+  prefs.set('publicPagePublishError', bindingReady ? '' : pagePublished ? 'kind0_publish_failed' : 'profile_publish_failed');
+  return ok({ name, bindingReady });
 }

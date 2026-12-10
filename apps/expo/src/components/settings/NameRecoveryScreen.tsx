@@ -288,7 +288,7 @@ function RecoverSection({ did, currentName }: { readonly did: string; readonly c
     if (!confirmed) return;
     setBusy(true);
     try {
-      const result = await recoverName(name, domain);
+      const result = await recoverName(name, domain, currentName);
       if (result.ok) {
         haptic('success');
         pushToast(t('nameRecovery.recovered', { name: result.value.name }), 'success');
