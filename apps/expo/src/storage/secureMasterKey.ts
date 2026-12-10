@@ -129,6 +129,16 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 // or resetMasterKeyForTesting().
 let cachedKey: Uint8Array | null = null;
 let pending: Promise<Uint8Array> | null = null;
+let mintedThisLaunch = false;
+
+/**
+ * True when this launch found no stored key and made a new one. Anything
+ * already encrypted on disk was written under a key this phone no longer has
+ * (a backup restored without its Keychain/Keystore item) — audit D2.
+ */
+export function masterKeyWasMinted(): boolean {
+  return mintedThisLaunch;
+}
 let deletionPending: Promise<LocalDeletionResult> | null = null;
 
 /**
@@ -163,6 +173,7 @@ export async function getMasterKey(): Promise<Uint8Array> {
 
       const fresh = generateAesKey();
       await writeKey(MASTER_KEY_ALIAS_V2, fresh);
+      mintedThisLaunch = true;
       cachedKey = fresh;
       return fresh;
     } finally {

@@ -16,11 +16,12 @@
  *   await initMmkv();             // call once at app launch (root layout)
  *   getMmkv().set('k', 'v');
  */
+import { Directory, File, Paths } from 'expo-file-system';
 import { createMMKV } from 'react-native-mmkv';
 import type { MMKV } from 'react-native-mmkv';
 
 import { createMmkvConfig } from './mmkvConfig';
-import { getMasterKey } from './secureMasterKey';
+import { getMasterKey, masterKeyWasMinted } from './secureMasterKey';
 
 const GLOBAL_KEY = '__solidarity_mmkv__';
 const PENDING_KEY = '__solidarity_mmkv_pending__';
@@ -31,6 +32,35 @@ interface MmkvGlobal {
 }
 
 const slot = globalThis as unknown as MmkvGlobal;
+
+/** Set on the fresh store when an unreadable one was moved aside this launch. */
+export const MMKV_QUARANTINED_AT_KEY = 'storage:quarantinedAt';
+
+/**
+ * Audit D2: a store file left from before (restored from a device backup or
+ * Android Auto Backup) whose key didn't come along. Opening it with the new
+ * key reads garbage, and MMKV's CRC recovery then discards it. Move it out of
+ * MMKV's directory instead (react-native-mmkv's root is `<documents>/mmkv`
+ * on iOS, `filesDir/mmkv` on Android — both are `Paths.document`), so the
+ * bytes survive if the old key ever turns up, and start clean.
+ */
+function quarantineStoreWithoutKey(id: string): boolean {
+  try {
+    const dir = new Directory(Paths.document, 'mmkv');
+    const main = new File(dir, id);
+    if (!main.exists) return false;
+    const aside = new Directory(Paths.document, 'mmkv-unreadable');
+    if (!aside.exists) aside.create({ intermediates: true });
+    const stamp = String(Date.now());
+    main.move(new File(aside, `${id}.${stamp}`));
+    const crc = new File(dir, `${id}.crc`);
+    if (crc.exists) crc.move(new File(aside, `${id}.${stamp}.crc`));
+    return true;
+  } catch (error) {
+    console.warn('[mmkv] could not move an unreadable store aside', error);
+    return false;
+  }
+}
 
 /** Lazily initialise MMKV with the master key as encryption passphrase. */
 export async function initMmkv(): Promise<MMKV> {
@@ -43,7 +73,10 @@ export async function initMmkv(): Promise<MMKV> {
   const promise = (async () => {
     try {
       const masterKey = await getMasterKey();
-      const created = createMMKV(createMmkvConfig(masterKey));
+      const config = createMmkvConfig(masterKey);
+      const quarantined = masterKeyWasMinted() && quarantineStoreWithoutKey(config.id);
+      const created = createMMKV(config);
+      if (quarantined) created.set(MMKV_QUARANTINED_AT_KEY, Date.now());
       slot[GLOBAL_KEY] = created;
       return created;
     } finally {
