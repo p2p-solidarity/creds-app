@@ -13,6 +13,7 @@ import {
   base64UrlEncode,
   didKeyFromPublicKey,
   publicKeyFromPrivate,
+  publicKeyToJwk,
   sha256Bytes,
   signJwtEs256,
   utf8ToBytes,
@@ -158,3 +159,55 @@ describe('verifyVpToken — embedded SD-JWT', () => {
     await expectRejectsWith(verifyVpToken(vp), /signature/iu);
   });
 });
+
+// Audit 2026-12-10 C6: a KB-JWT was parsed and dropped. Failure modes: wrong
+// signer, wrong typ, sd_hash over other disclosures, stale iat, and a cnf key
+// that isn't the holder did with no KB-JWT at all.
+describe('verifyVpToken — SD-JWT key binding', () => {
+  function kb(presented: string, over: { priv?: Uint8Array; typ?: string; iat?: number; sdHash?: string } = {}): string {
+    return signJwtEs256(
+      { alg: 'ES256', typ: over.typ ?? 'kb+jwt' },
+      { iat: over.iat ?? NOW, aud: 'verifier', nonce: 'n-1', sd_hash: over.sdHash ?? sdDigest(presented) },
+      over.priv ?? HOLDER_PRIV,
+    );
+  }
+
+  it('accepts a KB-JWT by the holder over exactly the presented disclosures', async () => {
+    const { combined } = buildSdJwt({ present: ['age_over_18'] });
+    const verified = await verifyVpToken(signVp([`${combined}${kb(combined)}`]));
+    expect(verified.credentials[0]?.claims['age_over_18']).toBe(true);
+  });
+
+  it('REJECTS a KB-JWT signed by another key', async () => {
+    const { combined } = buildSdJwt({ present: ['age_over_18'] });
+    await expectRejectsWith(verifyVpToken(signVp([`${combined}${kb(combined, { priv: OTHER_PRIV })}`])), /signature/iu);
+  });
+
+  it('REJECTS a KB-JWT with the wrong typ', async () => {
+    const { combined } = buildSdJwt({ present: ['age_over_18'] });
+    await expectRejectsWith(verifyVpToken(signVp([`${combined}${kb(combined, { typ: 'JWT' })}`])), /typ/u);
+  });
+
+  it('REJECTS a KB-JWT whose sd_hash covers other disclosures', async () => {
+    const all = buildSdJwt();
+    const { combined } = buildSdJwt({ present: ['age_over_18'] });
+    await expectRejectsWith(verifyVpToken(signVp([`${combined}${kb(combined, { sdHash: sdDigest(all.combined) })}`])), /cover/u);
+  });
+
+  it('REJECTS a stale KB-JWT', async () => {
+    const { combined } = buildSdJwt({ present: ['age_over_18'] });
+    await expectRejectsWith(verifyVpToken(signVp([`${combined}${kb(combined, { iat: NOW - 3600 })}`])), /not current/u);
+  });
+
+  it('REJECTS a credential bound (cnf) to a key other than the holder did when no KB-JWT comes with it', async () => {
+    const otherJwk = publicKeyToJwk(publicKeyFromPrivate(OTHER_PRIV));
+    const disclosure = makeDisclosure('s', 'age_over_18', true);
+    const issuerJwt = signJwtEs256(
+      { alg: 'ES256', kid: `${ISSUER_DID}#0` },
+      { iss: ISSUER_DID, sub: HOLDER_DID, iat: NOW, exp: NOW + 3600, _sd_alg: 'sha-256', _sd: [sdDigest(disclosure)], cnf: { jwk: otherJwk } },
+      ISSUER_PRIV,
+    );
+    await expectRejectsWith(verifyVpToken(signVp([`${issuerJwt}~${disclosure}~`])), /key-binding/u);
+  });
+});
+

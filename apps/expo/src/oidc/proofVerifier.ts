@@ -11,8 +11,11 @@
  * the badge (🟢/🔵/⚪) directly off the verify result.
  */
 import {
+  base64UrlEncode,
   decodeJwtUnsafe,
   resolveDidKey,
+  sha256Bytes,
+  utf8ToBytes,
   type PageFetch,
   type PublicKeyJWK,
   verifyJwtEs256,
@@ -54,6 +57,60 @@ interface VcClaims {
   readonly nbf?: number;
   readonly exp?: number;
   readonly vc?: { readonly credentialSubject?: { readonly id?: string } };
+  readonly cnf?: { readonly jwk?: PublicKeyJWK };
+}
+
+interface KbClaims {
+  readonly iat?: number;
+  readonly aud?: string | readonly string[];
+  readonly nonce?: string;
+  readonly sd_hash?: string;
+}
+
+/** A KB-JWT signed more than this long ago (or in the future) is not current. */
+const KB_MAX_AGE_SECONDS = 600;
+const KB_SKEW_SECONDS = 300;
+
+function sameKey(a: PublicKeyJWK, b: PublicKeyJWK): boolean {
+  return a.kty === b.kty && a.crv === b.crv && a.x === b.x && a.y === b.y;
+}
+
+/**
+ * RFC 9901 §4.3 key binding (audit 2026-12-10 C6). A KB-JWT that is present
+ * must verify — signature by the holder key (`cnf.jwk`, else the holder
+ * did:key), `typ: kb+jwt`, `sd_hash` over exactly the issuer JWT and the
+ * disclosures sent, a current `iat`, and the caller's aud — or the whole
+ * credential is rejected. Without one, holder binding rests on the outer VP
+ * signature, which only covers `cnf.jwk` when it IS the holder's did:key.
+ */
+function checkKeyBinding(
+  combined: string,
+  keyBindingJwt: string | undefined,
+  claims: VcClaims,
+  holderDid: string | null,
+  now: number,
+  expectedAud: string | undefined,
+): void {
+  const holderKey = holderDid?.startsWith('did:key:') ? resolveDidKey(holderDid) : null;
+  const boundKey = claims.cnf?.jwk ?? holderKey;
+  if (keyBindingJwt === undefined) {
+    if (claims.cnf?.jwk !== undefined && (holderKey === null || !sameKey(claims.cnf.jwk, holderKey))) {
+      throw new Error('SD-JWT binds a key other than the holder did and carries no key-binding JWT');
+    }
+    return;
+  }
+  if (boundKey === null) throw new Error('SD-JWT key-binding JWT has no holder key to verify against');
+  const { header, payload } = verifyJwtEs256<KbClaims>(keyBindingJwt, boundKey);
+  if ((header as { typ?: unknown }).typ !== 'kb+jwt') throw new Error('SD-JWT key-binding JWT has the wrong typ');
+  const presented = combined.slice(0, combined.length - keyBindingJwt.length);
+  if (payload.sd_hash !== base64UrlEncode(sha256Bytes(utf8ToBytes(presented)))) {
+    throw new Error('SD-JWT key-binding JWT does not cover these disclosures');
+  }
+  if (typeof payload.iat !== 'number' || payload.iat > now + KB_SKEW_SECONDS || payload.iat < now - KB_MAX_AGE_SECONDS) {
+    throw new Error('SD-JWT key-binding JWT is not current');
+  }
+  if (typeof payload.nonce !== 'string' || payload.nonce.length === 0) throw new Error('SD-JWT key-binding JWT has no nonce');
+  checkAud(payload, expectedAud);
 }
 
 interface TimedAudClaims {
@@ -111,11 +168,13 @@ export async function verifyVcJwt(
   const isSdJwt = jwt.includes('~');
   let issuerSegment = jwt;
   let disclosures: readonly string[] = [];
+  let keyBindingJwt: string | undefined;
   if (isSdJwt) {
     const parsed = parseSdJwt(jwt);
     if (!parsed.ok) throw new Error(parsed.error.message);
     issuerSegment = parsed.value.issuerJwt;
     disclosures = parsed.value.disclosures;
+    keyBindingJwt = parsed.value.keyBindingJwt;
   }
 
   const { header, payload: issuerPayload } = decodeJwtUnsafe<VcClaims>(issuerSegment);
@@ -138,10 +197,12 @@ export async function verifyVcJwt(
   const now = opts.now ?? Math.floor(Date.now() / 1000);
   checkTime(claims, now);
   checkAud(claims, opts.expectedAud);
+  const holderDid = claims.sub ?? claims.vc?.credentialSubject?.id ?? null;
+  if (isSdJwt) checkKeyBinding(jwt, keyBindingJwt, claims, holderDid, now, opts.expectedAud);
 
   return {
     issuerDid: iss,
-    holderDid: claims.sub ?? claims.vc?.credentialSubject?.id ?? null,
+    holderDid,
     trustLevel: inferTrust(),
     claims: claims as unknown as Record<string, unknown>,
   };
