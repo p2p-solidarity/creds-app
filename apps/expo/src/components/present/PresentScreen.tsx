@@ -14,6 +14,7 @@ import { useNetworkState } from 'expo-network';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Share, useWindowDimensions, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ProfileRecord } from '@solidarity/shared';
 
@@ -37,6 +38,7 @@ import { Colors } from '@/constants/Colors';
 import { TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
 import { haptic } from '@/feedback/haptics';
+import { DURATION, zoomFadeIn } from '@/feedback/motion';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
@@ -280,8 +282,11 @@ function QrPlate({
   }, [value, code, level]);
 
   const disc = Math.round(code * 0.18);
+  const reduceMotion = useReducedMotion();
+  // Keyed by online / offline: a switch brings the other code in with a small settle.
   return (
-    <View
+    <Animated.View
+      entering={reduceMotion ? undefined : zoomFadeIn(DURATION.enter)}
       style={{
         width: size,
         height: size,
@@ -313,6 +318,6 @@ function QrPlate({
           <ThemedText variant="bodySmall" style={{ color: Colors.markerInk, textAlign: 'center' }}>{t('present.qrError')}</ThemedText>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
