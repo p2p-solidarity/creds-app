@@ -8,9 +8,10 @@
  */
 import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { PressableScale } from '@/components/common/PressableScale';
@@ -21,7 +22,7 @@ import { TAB_BAR } from '@/constants/layout';
 import { Radius, shadow } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { haptic } from '@/feedback/haptics';
-import { SCALE } from '@/feedback/motion';
+import { DURATION, EASE_OUT, SCALE, SPRING, TIMING } from '@/feedback/motion';
 import { primaryTabForRoute, type PrimaryTabIcon } from '@/navigation/primaryTabs';
 import { useMarker } from '@/page/marker';
 
@@ -166,6 +167,22 @@ function TabButton({
   readonly onPress: () => void;
 }): ReactNode {
   const tint = isSelected ? Colors.markerInk : ink;
+  const reduceMotion = useReducedMotion();
+  // The marker fades in behind the new tab and its icon lifts a hair, then
+  // settles with the over-damped press spring. Only a real switch animates.
+  const shown = useSharedValue(isSelected ? 1 : 0);
+  const lift = useSharedValue(1);
+  const wasSelected = useRef(isSelected);
+  useEffect(() => {
+    const becameSelected = isSelected && !wasSelected.current;
+    wasSelected.current = isSelected;
+    shown.value = reduceMotion ? (isSelected ? 1 : 0) : withTiming(isSelected ? 1 : 0, TIMING.fast);
+    if (becameSelected && !reduceMotion) {
+      lift.value = withSequence(withTiming(TAB_SELECT_LIFT, { duration: DURATION.press, easing: EASE_OUT }), withSpring(1, SPRING.press));
+    }
+  }, [isSelected, reduceMotion, shown, lift]);
+  const markerStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
+  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: lift.value }] }));
   return (
     <PressableScale
       fill
@@ -181,15 +198,20 @@ function TabButton({
         justifyContent: 'center',
         gap: 2,
         borderRadius: Radius.pill,
-        backgroundColor: isSelected ? marker : 'transparent',
       }}>
-      {icon ? <PrimaryTabGlyph name={icon} size={22} color={tint} /> : null}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: Radius.pill, backgroundColor: marker }, markerStyle]} />
+      <Animated.View style={iconStyle}>
+        {icon ? <PrimaryTabGlyph name={icon} size={22} color={tint} /> : null}
+      </Animated.View>
       <ThemedText variant="caption" numberOfLines={1} style={{ color: tint, fontSize: 11, lineHeight: 14 }}>
         {label}
       </ThemedText>
     </PressableScale>
   );
 }
+
+/** Barely there: tabs are switched dozens of times a day. */
+const TAB_SELECT_LIFT = 1.04;
 
 /** Exact Figma paths from creds-design/design/figma/icons. Keeping these
  * local to the tab renderer preserves the shared icon system's name→glyph

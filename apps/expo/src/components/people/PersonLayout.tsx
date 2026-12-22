@@ -1,7 +1,8 @@
 /** Shared layout of a person without a creds Page: a contact the user typed or
  *  imported, or an unsigned link page. */
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/common/PressableScale';
 import { BrandIcon } from '@/components/icons/BrandIcon';
@@ -11,6 +12,7 @@ import { linkRowText } from '@/components/me/PageParts';
 import { ThemedText } from '@/components/themed';
 import { ContentWidth } from '@/constants/layout';
 import { useThemeColors } from '@/constants/useThemeColors';
+import { fadeUpIn } from '@/feedback/motion';
 import { useTranslation } from '@/i18n';
 import { safeBack } from '@/navigation/safeBack';
 import { brandIconForHost } from '@/profile/linkPresentation';
@@ -35,10 +37,14 @@ export function PersonTopBar({ onMore }: { readonly onMore: (() => void) | null 
 }
 
 /** The 20pt column everything on the screen sits in. */
+/** Each part of the person settles in after the one above it. */
 export function PersonHeader({ children }: { readonly children: ReactNode }): ReactNode {
+  const reduceMotion = useReducedMotion();
   return (
     <View style={{ width: '100%', maxWidth: ContentWidth.form, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, gap: 16 }}>
-      {children}
+      {Children.toArray(children).map((child, index) => (
+        <Animated.View key={index} entering={fadeUpIn(index, reduceMotion)}>{child}</Animated.View>
+      ))}
     </View>
   );
 }

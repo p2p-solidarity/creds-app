@@ -5,8 +5,10 @@
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed';
+import { fadeUpIn } from '@/feedback/motion';
 import { useTranslation } from '@/i18n';
 import type { PageAppearance, PageBlock } from '@/page/pageDesign';
 import type { ProfileLink, ProfileRecord } from '@solidarity/shared';
@@ -53,20 +55,29 @@ export function PageView({
   const theme = usePageTheme();
   const linksVisible = blocks.find((block) => block.type === 'links')?.visible ?? true;
   const links = linksVisible ? record.links : [];
+  // The Page settles in from the top, one part after another, like 2.0.3's Page and person screens did.
+  const reduceMotion = useReducedMotion();
+  const enter = (step: number) => fadeUpIn(step, reduceMotion);
   return (
     <View>
       <PageCover />
       <View style={pageColumn}>
-        <PageIdentity
-          avatar={avatar}
-          name={record.displayName}
-          bio={record.bio}
-          address={address}
-          addressActions={addressActions}
-        />
-        <PageMainButton />
+        <Animated.View entering={enter(0)}>
+          <PageIdentity
+            avatar={avatar}
+            name={record.displayName}
+            bio={record.bio}
+            address={address}
+            addressActions={addressActions}
+          />
+        </Animated.View>
+        {appearance.button === undefined ? null : (
+          <Animated.View entering={enter(1)}>
+            <PageMainButton />
+          </Animated.View>
+        )}
         {links.length > 0 ? (
-          <View style={{ gap: 10 }}>
+          <Animated.View entering={enter(2)} style={{ gap: 10 }}>
             <PageSectionHeading title={t('mePage.accounts')} verified={links.filter(isVerified).length} />
             <View style={{ borderBottomWidth: 1, borderBottomColor: theme.line }}>
               {links.map((link, index) => (
@@ -78,10 +89,12 @@ export function PageView({
                 />
               ))}
             </View>
-          </View>
+          </Animated.View>
         ) : null}
         {children}
-        <PageLivePreview record={record} blocks={blocks} appearance={appearance} variant="public" blocksOnly />
+        <Animated.View entering={enter(3)}>
+          <PageLivePreview record={record} blocks={blocks} appearance={appearance} variant="public" blocksOnly />
+        </Animated.View>
         {appearance.footerText.length > 0 ? (
           <ThemedText variant="bodySmall" style={{ textAlign: 'center', color: theme.subtle }}>{appearance.footerText}</ThemedText>
         ) : null}
