@@ -354,7 +354,7 @@ function PlayDisc({ size }: { readonly size: number }): ReactNode {
         justifyContent: 'center',
         backgroundColor: PageChromeColors.playerScrim,
       }}>
-      <SfIcon name="play.fill" size={Math.round(size * 0.4)} color={PageChromeColors.playerInk} />
+      <SfIcon name="play.fill" size={Math.round(size * 0.4)} color={PageChromeColors.playerInk} fixedColor />
     </View>
   );
 }
@@ -450,7 +450,7 @@ export function EmbedPlate({
             style={{ position: 'absolute', width: '100%', height: '100%' }}
           />
         ) : null}
-        <SfIcon name="play.rectangle.fill" size={28} color={PageTemplateColors.pageLightText} />
+        <SfIcon name="play.rectangle.fill" size={28} color={PageTemplateColors.pageLightText} fixedColor />
         <ThemedText
           variant="caption"
           numberOfLines={1}

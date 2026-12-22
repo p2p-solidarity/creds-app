@@ -13,7 +13,7 @@ import { SfIcon } from '@/components/icons/SfIcon';
 import { useOpenLink } from '@/components/me/LinkSheet';
 import { buildProfileShareModel } from '@/components/me/meProfileModel';
 import { PageGround } from '@/components/me/PageLivePreview';
-import { PageThemeProvider, pageColumn, pageThemeOf } from '@/components/me/PageParts';
+import { PageThemeProvider, pageColumn, pageStatusBarStyle, pageThemeOf } from '@/components/me/PageParts';
 import { PageView } from '@/components/me/PageView';
 import { PageAvatar } from '@/components/people/PageAvatar';
 import { PageChecksCard } from '@/components/scan/PageChecksCard';
@@ -42,9 +42,9 @@ export interface PersonPageProps {
 export function PersonPage({ record, jws, username, address, handleBinding, topBar, footer }: PersonPageProps): ReactNode {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  useStatusBarStyle('dark');
   const openLink = useOpenLink();
   const design = useMemo(() => record.page ?? createInitialPageDesign(), [record.page]);
+  useStatusBarStyle(pageStatusBarStyle(design.appearance));
   const [found, setFound] = useState<readonly string[]>([]);
 
   // The checked creds.id name gives the short link; otherwise the Page's
@@ -77,7 +77,7 @@ export function PersonPage({ record, jws, username, address, handleBinding, topB
   };
 
   const theme = pageThemeOf(design.appearance);
-  const marker = markerFor(design.appearance.template);
+  const marker = markerFor(design.appearance);
   const disc = markerForName(record.displayName);
   return (
     <PageThemeProvider appearance={design.appearance}>
@@ -93,6 +93,7 @@ export function PersonPage({ record, jws, username, address, handleBinding, topB
                 avatar={record.avatar ?? null}
                 displayName={record.displayName}
                 size={92}
+                square={design.appearance.avatarShape === 'square'}
                 tint={disc === marker ? counterMarker(marker) : disc}
               />
             }

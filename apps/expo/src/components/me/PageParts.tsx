@@ -29,11 +29,11 @@ import { isRenderableLinkUrl, resolvePageFace, type PageCoverArt, type ProfileLi
 import { paletteFor, usePageFont } from './pagePreviewTheme';
 
 /** Built-in covers (creds-design uiux-2026-12 L03, X03, X18, L06) and where each is anchored. */
-export const COVER_ART: Readonly<Record<PageCoverArt, { readonly source: number; readonly position: { readonly left: string; readonly top: string } }>> = {
+export const COVER_ART: Readonly<Record<PageCoverArt, { readonly source: number; readonly position: { readonly left: string; readonly top: string }; readonly dark?: true }>> = {
   platform: { source: require('../../../assets/covers/platform.jpg') as number, position: { left: '100%', top: '100%' } },
   ridge: { source: require('../../../assets/covers/ridge.jpg') as number, position: { left: '100%', top: '60%' } },
   garden: { source: require('../../../assets/covers/garden.jpg') as number, position: { left: '100%', top: '60%' } },
-  island: { source: require('../../../assets/covers/island.jpg') as number, position: { left: '50%', top: '100%' } },
+  island: { source: require('../../../assets/covers/island.jpg') as number, position: { left: '50%', top: '100%' }, dark: true },
 };
 
 export const PAGE_GUTTER = 20;
@@ -108,6 +108,11 @@ export function PageCover({ height = COVER_HEIGHT, children }: { readonly height
       {children}
     </View>
   );
+}
+
+/** Status-bar ink over the top of the Page: every palette's marker is light, only a night cover is dark. */
+export function pageStatusBarStyle(appearance: Pick<PageAppearance, 'cover'>): 'light' | 'dark' {
+  return appearance.cover !== undefined && COVER_ART[appearance.cover.art].dark === true ? 'light' : 'dark';
 }
 
 /** The Page's photo corner: round, or square with image corners. */

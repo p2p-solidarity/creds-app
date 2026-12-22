@@ -34,7 +34,7 @@ import { OwnAvatar } from './OwnAvatar';
 import { PageAddSheet } from './PageAddSheet';
 import { PageHeaderAction } from './PageHeaderAction';
 import { PageGround } from './PageLivePreview';
-import { PageSectionHeading, PageThemeProvider, linkRowText, pageThemeOf, usePageTheme } from './PageParts';
+import { PageSectionHeading, PageThemeProvider, linkRowText, pageStatusBarStyle, pageThemeOf, usePageTheme } from './PageParts';
 import { PageStateLine, type PageState } from './PageStateLine';
 import { PageView } from './PageView';
 import { ProfileShareSurface } from './ProfileShareSurface';
@@ -48,8 +48,8 @@ import { useProfileShareSelection } from './useProfileShareSelection';
 export function PageHome({ page, addressLive }: { readonly page: OwnPage; readonly addressLive: boolean }): ReactNode {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  useStatusBarStyle('dark');
   const design = usePageDesignStore((state) => state.design);
+  useStatusBarStyle(pageStatusBarStyle(design.appearance));
   const verification = useLinkVerification(page.record, page.jws);
   const openLink = useOpenLink();
   const [detail, setDetail] = useState<{ readonly link: ProfileLink; readonly verification: LinkVerification } | null>(null);
@@ -205,8 +205,8 @@ function OwnProofs(): ReactNode {
 }
 
 function ProofGlyph({ kind }: { readonly kind: PassportProofKind }): ReactNode {
-  if (kind === 'human') return <SfIcon name="person" size={20} color={Colors.markerInk} />;
-  if (kind === 'nationality') return <SfIcon name="globe" size={20} color={Colors.markerInk} />;
+  if (kind === 'human') return <SfIcon name="person" size={20} color={Colors.markerInk} fixedColor />;
+  if (kind === 'nationality') return <SfIcon name="globe" size={20} color={Colors.markerInk} fixedColor />;
   return <ThemedText variant="titleMedium" style={{ fontSize: 15, color: Colors.markerInk }}>{kind === 'age' ? '18' : 'Aa'}</ThemedText>;
 }
 
