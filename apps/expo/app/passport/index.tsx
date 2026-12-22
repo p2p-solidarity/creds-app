@@ -1,44 +1,34 @@
 /**
- * Passport Setup.
- *
- * Multi-step orchestration (state machine in @/passport/pipeline):
- *   mrz   → Scan Passport / Manual Input toggle. Tap Scan → MRZCameraStep
- *           modal (vision-camera) lays an overlay on the live feed; once a
- *           draft is detected the user confirms with "Use This" and we drop
- *           into the manual-input panel pre-filled with the scanned fields.
- *   nfc   → iPhone + waveform visual, "Read NFC Chip" button. Passive
- *           authentication runs natively during the read.
- *   persist → "Save passport": saves the credential and, for a real chip
- *           that passed passive auth, signs the device-attested passport
- *           statement (docs/ref/11 §6.1). No circuit runs (docs/ref/11 P2).
+ * Passport setup (handoff 2026-12 §12): scan the photo page, read the chip,
+ * done. State machine in @/passport/pipeline.
  *
  * The NFC read path is chosen by `selectNfcReadStrategy`:
- *   - `real`        — production build with the Nitro bridge linked and
- *                     Core NFC available (physical iPhone). No fallback.
- *   - `simulated`   — developer-mode-only mock. Requires BOTH
- *                     `developerMode` AND `simulateNfc` flags so a
- *                     toggle-flick alone never substitutes a fake chip.
- *   - `unavailable` — typed error surfaced to the toast bar (Simulator
- *                     without dev mode, or Nitro module unlinked).
+ *   - `real`        — Nitro bridge linked and NFC available. No fallback.
+ *   - `simulated`   — developer mode AND the `simulateNfc` flag, both.
+ *   - `unavailable` — the "no NFC" screen.
  *
- * Trust level (docs/ref/11 P2): L3 = passive auth passed and this phone's
- * attested device key signed the statement; L2 = passive auth passed but no
- * statement (verified on this phone only); L1 = passive auth failed or a
- * developer-mode simulation — never presented as government-grade.
+ * Saving publishes nothing (docs/ref/17). L3 = passive auth passed and this
+ * phone's attested device key signed the read; L2 = passive auth only; L1 =
+ * passive auth failed or a developer-mode simulation.
  */
 import { useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/navigation/safeBack';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PassportMrzStep } from '@/components/passport/PassportMrzStep';
-import { NfcStep, PersistStep } from '@/components/passport/PassportSteps';
-import { SolidarityPlaceholderCard } from '@/components/passport/SolidarityPlaceholderCard';
+import {
+  PassportHeader,
+  PassportMessageScreen,
+  PassportNfcScreen,
+} from '@/components/passport/PassportScreens';
+import { confirmDialog } from '@/feedback/confirmDialog';
 import { appAlert, showError } from '@/feedback/appAlert';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { ThemedText } from '@/components/themed';
 import { capabilities } from '@/platform/distribution';
 import {
   MRZCameraStep,
@@ -48,8 +38,8 @@ import {
   chipFromNitro,
   derivePassportPublicSignals,
   initialPassportPipelineState,
+  isExpired,
   mrzDate,
-  PASSPORT_STEP_META,
   passportPipelineReducer,
   selectNfcReadStrategy,
   simulatedChipSnapshot,
@@ -72,7 +62,9 @@ import { useActiveDid, useIdentityData } from '@/identity';
 import type { PassportReadResult } from '@solidarity/nitro-attest';
 import { uuid } from '@solidarity/shared';
 import { loadPassportNitroModules } from '@/passport/nitroModules';
-import { issuePassportStatement, preloadPassportStatement } from '@/passport/npubBinding';
+import { preloadPassportStatement, recordPassportStatement } from '@/passport/npubBinding';
+import { removeSavedPassport } from '@/passport/removeSavedPassport';
+import { usePassportSummary } from '@/passport/usePassportSummary';
 import { recordPassportPrivateClaims } from '@/passport/privateClaims';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { hasNostrKeySync } from '@/nostr/userKey';
@@ -103,10 +95,11 @@ export default function PassportSetup() {
   const { t } = useTranslation();
   const activeDid = useActiveDid();
   const [state, dispatch] = useReducer(passportPipelineReducer, initialPassportPipelineState);
-  const [showManualInput, setShowManualInput] = useState(params.manual === '1' || !capabilities.passportScan);
-  const [showCamera, setShowCamera] = useState(false);
+  // The camera is the first step; typing is the way round it.
+  const [manual, setManual] = useState(params.manual === '1' || !capabilities.passportScan);
+  const [expiredOn, setExpiredOn] = useState<string | null>(null);
+  const saved = usePassportSummary();
 
-  const meta = PASSPORT_STEP_META[state.step];
   const nitro = useMemo(() => loadPassportNitroModules(), []);
   const developerMode = usePreferences((s) => s.developerMode);
   const simulateNfc = usePreferences((s) => s.simulateNfc);
@@ -131,9 +124,15 @@ export default function PassportSetup() {
     }
   }, [state.errorMessage]);
 
-  const onValidateMrz = () => {
-    const err = validateMrzDraft(state.draft);
+  /** Scanned or typed details → the chip read, the expired screen, or the form to fix them. */
+  const acceptDraft = (draft: PassportMRZDraft) => {
+    if (isExpired(draft.expiryDate)) {
+      setExpiredOn(draft.expiryDate);
+      return;
+    }
+    const err = validateMrzDraft(draft);
     if (err) {
+      setManual(true);
       dispatch({
         type: 'setError',
         message: developerMode ? err.message : t('passportSetup.error.details'),
@@ -143,18 +142,32 @@ export default function PassportSetup() {
     dispatch({ type: 'gotoStep', step: 'nfc' });
   };
 
-  const onReadNfc = async () => {
-    if (nfcStrategy.kind === 'unavailable') {
-      reportPassportError({
-        developerMode,
-        title: t('passportSetup.error.title'),
-        context: 'Passport › NFC Read',
-        phase: 'nfc-read',
-        summary: developerMode ? nfcStrategy.message : t('passportSetup.error.nfcUnavailable'),
-        error: nfcStrategy.message,
-      });
-      return;
+  const rescan = () => {
+    setExpiredOn(null);
+    setManual(!capabilities.passportScan);
+    dispatch({ type: 'setNfcProgressEvent', phase: 'idle', percent: 0, message: '' });
+    dispatch({ type: 'gotoStep', step: 'mrz' });
+  };
+
+  const removeSaved = async () => {
+    const ok = await confirmDialog({
+      title: t('passportHub.removeTitle'),
+      message: t('passportHub.removeMessage'),
+      confirmLabel: t('passportHub.remove'),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await removeSavedPassport();
+      pushToast(t('passportHub.removed'), 'success');
+      safeBack();
+    } catch (error) {
+      showError({ context: 'Passport › Remove', summary: t('advanced.resetAppData.failed'), error });
     }
+  };
+
+  const onReadNfc = async () => {
+    if (nfcStrategy.kind === 'unavailable') return;
     dispatch({ type: 'setLoading', value: true });
     dispatch({
       type: 'setNfcProgressEvent',
@@ -223,17 +236,18 @@ export default function PassportSetup() {
         percent: 0,
         message: 'Passport NFC read failed.',
       });
-      reportPassportError({
-        developerMode,
-        title: t('passportSetup.error.title'),
-        context: 'Passport › NFC Read',
-        phase: 'nfc-read',
-        summary: developerMode
-          ? 'Could not read the passport NFC chip.'
-          : t('passportSetup.error.nfcRead'),
-        error: err,
-        chip: diagnosticResult,
-      });
+      // The "read failed" screen says what to do; developers also get the trace.
+      if (developerMode) {
+        reportPassportError({
+          developerMode,
+          title: t('passportSetup.error.title'),
+          context: 'Passport › NFC Read',
+          phase: 'nfc-read',
+          summary: 'Could not read the passport NFC chip.',
+          error: err,
+          chip: diagnosticResult,
+        });
+      }
     } finally {
       dispatch({ type: 'setLoading', value: false });
     }
@@ -245,8 +259,6 @@ export default function PassportSetup() {
   // credentials, two statements, 4 + 4 claims. This ref closes that window
   // synchronously.
   const persisting = useRef(false);
-  // Opt-in (plan 11 Q3): the nullifier lets the issuing state link this npub.
-  const [countAsWitness, setCountAsWitness] = useState(false);
   const statementSod = state.chip?.dataGroups?.sod;
   const canSignStatement = state.chip !== null && !state.chip.isSimulated && state.chip.passiveAuthValid &&
     (statementSod?.byteLength ?? 0) > 0 && hasNostrKeySync() && deviceAttestSupported();
@@ -340,8 +352,9 @@ export default function PassportSetup() {
           fallbackNationality: draft.nationalityCode,
           currentDateYyMmDd: now.toISOString().slice(2, 10).replaceAll('-', ''),
         });
-        const statement = await issuePassportStatement(
-          { sod, ageOver18, readAt: chip.readAt, passportExpiresAt: expiry, countAsWitness, credentialId: cardId },
+        // Signs on this phone only; "count me" in Settings is what publishes.
+        const statement = await recordPassportStatement(
+          { sod, ageOver18, readAt: chip.readAt, passportExpiresAt: expiry, credentialId: cardId },
           DEFAULT_RELAYS,
         );
         statementSigned = statement.ok;
@@ -437,80 +450,106 @@ export default function PassportSetup() {
     }
   };
 
-  return (
-    <View className="bg-pageBg flex-1" style={{ paddingTop: insets.top }}>
-      <NavBar onClose={() => { safeBack(); }} />
-      <KeyboardAwareScrollView
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={16}
-        contentContainerStyle={{ padding: 16, paddingBottom: 80 }}>
-        <SolidarityPlaceholderCard
-          screenID={meta.id}
-          title={t(meta.title)}
-          subtitle={t(meta.subtitle)}
-        />
+  const close = () => { safeBack(); };
 
-        <View className="h-4" />
+  // A phone that cannot read chips should not ask for the photo page first.
+  if (nfcStrategy.kind === 'unavailable') {
+    return (
+      <PassportMessageScreen
+        title={t(Platform.OS === 'android' ? 'passportNfc.offAndroid' : 'passportNfc.unsupported')}
+        body={t('passportNfc.cannotRead')}
+        primary={{ label: t('common.done'), onPress: close }}
+        onClose={close}
+      />
+    );
+  }
 
-        {state.step === 'mrz' ? (
-          <PassportMrzStep
-            showManualInput={showManualInput}
-            setShowManualInput={setShowManualInput}
-            draft={state.draft}
-            developerMode={developerMode}
-            patch={(patch) => { dispatch({ type: 'patchDraft', patch }); }}
-            onContinue={onValidateMrz}
-            canScan={capabilities.passportScan}
-            onScanPressed={() => { setShowCamera(true); }}
-          />
-        ) : null}
+  if (expiredOn !== null) {
+    const date = mrzDate(expiredOn, 'expiry')?.toISOString().slice(0, 10).replaceAll('-', '.') ?? '';
+    return (
+      <PassportMessageScreen
+        title={t('passportExpired.title')}
+        body={t('passportExpired.date', { date })}
+        primary={{ label: t('passportExpired.scanNew'), onPress: rescan }}
+        secondary={
+          saved.kind === 'saved'
+            ? { label: t('passportHub.remove'), onPress: () => { void removeSaved(); } }
+            : undefined
+        }
+        onClose={close}
+      />
+    );
+  }
 
-        {state.step === 'nfc' ? (
-          <NfcStep
-            busy={state.isLoading}
-            progress={state.nfcProgressMessage}
-            progressPercent={state.nfcProgressPercent}
-            progressPhase={state.nfcProgressPhase}
-            chip={state.chip}
-            developerMode={developerMode}
-            onRead={() => { void onReadNfc(); }}
-          />
-        ) : null}
-
-        {state.step === 'persist' ? (
-          <PersistStep
-            chip={state.chip}
-            busy={state.isLoading}
-            developerMode={developerMode}
-            canCountAsWitness={canSignStatement}
-            countAsWitness={countAsWitness}
-            onCountAsWitnessChange={setCountAsWitness}
-            onSave={() => { void onPersist(); }}
-          />
-        ) : null}
-      </KeyboardAwareScrollView>
-
-      <Modal
-        visible={showCamera}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        onRequestClose={() => { setShowCamera(false); }}
-      >
+  if (state.step === 'mrz') {
+    if (!manual) {
+      return (
         <MRZCameraStep
           developerMode={developerMode}
           onScanned={(scanned) => {
             applyScannedDraft(scanned, dispatch);
-            setShowCamera(false);
-            setShowManualInput(true);
+            acceptDraft(scanned);
           }}
-          onCancel={() => { setShowCamera(false); }}
-          onSwitchToManual={() => {
-            setShowCamera(false);
-            setShowManualInput(true);
-          }}
+          onCancel={close}
+          onSwitchToManual={() => { setManual(true); }}
         />
-      </Modal>
-    </View>
+      );
+    }
+    return (
+      <View className="bg-pageBg flex-1" style={{ paddingTop: insets.top }}>
+        <PassportHeader title={t('passportSetup.camera.title')} onClose={close} />
+        <KeyboardAwareScrollView
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={16}
+          contentContainerStyle={{ padding: 20, paddingBottom: 80, gap: 12 }}>
+          {/* F-Droid ships without ML Kit: say so instead of silently dropping the scan. */}
+          {capabilities.passportScan ? null : (
+            <ThemedText variant="bodySmall" tone="secondary">
+              {t('passportSetup.details.noScanInBuild')}
+            </ThemedText>
+          )}
+          <PassportMrzStep
+            draft={state.draft}
+            patch={(patch) => { dispatch({ type: 'patchDraft', patch }); }}
+            onContinue={() => { acceptDraft(state.draft); }}
+            canScan={capabilities.passportScan}
+            onScanPressed={() => { setManual(false); }}
+          />
+        </KeyboardAwareScrollView>
+      </View>
+    );
+  }
+
+  if (state.step === 'nfc') {
+    const failed = state.nfcProgressPhase === 'error' && !state.isLoading;
+    return (
+      <PassportNfcScreen
+        failed={failed}
+        note={nfcStrategy.kind === 'simulated' ? 'Simulated chip' : undefined}
+        primary={{
+          label: t(failed ? 'passportNfc.retry' : 'passportNfc.read'),
+          loading: state.isLoading,
+          onPress: () => { void onReadNfc(); },
+        }}
+        secondary={failed ? { label: t('passportNfc.rescan'), onPress: rescan } : undefined}
+        onClose={close}
+      />
+    );
+  }
+
+  // Only a real chip whose SOD verified against the bundled CSCAs counts.
+  const verified = state.chip !== null && !state.chip.isSimulated && state.chip.passiveAuthValid;
+  return (
+    <PassportMessageScreen
+      title={t(verified ? 'passportDone.verified' : 'passportDone.unverified')}
+      body={verified ? undefined : t('passportSetup.persist.fallback')}
+      primary={{
+        label: t(verified ? 'passportSetup.persist.save' : 'passportSetup.persist.saveFallback'),
+        loading: state.isLoading,
+        onPress: () => { void onPersist(); },
+      }}
+      onClose={close}
+    />
   );
 }
 
@@ -557,20 +596,4 @@ function applyScannedDraft(
       expiryDate: scanned.expiryDate,
     },
   });
-}
-
-function NavBar({ onClose }: { onClose: () => void }) {
-  return (
-    <View className="flex-row items-center justify-between px-4" style={{ height: 44 }}>
-      <Pressable
-        onPress={onClose}
-        accessibilityRole="button"
-        style={{ width: 60, height: 44, justifyContent: 'center' }}
-      >
-        <Text className="text-text1 text-[15px]">Close</Text>
-      </Pressable>
-      <Text className="text-text1 text-[17px] font-semibold">Passport Setup</Text>
-      <View style={{ width: 60 }} />
-    </View>
-  );
 }

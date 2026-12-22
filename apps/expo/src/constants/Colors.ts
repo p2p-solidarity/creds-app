@@ -203,6 +203,19 @@ const RAW = {
   /** Marker colours: only behind a name, the current tab or a selected option,
    *  one per screen, with `markerInk` on top in either theme. */
   markerPink: '#F4CCE2',
+  /** Passport illustration and the light ground behind it (handoff §12). Fixed
+   *  in both themes; each is one step off a themed hex on purpose. */
+  artInk: '#54043D',
+  artCover: '#83537E',
+  artPage: '#FAF5EE',
+  artFold: '#EFE4EE',
+  artRule: '#D9C6D6',
+  artWave: '#F2E1A7',
+  artPhone: '#CCD3F5',
+  artStroke: '#2F2F32',
+  artGlowCore: '#FFEADB',
+  artGlowMid: '#D4BDE7',
+  artGlowEdge: '#FFF8E6',
   markerBlue: '#CCD3F4',
   markerButter: '#F2E1A6',
   markerGray: '#E0E0E0',

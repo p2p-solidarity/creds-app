@@ -4,21 +4,26 @@
  * passive authentication (L2 / L3) — see `usePassportSummary`.
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { CredsMark } from '@/components/brand/CredsMark';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SETTINGS_GUTTER } from '@/components/settings/SettingsBlocks';
 import { SettingsPage } from '@/components/settings/SettingsPage';
-import { ThemedButton, ThemedText } from '@/components/themed';
+import { ThemedButton, ThemedSwitch, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { showError } from '@/feedback/appAlert';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { DEFAULT_RELAYS } from '@/nostr/publish';
+import { getNostrPubkey } from '@/nostr/userKey';
+import { setPassportCounting } from '@/passport/npubBinding';
 import { removeSavedPassport } from '@/passport/removeSavedPassport';
+import { countingState, type CountingState } from '@/passport/statementLifecycle';
+import { readWithdrawal } from '@/passport/statementStore';
 import { usePassportSummary } from '@/passport/usePassportSummary';
 
 export default function PassportSettings() {
@@ -76,6 +81,7 @@ export default function PassportSettings() {
                 value={passport.expiresAt === null ? t('passportHub.unknown') : formatDay(passport.expiresAt)}
               />
             </View>
+            {passport.verified ? <CountingRow /> : null}
             <View className="flex-row justify-between">
               <TextAction label={t('passportHub.rescan')} color={c.primaryBlue} onPress={() => { router.push('/passport'); }} />
               <TextAction label={t('passportHub.remove')} color={Colors.destructive} disabled={busy} onPress={remove} />
@@ -84,6 +90,75 @@ export default function PassportSettings() {
         ) : null}
       </View>
     </SettingsPage>
+  );
+}
+
+/**
+ * "Count me as a real person": the one thing that publishes a passport result
+ * (docs/ref/17). Shows "on" only once relays took the statement.
+ */
+function CountingRow() {
+  const { t } = useTranslation();
+  const [state, setState] = useState<CountingState | 'loading'>('loading');
+  const [busy, setBusy] = useState(false);
+  // Off, but relays still hold the statement until the withdrawal gets through.
+  const [withdrawing, setWithdrawing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const key = await getNostrPubkey();
+    setState(countingState(key.ok ? key.value : null, Date.now()));
+    setWithdrawing(readWithdrawal() !== null);
+  }, []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const change = async (on: boolean) => {
+    if (on) {
+      const ok = await confirmDialog({
+        title: t('passportCounting.confirmTitle'),
+        message: t('passportCounting.confirmMessage'),
+        confirmLabel: t('passportCounting.confirm'),
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
+    try {
+      const result = await setPassportCounting(on, DEFAULT_RELAYS);
+      if (!result.ok) {
+        const key =
+          result.error === 'needsRescan' ? 'passportCounting.needsRescan'
+          : on ? 'passportCounting.failed'
+          : 'passportCounting.withdrawPending';
+        pushToast(t(key), 'error');
+      }
+    } catch (error) {
+      showError({ context: 'Settings › Passport › Count me', summary: t('passportCounting.failed'), error });
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  };
+
+  const unavailable = state === 'none' || state === 'needsRescan';
+  return (
+    <View style={{ gap: 4 }}>
+      <View className="flex-row items-center justify-between" style={{ minHeight: 52, gap: 16 }}>
+        <ThemedText variant="bodyMedium" style={{ flex: 1, fontWeight: '500' }}>{t('passportCounting.title')}</ThemedText>
+        {busy || state === 'loading' ? <ActivityIndicator /> : null}
+        <ThemedSwitch
+          value={state === 'on'}
+          disabled={busy || state === 'loading' || unavailable}
+          onValueChange={(on) => { void change(on); }}
+          accessibilityLabel={t('passportCounting.title')}
+        />
+      </View>
+      {withdrawing ? (
+        <ThemedText variant="caption" tone="secondary">{t('passportCounting.withdrawPending')}</ThemedText>
+      ) : unavailable ? (
+        <ThemedText variant="caption" tone="secondary">{t('passportCounting.needsRescan')}</ThemedText>
+      ) : null}
+    </View>
   );
 }
 
