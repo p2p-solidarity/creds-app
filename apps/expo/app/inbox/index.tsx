@@ -27,11 +27,16 @@ import { useTranslation } from '@/i18n';
 import { safeBack } from '@/navigation/safeBack';
 import type { IncomingCredentialRequest, IncomingPassportRequest } from '@/privateExchange/store';
 
+/** Off since 2.0.4 (handoff §16): websites ask instead; the consent sheet stays. */
+const PASSPORT_REQUESTS_SHOWN = false;
+
 export default function PrivateInboxScreen(): ReactNode {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const sync = usePrivateInboxSync();
-  const pending = usePendingIncoming();
+  // Passport requests from other people are hidden since 2.0.4 (handoff §16); contact shares and credential requests stay.
+  const incoming = usePendingIncoming();
+  const pending = PASSPORT_REQUESTS_SHOWN ? incoming : [];
   const shares = useUnsavedContactShares();
   const credentialRequests = usePendingCredentialIncoming();
   const [open, setOpen] = useState<IncomingPassportRequest | null>(null);

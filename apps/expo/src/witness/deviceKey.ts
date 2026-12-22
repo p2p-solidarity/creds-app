@@ -126,3 +126,30 @@ export async function signWithDeviceKey(npubHex: string, statement: string): Pro
   return err('failed');
 }
 
+/**
+ * Sign `statement` with a key attested for this one statement (website
+ * verification, docs/ref/19 A): its challenge binds it to `keyHex`, a random
+ * value inside the statement, so no two answers share a device key and two
+ * sites cannot tell they met the same phone. Not stored; Android leaves the
+ * key in the keystore under a one-off alias.
+ */
+export async function signWithFreshDeviceKey(keyHex: string, statement: string): Promise<Result<DeviceProof, DeviceKeyFailure>> {
+  const native = getDeviceAttest();
+  if (!native?.isSupported) return err('unsupported');
+  const created = parseNative<{ platform: 'ios' | 'android'; keyRef: string; keyId?: string; attestation?: string; chain?: string[] }>(
+    await native.createAttestedKey(`creds.site.${keyHex.slice(0, 24)}`, base64Encode(deviceKeyChallenge(keyHex))),
+  );
+  if (!created.ok) return err(nativeFailure(created.error));
+  const signed = parseNative<{ signature: string }>(
+    await native.sign(created.value.keyRef, base64Encode(new TextEncoder().encode(statement))),
+  );
+  if (!signed.ok) return err(nativeFailure(signed.error));
+  const k = created.value;
+  if (k.platform === 'ios' && k.keyId !== undefined && k.attestation !== undefined) {
+    return ok({ platform: 'ios', keyId: k.keyId, attestation: k.attestation, assertion: signed.value.signature });
+  }
+  if (k.platform === 'android' && k.chain !== undefined) {
+    return ok({ platform: 'android', chain: k.chain, signature: signed.value.signature });
+  }
+  return err('failed');
+}

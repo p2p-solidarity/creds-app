@@ -1,6 +1,13 @@
 # 19 — What is left of the 2026-12 redesign (2.0.4)
 
-Source: `creds-design` `uiux-2026-12/handoff/HANDOFF.md`. Done on `2.0.4` so far: §1–13 screens, §12 publish choice,
+Source: `creds-design` `uiux-2026-12/handoff/HANDOFF.md`.
+
+**Decisions (Kidney, 2026-12-23):** §16 as the handoff proposes (one link, relay, one-time key; tag + agent file +
+server check), built first. §17 with the default rules; the free month goes out as **store offer codes** (App Store
+subscription offer codes, Google Play promo codes) handed out by creds-api, not as a server-side grant. iPad Contacts
+split, the share extension and **iPhone Duo** layouts are in 2.0.4 too.
+
+Done on `2.0.4` so far: §1–13 screens, §12 publish choice,
 §15 Threads, Page format (doc 18), font alignment, motion pass. This plan covers what remains. Each L item gets its
 own phases, each phase ends with a real run; security paths (passport, signing) follow the repo's L rules.
 
@@ -33,16 +40,17 @@ Sex is read from the chip but dropped today (`src/passport/privateClaims.ts:63`)
 
 ## C. §17 Invitation codes (L, money)
 
-Defaults from the handoff, pending the owner: three codes per user; accepting gives both sides one month of Pro; the
+Defaults from the handoff, confirmed by the owner: three codes per user; accepting gives both sides one month of Pro; the
 inviter's months add up to three; a paying user gets the month after the current period; only a new account can
 accept, one code per account; a deleted account starting over gets nothing (server keeps a hash of the account key
-and device attestation). Codes and grants live in creds-api next to the existing Pro license (doc 09); the App shows
-them in Settings › Plan. Open: whether a free month granted outside the store is acceptable on the App Store and
-Google Play (App Store 3.1.1 / 3.1.3(b)), or whether store offer codes must be used instead.
+and device attestation). Invitation codes and their state live in creds-api; when one is accepted, creds-api hands each side one unused
+store offer code from a pool the owner uploads (App Store Connect offer codes / Play promo codes), and the App opens
+the store's redeem sheet. Pro then comes from the store purchase path that already exists (doc 09). The pool,
+its refill and the per-quarter store limits are the owner's to manage.
 
 ## D. Smaller
 
-- iPad: Contacts split view (390 list + detail). Needs an iPad simulator, which this machine's one-simulator budget
-  does not include; build behind the size check, run when an iPad is available.
+- iPad: Contacts split view (390 list + detail); iPhone Duo: layouts closed / half open / open. Neither is on this
+  machine's one-simulator budget by default; run each when its simulator is allowed.
 - Share extension (save a link or vCard from other apps): new native targets on iOS and Android.
 - Block icon set: waits for the owner to approve a set (handoff "Before release").

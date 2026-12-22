@@ -68,6 +68,9 @@ export function handleDeepLink(raw: string): DeepLinkRoute {
         resolveProfileByHandle(route.handle, { onInterim }));
       break;
     }
+    case 'siteVerify':
+      router.push({ pathname: '/site-verify', params: { req: route.request } });
+      break;
     case 'webSign':
       // App↔Web per-action signing (research §4, G3). Stage the request (or an
       // honest decode error) and open the consent review screen. The review

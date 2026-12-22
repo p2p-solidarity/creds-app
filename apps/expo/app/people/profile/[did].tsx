@@ -60,6 +60,9 @@ export default function VerifiedProfileDetailScreen(): ReactNode {
   );
 }
 
+/** Off since 2.0.4 (handoff §16): websites ask instead; the code stays until the private exchange is reworked. */
+const PERSON_PASSPORT_REQUESTS = false;
+
 function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): ReactNode {
   const { t } = useTranslation();
   const { record } = snapshot;
@@ -102,7 +105,8 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
   const hasPageDetails = snapshot.phone !== null || snapshot.email !== null || snapshot.note !== null;
   const actions: readonly PersonMoreAction[] = [
     { icon: 'person.text.rectangle', label: t('personDetail.shareMine'), onPress: () => { setPanel('share'); } },
-    { icon: 'lock', label: t('personDetail.requestInfo'), onPress: () => { setPanel('request'); } },
+    // Person-to-person passport requests gave way to website verification (handoff §16); the sheet stays for now.
+    ...(PERSON_PASSPORT_REQUESTS ? [{ icon: 'lock' as const, label: t('personDetail.requestInfo'), onPress: () => { setPanel('request'); } }] : []),
     ...(contact ? contactActions(contact, t, () => { setPanel('edit'); }) : []),
     ...(contact && hasPageDetails
       ? [{ icon: 'square.and.pencil' as const, label: t('personDetail.pageNote'), onPress: () => { setPanel('pageNote'); } }]

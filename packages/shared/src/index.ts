@@ -61,4 +61,5 @@ export * from './vc';
 export * from './vcf';
 export * from './webSign';
 export * from './selfCheck';
+export * from './siteVerify';
 export * from './socialProof';

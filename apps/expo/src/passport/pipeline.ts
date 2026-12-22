@@ -444,7 +444,7 @@ export function derivePassportName(dg1MRZData: string): string | null {
   return name.length > 0 ? name : null;
 }
 
-function sanitizeMRZ(raw: string): string {
+export function sanitizeMRZ(raw: string): string {
   const upper = raw.toUpperCase();
   let out = '';
   for (const ch of upper) {

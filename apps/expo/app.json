@@ -162,6 +162,9 @@
               "path": "/websign"
             },
             {
+              "path": "/verify"
+            },
+            {
               "pathAdvancedPattern": "/[a-z0-9]{3,30}"
             }
           ],
