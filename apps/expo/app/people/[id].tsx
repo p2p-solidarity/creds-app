@@ -1,6 +1,7 @@
 /** A contact without a Page: how to reach them, their accounts, the user's note
  *  and where the contact came from. Everything else is behind ⋯. */
-import { router, useLocalSearchParams } from 'expo-router';
+import { useDetailParams, useIsEmbeddedDetail } from '@/components/people/peopleSplit';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, Share, View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,13 +43,14 @@ const INVITE_URL = 'https://creds.id';
 export default function PersonDetailScreen(): ReactNode {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name } = useDetailParams<{ id: string; name?: string }>();
   const contact = useContact(id);
   // A contact merged into a Page is shown as that one person.
   const mergedInto = usePageLinkedTo(id);
+  const embedded = useIsEmbeddedDetail();
   useEffect(() => {
-    if (mergedInto) router.replace({ pathname: '/people/profile/[did]', params: { did: mergedInto.did } });
-  }, [mergedInto]);
+    if (mergedInto && !embedded) router.replace({ pathname: '/people/profile/[did]', params: { did: mergedInto.did } });
+  }, [mergedInto, embedded]);
   const [panel, setPanel] = useState<Panel | null>(null);
 
   return (
@@ -74,6 +76,7 @@ function ContactDetail({
   readonly panel: Panel | null;
   readonly setPanel: (next: Panel | null) => void;
 }): ReactNode {
+  const embedded = useIsEmbeddedDetail();
   const { t, i18n } = useTranslation();
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
@@ -107,7 +110,7 @@ function ContactDetail({
         await useContactStore.getState().remove(contact.id);
         haptic('success');
         pushToast(t('peopleList.contactDeleted'), 'success', 2000);
-        safeBack();
+        if (!embedded) safeBack();
       } catch (error) {
         haptic('error');
         showError({ context: 'Contacts › Delete Contact', summary: t('peopleList.deleteFailed'), error });

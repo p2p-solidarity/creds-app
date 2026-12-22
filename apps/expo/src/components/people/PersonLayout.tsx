@@ -1,5 +1,6 @@
 /** Shared layout of a person without a creds Page: a contact the user typed or
  *  imported, or an unsigned link page. */
+import { useIsEmbeddedDetail } from '@/components/people/peopleSplit';
 import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -22,11 +23,12 @@ export function PersonTopBar({ onMore }: { readonly onMore: (() => void) | null 
   const { t } = useTranslation();
   const c = useThemeColors();
   const box = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } as const;
+  const embedded = useIsEmbeddedDetail();
   return (
     <View className="flex-row items-center justify-between" style={{ height: 56, paddingHorizontal: 8 }}>
-      <PressableScale haptic="tap" onPress={() => { safeBack(); }} accessibilityRole="button" accessibilityLabel={t('personDetail.back')} style={box}>
+      {embedded ? <View style={box} /> : <PressableScale haptic="tap" onPress={() => { safeBack(); }} accessibilityRole="button" accessibilityLabel={t('personDetail.back')} style={box}>
         <SfIcon name="chevron.left" size={21} color={c.primaryBlue} />
-      </PressableScale>
+      </PressableScale>}
       {onMore ? (
         <PressableScale haptic="tap" onPress={onMore} accessibilityRole="button" accessibilityLabel={t('personDetail.more')} style={box}>
           <SfIcon name="ellipsis" size={20} color={c.primaryBlue} />

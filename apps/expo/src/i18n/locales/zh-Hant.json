@@ -314,6 +314,7 @@
   "peopleList.cardAdded": "已將 {{name}} 加入聯絡人",
   "peopleList.cardAddFailed": "無法加入這張留卡，請再試一次。",
   "peopleList.contactDeleted": "聯絡人已刪除",
+  "peopleList.splitEmpty": "從左邊選一個人。",
   "peopleList.close": "關閉",
   "peopleList.countSelected": "已選 {{count}} 位",
   "peopleList.delete": "刪除",

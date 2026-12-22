@@ -314,6 +314,7 @@
   "peopleList.cardAdded": "{{name}} added to Contacts",
   "peopleList.cardAddFailed": "Couldn't add this card. Try again.",
   "peopleList.contactDeleted": "Contact deleted",
+  "peopleList.splitEmpty": "Pick someone on the left.",
   "peopleList.close": "Close",
   "peopleList.countSelected": "{{count}} Selected",
   "peopleList.delete": "Delete",

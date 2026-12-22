@@ -35,6 +35,10 @@ import { MergeSuggestionCard } from '@/components/people/MergeSuggestionCard';
 import { TagFilter } from '@/components/people/TagFilter';
 import { TagPeopleSheet } from '@/components/people/TagPeopleSheet';
 import { PersonRow } from '@/components/people/PersonRow';
+import { EmbeddedDetail, PEOPLE_LIST_WIDTH, usePeopleSplit, type PeopleSelection } from '@/components/people/peopleSplit';
+import SavedPageDetail from '../../people/profile/[did]';
+import DeclaredDetail from '../../people/declared/[id]';
+import ContactDetailScreen from '../../people/[id]';
 import { LinkPageImportSheet, type LinkPageImportResult } from '@/components/profile/LinkPageImportSheet';
 import { ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
@@ -135,6 +139,9 @@ export default function PeopleTab() {
     navigation.setOptions({ tabBarStyle: editMode ? { display: 'none' } : undefined });
   }, [editMode, navigation]);
 
+  const split = usePeopleSplit();
+  const [splitSelection, setSplitSelection] = useState<PeopleSelection | null>(null);
+
   const exitEditMode = () => {
     setEditMode(false);
     setSelectedIds(new Set());
@@ -143,6 +150,11 @@ export default function PeopleTab() {
   const onOpenPerson = (person: Person) => {
     if (editMode) {
       toggleSelected(person.key);
+      return;
+    }
+    if (split) {
+      const next = selectionOf(person);
+      if (next) setSplitSelection(next);
       return;
     }
     if (person.page) {
@@ -417,7 +429,7 @@ export default function PeopleTab() {
     </View>
   );
 
-  return (
+  const list = (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top, backgroundColor: empty ? Colors.sceneGround : c.pageBg }}>
       {backupEnabled ? (
         <GestureDetector gesture={backupGesture}>{body}</GestureDetector>
@@ -426,6 +438,42 @@ export default function PeopleTab() {
       )}
     </View>
   );
+  if (!split) return list;
+  return (
+    <View className="flex-1 flex-row bg-pageBg">
+      <View style={{ width: PEOPLE_LIST_WIDTH, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: c.divider }}>{list}</View>
+      <View style={{ flex: 1 }}>
+        <SplitDetail selection={splitSelection} />
+      </View>
+    </View>
+  );
+}
+
+function selectionOf(person: Person): PeopleSelection | null {
+  if (person.page) return { kind: 'page', did: person.page.did };
+  if (person.declared) return { kind: 'declared', id: person.declared.id };
+  if (person.contact) return { kind: 'contact', id: person.contact.id, name: person.contact.name };
+  return null;
+}
+
+/** The right pane: the same screens the phone pushes, keyed so each person mounts fresh. */
+function SplitDetail({ selection }: { readonly selection: PeopleSelection | null }): ReactNode {
+  const { t } = useTranslation();
+  if (selection === null) {
+    return (
+      <View className="flex-1 items-center justify-center gap-2 px-8">
+        <SfIcon name="person.2" size={32} color={Colors.text3} />
+        <ThemedText variant="bodyMedium" tone="secondary" style={{ textAlign: 'center' }}>{t('peopleList.splitEmpty')}</ThemedText>
+      </View>
+    );
+  }
+  if (selection.kind === 'page') {
+    return <EmbeddedDetail key={`p:${selection.did}`} params={{ did: selection.did }}><SavedPageDetail /></EmbeddedDetail>;
+  }
+  if (selection.kind === 'declared') {
+    return <EmbeddedDetail key={`d:${selection.id}`} params={{ id: selection.id }}><DeclaredDetail /></EmbeddedDetail>;
+  }
+  return <EmbeddedDetail key={`c:${selection.id}`} params={{ id: selection.id, name: selection.name }}><ContactDetailScreen /></EmbeddedDetail>;
 }
 
 /**

@@ -14,7 +14,7 @@
  * the screen must never suggest otherwise. A missing snapshot (bad/stale
  * deep link) renders an honest not-found state rather than a blank screen.
  */
-import { useLocalSearchParams } from 'expo-router';
+import { useDetailParams } from '@/components/people/peopleSplit';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +31,7 @@ import { linkDisplay } from '@/profile/linkPresentation';
 
 export default function DeclaredPageDetailScreen(): ReactNode {
   const { t } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id } = useDetailParams<{ id: string }>();
   const snapshot = useDeclaredSnapshot(id);
   const insets = useSafeAreaInsets();
 

@@ -7,7 +7,7 @@
  * Reads the snapshot store by `did` — no PII in the route. A `did` with no
  * saved snapshot renders the honest not-found state.
  */
-import { useLocalSearchParams } from 'expo-router';
+import { useDetailParams, useIsEmbeddedDetail } from '@/components/people/peopleSplit';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,7 +42,7 @@ type Panel = 'more' | 'note' | 'pageNote' | 'share' | 'request' | 'merge' | 'edi
 export default function VerifiedProfileDetailScreen(): ReactNode {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { did } = useLocalSearchParams<{ did: string }>();
+  const { did } = useDetailParams<{ did: string }>();
   const snapshot = useProfileSnapshot(did);
   if (snapshot) return <SavedPage snapshot={snapshot} />;
   return (
@@ -65,6 +65,7 @@ const PERSON_PASSPORT_REQUESTS = false;
 
 function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): ReactNode {
   const { t } = useTranslation();
+  const embedded = useIsEmbeddedDetail();
   const { record } = snapshot;
   const linkedId = snapshot.linkedContactId ?? undefined;
   const linkedManifest = useContactStore((s) =>
@@ -91,7 +92,7 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
         if (linkedManifest) await removeContact(linkedManifest.id);
         haptic('success');
         pushToast(t('peopleList.contactDeleted'), 'success', 2000);
-        safeBack();
+        if (!embedded) safeBack();
       } catch {
         haptic('error');
         pushToast(t('peopleList.deleteFailed'), 'error');
@@ -125,7 +126,7 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
         address={snapshot.handle === null ? null : publicPagePath(snapshot.handle)}
         topBar={
           <View className="flex-row justify-between">
-            <PageHeaderAction icon="chevron.left" label={t('personDetail.back')} onPress={() => { safeBack(); }} />
+            {embedded ? <View /> : <PageHeaderAction icon="chevron.left" label={t('personDetail.back')} onPress={() => { safeBack(); }} />}
             <PageHeaderAction icon="ellipsis" label={t('personDetail.more')} onPress={() => { setPanel('more'); }} />
           </View>
         }
