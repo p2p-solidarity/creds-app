@@ -26,8 +26,11 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalSheet } from '@/components/common/ModalSheet';
+import { PressableScale } from '@/components/common/PressableScale';
+import { SfIcon } from '@/components/icons/SfIcon';
+import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
-import { useContactStore } from '@/contacts/repository';
+import { isSavableEmail, useContactStore } from '@/contacts/repository';
 import { showError } from '@/feedback/appAlert';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -81,6 +84,7 @@ function EditContactSheetContent({
   const [email, setEmail] = useState(card.email ?? '');
   const [phone, setPhone] = useState(card.phone ?? '');
   const [tags, setTags] = useState(contact.tags.join(', '));
+  const [accounts, setAccounts] = useState(card.socialNetworks);
   const [notes, setNotes] = useState(contact.notes ?? '');
   const [validationMessage, setValidationMessage] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
@@ -92,6 +96,10 @@ function EditContactSheetContent({
     if (saving) return;
     if (trimmedName.length === 0) {
       setValidationMessage(t('personDetail.nameRequired'));
+      return;
+    }
+    if (!isSavableEmail(email)) {
+      setValidationMessage(t('contactForm.emailInvalid'));
       return;
     }
     const next: Contact = {
@@ -108,6 +116,7 @@ function EditContactSheetContent({
         company: company.trim().length > 0 ? company.trim() : undefined,
         email: email.trim().length > 0 ? email.trim() : undefined,
         phone: phone.trim().length > 0 ? phone.trim() : undefined,
+        socialNetworks: accounts,
         updatedAt: new Date(),
       },
     };
@@ -135,7 +144,7 @@ function EditContactSheetContent({
     <View style={{ flex: 1, backgroundColor: Colors.pageBg }}>
       <View style={{ paddingTop: insets.top }}>
         <SheetToolbar
-          title="Edit Contact"
+          title={t('personDetail.editContact')}
           onCancel={onClose}
           onSave={onSave}
           canSave={canSave && !saving}
@@ -201,6 +210,27 @@ function EditContactSheetContent({
             autoCapitalize="sentences"
             multiline
           />
+
+          {accounts.length > 0 ? (
+            <View>
+              <Text className="text-text3" style={{ fontSize: 12, fontFamily: textFont('700') }}>{t('mePage.accounts')}</Text>
+              {accounts.map((account) => (
+                <View key={account.id} className="flex-row items-center border-b border-divider" style={{ minHeight: 48 }}>
+                  <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1 }}>
+                    {account.url ?? account.username}
+                  </ThemedText>
+                  <PressableScale
+                    haptic="tap"
+                    onPress={() => { setAccounts(accounts.filter((other) => other.id !== account.id)); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('personDetail.removeAccount')}, ${account.username}`}
+                    style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                    <SfIcon name="xmark" size={14} color={Colors.text2} />
+                  </PressableScale>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {validationMessage ? (
             <Text

@@ -1,7 +1,9 @@
 /** Contacts tab — creds mock v3, backed only by persisted contact data. */
-import { router, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, View, type RefreshControlProps } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-native';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -16,49 +18,57 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGestureAutoBackup } from '@/backup';
+import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
-import { PeopleFeatureArt } from '@/components/decor/CredsFeatureArt';
 import { ContactsAddSheet } from '@/components/people/ContactsAddSheet';
 import { ContactsActivitySections } from '@/components/people/ContactsActivitySections';
 import {
   ContactSectionHeader,
   flattenContactSections,
-  groupContactsByInitial,
+  groupContactsByMonth,
 } from '@/components/people/ContactsList';
 import { DeleteContactsSheet } from '@/components/people/DeleteContactsSheet';
 import { ManualContactEntrySheet } from '@/components/people/ManualContactEntrySheet';
 import { PeopleSearchField } from '@/components/people/PeopleSearchField';
 import { MergeSuggestionCard } from '@/components/people/MergeSuggestionCard';
+import { TagFilter } from '@/components/people/TagFilter';
+import { TagPeopleSheet } from '@/components/people/TagPeopleSheet';
 import { PersonRow } from '@/components/people/PersonRow';
 import { LinkPageImportSheet, type LinkPageImportResult } from '@/components/profile/LinkPageImportSheet';
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
+import { ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { ContentWidth, TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
+import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { useContactStore } from '@/contacts/repository';
 import { shareContactVCard } from '@/contacts/shareContactVCard';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
+import { useMarker } from '@/page/marker';
 import {
   useCheckPageUsernames,
   useMergeSuggestions,
+  personTags,
+  tagsByUse,
   usePeople,
   type Person,
 } from '@/people/person';
 import { useProfileSnapshotStore } from '@/people/profileSnapshots';
+import { setPersonTags } from '@/people/tagPeople';
 import { usePagesPullRefresh } from '@/people/usePagesPullRefresh';
 import { usePeopleScreen } from '@/people/usePeopleScreen';
+import { capabilities } from '@/platform/distribution';
 import { usePreferences } from '@/settings/preferences';
 
-/** Rows (headers included) that cascade in when the list first paints — about
- *  one screenful. Everything below the fold, and every recycled cell, just
- *  appears: a stagger nobody can see only delays the list. */
+const GUTTER = 20;
 
 export default function PeopleTab() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const c = useThemeColors();
   const { loading, error, refresh, retry } = usePeopleScreen();
   const removeContact = useContactStore((s) => s.remove);
   const removePage = useProfileSnapshotStore((s) => s.remove);
@@ -71,6 +81,7 @@ export default function PeopleTab() {
   useCheckPageUsernames(people);
   const backupEnabled = usePreferences((s) => s.backupEnabled);
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,22 +91,24 @@ export default function PeopleTab() {
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [tagSheetOpen, setTagSheetOpen] = useState(false);
+  const [tag, setTag] = useState<string | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
 
+  const tags = useMemo(() => tagsByUse(people), [people]);
+  // A tag whose last person was untagged falls back to everyone.
+  const activeTag = tag !== null && tags.includes(tag) ? tag : null;
+
   // Every selectable row, keyed like the list.
   const selectableItems = useMemo(
-    () => flattenContactSections(groupContactsByInitial(people, ''), false)
+    () => flattenContactSections(groupContactsByMonth(people, '', null), false)
       .flatMap((item) => (item.kind === 'header' ? [] : [item])),
     [people],
   );
   const filteredSections = useMemo(
-    () => groupContactsByInitial(people, searchQuery),
-    [people, searchQuery],
-  );
-  const filteredCount = useMemo(
-    () => filteredSections.reduce((count, section) => count + section.entries.length, 0),
-    [filteredSections],
+    () => groupContactsByMonth(people, searchQuery, activeTag),
+    [people, searchQuery, activeTag],
   );
   const searching = searchQuery.trim().length > 0;
   const filteredListItems = useMemo(
@@ -116,6 +129,11 @@ export default function PeopleTab() {
   useEffect(() => {
     if (edit === '1' && selectableItems.length > 0) setEditMode(true);
   }, [edit, selectableItems.length]);
+
+  // The batch bar takes the bottom edge, so the tab bar steps aside.
+  useEffect(() => {
+    navigation.setOptions({ tabBarStyle: editMode ? { display: 'none' } : undefined });
+  }, [editMode, navigation]);
 
   const exitEditMode = () => {
     setEditMode(false);
@@ -218,6 +236,24 @@ export default function PeopleTab() {
     })();
   };
 
+  const onTagSelected = (next: readonly string[]): void => {
+    if (next.length === 0) return;
+    const targets = selectedItems;
+    void (async () => {
+      try {
+        for (const { person } of targets) {
+          await setPersonTags(person, [...new Set([...personTags(person), ...next])]);
+        }
+        haptic('success');
+        pushToast(t('peopleList.taggedCount', { count: targets.length }), 'success', 2000);
+        exitEditMode();
+      } catch {
+        haptic('error');
+        pushToast(t('peopleList.tagFailed'), 'error');
+      }
+    })();
+  };
+
   const onExportVCard = (): void => {
     // vCard export covers contacts only; a saved Page has no vCard fields.
     const ids = selectedContacts.map((contact) => contact.id);
@@ -241,12 +277,20 @@ export default function PeopleTab() {
     onError: () => { pushToast(t('peopleList.backupFailed'), 'error'); },
   });
 
+  const empty = !error && !loading && people.length === 0;
   const body = (
     <View className="flex-1">
+      {empty ? <EmptyScene refreshControl={pullRefresh}
+        activity={<ContactsActivitySections onContactAdded={refresh} />}
+        onScan={capabilities.qrScanner ? () => { router.push('/scan'); } : null}
+        onImportPhone={() => { router.push('/contacts/import-phone'); }}
+      /> : null}
       <ContactsHeader
         editMode={editMode}
         hasContacts={selectableItems.length > 0}
+        titled={!empty}
         allSelected={allSelected}
+        count={selectedItems.length}
         onAdd={() => { setAddSheetOpen(true); }}
         onEnterEditMode={() => { setEditMode(true); }}
         onExitEditMode={exitEditMode}
@@ -284,6 +328,15 @@ export default function PeopleTab() {
         }}
       />
 
+      {tagSheetOpen ? (
+        <TagPeopleSheet
+          known={tags}
+          initial={[]}
+          onClose={() => { setTagSheetOpen(false); }}
+          onSave={onTagSelected}
+        />
+      ) : null}
+
       <DeleteContactsSheet
         visible={deleteSheetOpen}
         names={selectedItems.map((item) => ({ key: item.key, name: item.person.name }))}
@@ -292,82 +345,68 @@ export default function PeopleTab() {
         onClose={() => { setDeleteSheetOpen(false); }}
       />
 
-      {error ? (
+      {empty ? null : error ? (
         <ContactsLoadError onRetry={retry} />
       ) : loading ? (
         <LoadingState />
-      ) : people.length === 0 ? (
-        <EmptyContactsContent
-          onImportPhone={() => { router.push('/contacts/import-phone'); }}
-          onAdd={() => { setAddSheetOpen(true); }}
-          activity={editMode ? null : <ContactsActivitySections onContactAdded={refresh} />}
-          refreshControl={pullRefresh}
-        />
       ) : (
         <>
-          {/* Search bar stays mounted whenever there is data so the input
-              doesn't flicker in/out as users type past their last match. */}
-          {!editMode ? (
-            <View className="px-4 pb-3">
-              <PeopleSearchField value={searchQuery} onChangeText={setSearchQuery} />
-            </View>
-          ) : null}
-          {!editMode && !searching ? <ContactsActivitySections onContactAdded={refresh} /> : null}
-          {!editMode && !searching && mergeSuggestions[0] ? (
-            <View className="px-4 pb-2">
-              <MergeSuggestionCard suggestion={mergeSuggestions[0]} />
-            </View>
-          ) : null}
-          {filteredCount === 0 ? (
-            <View style={{ flex: 1, paddingHorizontal: 16 }}>
-              <EmptySearchState
-                query={searchQuery}
-                onAdd={() => { setAddSheetOpen(true); }}
-                onImportPhone={() => { router.push('/contacts/import-phone'); }}
-              />
-            </View>
-          ) : (
-            <View style={{ flex: 1 }}>
-              <FlashList
-                data={filteredListItems}
-                keyExtractor={(item) => item.key}
-                getItemType={(item) => item.kind}
-                contentContainerStyle={{
-                  paddingHorizontal: 16,
-                  paddingBottom: editMode ? 100 : 16,
-                }}
-                keyboardShouldPersistTaps="handled"
-                refreshControl={editMode ? undefined : pullRefresh}
-                extraData={{ editMode, selectedIds }}
-                renderItem={({ item }) => (
-                  // No Reanimated `entering` here: inside a FlashList v2 cell it
-                  // pins the row to the cell's first, estimated frame, so a lone
-                  // contact drew far below its section header (2026-11-01).
-                  <View>
-                    {item.kind === 'header' ? (
-                      <ContactSectionHeader title={item.title} />
-                    ) : (
-                      <SwipeToDelete
-                        enabled={!editMode}
-                        onDelete={() => { onDeletePerson(item.person); }}>
-                        <PersonRow
-                          person={item.person}
-                          selectionMode={editMode}
-                          selected={selectedIds.has(item.key)}
-                          onPress={() => { onOpenPerson(item.person); }}
-                          onLongPress={() => { onLongPressItem(item.key); }}
-                        />
-                      </SwipeToDelete>
-                    )}
-                  </View>
+          <View style={{ paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 4 }}>
+            <PeopleSearchField value={searchQuery} onChangeText={setSearchQuery} />
+          </View>
+          {editMode ? null : <TagFilter tags={tags} value={activeTag} onChange={setTag} />}
+          <FlashList
+            data={filteredListItems}
+            keyExtractor={(item) => item.key}
+            getItemType={(item) => item.kind}
+            contentContainerStyle={{
+              paddingHorizontal: GUTTER,
+              paddingTop: 8,
+              paddingBottom: editMode ? 24 : TAB_BAR_CLEARANCE,
+            }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            refreshControl={editMode ? undefined : pullRefresh}
+            extraData={{ editMode, selectedIds }}
+            ListHeaderComponent={editMode || searching || activeTag !== null ? null : (
+              <View>
+                <ContactsActivitySections onContactAdded={refresh} />
+                {mergeSuggestions[0] ? <MergeSuggestionCard suggestion={mergeSuggestions[0]} /> : null}
+              </View>
+            )}
+            ListEmptyComponent={
+              <ThemedText variant="titleLarge" style={{ textAlign: 'center', paddingTop: 112 }}>
+                {t('peopleList.noMatch')}
+              </ThemedText>
+            }
+            renderItem={({ item }) => (
+              // No Reanimated `entering` here: inside a FlashList v2 cell it
+              // pins the row to the cell's first, estimated frame, so a lone
+              // contact drew far below its section header (2026-11-01).
+              <View>
+                {item.kind === 'header' ? (
+                  <ContactSectionHeader month={item.month} language={i18n.language} />
+                ) : (
+                  <SwipeToDelete
+                    enabled={!editMode}
+                    onDelete={() => { onDeletePerson(item.person); }}>
+                    <PersonRow
+                      person={item.person}
+                      selectionMode={editMode}
+                      selected={selectedIds.has(item.key)}
+                      onPress={() => { onOpenPerson(item.person); }}
+                      onLongPress={() => { onLongPressItem(item.key); }}
+                    />
+                  </SwipeToDelete>
                 )}
-              />
-            </View>
-          )}
+              </View>
+            )}
+          />
           {editMode ? (
             <BatchActionBar
               count={selectedItems.length}
               contactCount={selectedContacts.length}
+              onTag={() => { setTagSheetOpen(true); }}
               onDelete={onBatchDelete}
               onExport={onExportVCard}
               exporting={exporting}
@@ -379,7 +418,7 @@ export default function PeopleTab() {
   );
 
   return (
-    <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top, backgroundColor: empty ? Colors.sceneGround : c.pageBg }}>
       {backupEnabled ? (
         <GestureDetector gesture={backupGesture}>{body}</GestureDetector>
       ) : (
@@ -478,54 +517,43 @@ function SwipeDeleteAction({
 function BatchActionBar({
   count,
   contactCount,
+  onTag,
   onDelete,
   onExport,
   exporting,
 }: {
   readonly count: number;
   readonly contactCount: number;
+  readonly onTag: () => void;
   readonly onDelete: () => void;
   readonly onExport: () => void;
   readonly exporting: boolean;
 }) {
   const { t } = useTranslation();
+  const c = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const nothing = count === 0 || exporting;
   return (
     <View
-      style={{
-        position: 'absolute',
-        left: 16,
-        right: 16,
-        bottom: 16,
-      }}
-    >
-      <ThemedSurface
-        variant="elevated"
-        className="flex-row items-center p-3"
-        style={{ gap: 8 }}
-      >
-        <ThemedText
-          variant="bodySmall"
-          tabularNums
-          numberOfLines={1}
-          style={{ flex: 1 }}
-        >
-          {t('peopleList.countSelected', { count })}
-        </ThemedText>
+      className="flex-row"
+      style={{ gap: 10, paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12), borderTopWidth: 1, borderTopColor: c.divider }}>
+      <View style={{ flex: 1 }}>
+        <ThemedButton fullWidth size="lg" variant="secondary" label={t('peopleList.tags')} disabled={nothing} onPress={onTag} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <ThemedButton fullWidth size="lg" variant="secondary" label={t('peopleList.delete')} disabled={nothing} onPress={onDelete} />
+      </View>
+      <View style={{ flex: 1 }}>
         <ThemedButton
-          size="md"
-          variant="destructive"
-          label={t('peopleList.delete')}
-          disabled={count === 0 || exporting}
-          onPress={onDelete}
-        />
-        <ThemedButton
-          size="md"
-          label={t('peopleList.exportVCard')}
+          fullWidth
+          size="lg"
+          label={t('peopleList.export')}
+          accessibilityLabel={t('peopleList.exportVCard')}
           loading={exporting}
           disabled={contactCount === 0}
           onPress={onExport}
         />
-      </ThemedSurface>
+      </View>
     </View>
   );
 }
@@ -533,7 +561,9 @@ function BatchActionBar({
 function ContactsHeader({
   editMode,
   hasContacts,
+  titled,
   allSelected,
+  count,
   onAdd,
   onEnterEditMode,
   onExitEditMode,
@@ -541,62 +571,40 @@ function ContactsHeader({
 }: {
   readonly editMode: boolean;
   readonly hasContacts: boolean;
+  /** `false` on the empty scene, which carries its own title. */
+  readonly titled: boolean;
   readonly allSelected: boolean;
+  readonly count: number;
   readonly onAdd: () => void;
   readonly onEnterEditMode: () => void;
   readonly onExitEditMode: () => void;
   readonly onToggleSelectAll: () => void;
 }) {
   const { t } = useTranslation();
-
-  if (!editMode) {
-    return (
-      <View className="flex-row items-center px-4" style={{ height: 56 }}>
+  const selectAll = allSelected ? t('peopleList.deselectAll') : t('peopleList.selectAll');
+  return (
+    <View className="flex-row items-center" style={{ height: 56, paddingHorizontal: GUTTER }}>
+      {titled ? (
         <HeaderAction
-          label={t('peopleList.select')}
-          onPress={onEnterEditMode}
+          label={editMode ? selectAll : t('peopleList.select')}
+          onPress={editMode ? onToggleSelectAll : onEnterEditMode}
           disabled={!hasContacts}
           align="left"
         />
-        <ThemedText
-          variant="titleMedium"
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{ flex: 1, textAlign: 'center' }}
-        >
-          {t('peopleList.title')}
-        </ThemedText>
-        <HeaderAction
-          label={t('peopleList.add')}
-          onPress={onAdd}
-          align="right"
-          icon="plus"
-        />
-      </View>
-    );
-  }
-
-  return (
-    <View className="flex-row items-center px-4" style={{ height: 56 }}>
-      <HeaderAction
-        label={t('peopleList.done')}
-        onPress={onExitEditMode}
-        align="left"
-      />
+      ) : null}
       <ThemedText
         variant="titleMedium"
         accessibilityRole="header"
         numberOfLines={1}
-        style={{ flex: 1, textAlign: 'center' }}
-      >
-        {t('peopleList.title')}
+        tabularNums
+        style={{ flex: 1, textAlign: 'center', fontSize: 18 }}>
+        {!titled ? '' : editMode ? t('peopleList.countSelected', { count }) : t('peopleList.title')}
       </ThemedText>
-      <HeaderAction
-        label={allSelected ? t('peopleList.deselectAll') : t('peopleList.selectAll')}
-        onPress={onToggleSelectAll}
-        disabled={!hasContacts}
-        align="right"
-      />
+      {editMode ? (
+        <HeaderAction label={t('peopleList.cancel')} onPress={onExitEditMode} align="right" />
+      ) : (
+        <HeaderAction label={t('peopleList.add')} onPress={onAdd} align="right" icon="plus" ink={titled ? undefined : Colors.markerInk} />
+      )}
     </View>
   );
 }
@@ -607,13 +615,17 @@ function HeaderAction({
   disabled = false,
   align,
   icon,
+  ink,
 }: {
   readonly label: string;
   readonly onPress: () => void;
   readonly disabled?: boolean;
   readonly align: 'left' | 'right';
   readonly icon?: 'plus';
+  /** For the scene, which stays light in dark mode. */
+  readonly ink?: string;
 }) {
+  const c = useThemeColors();
   return (
     <PressableScale
       haptic="tap"
@@ -630,9 +642,9 @@ function HeaderAction({
       }}
     >
       {icon === 'plus' ? (
-        <SfIcon name="plus" size={20} color={Colors.primaryBlue} />
+        <SfIcon name="plus" size={22} color={ink ?? c.primaryBlue} />
       ) : (
-        <ThemedText variant="bodyMedium" numberOfLines={1}>
+        <ThemedText variant="bodyMedium" numberOfLines={1} style={{ fontSize: 16, color: c.primaryBlue }}>
           {label}
         </ThemedText>
       )}
@@ -640,70 +652,51 @@ function HeaderAction({
   );
 }
 
-function EmptyContactsContent({
-  onImportPhone,
-  onAdd,
+function EmptyScene({
   activity,
   refreshControl,
+  onScan,
+  onImportPhone,
 }: {
-  readonly onImportPhone: () => void;
-  readonly onAdd: () => void;
   readonly activity: ReactNode;
   readonly refreshControl: ReactElement<RefreshControlProps> | undefined;
-}) {
-  return (
-    <ScrollView contentContainerStyle={{ flexGrow: 1 }} refreshControl={refreshControl}>
-      {activity}
-      <EmptyState onImportPhone={onImportPhone} onAdd={onAdd} />
-    </ScrollView>
-  );
-}
-
-function EmptyState({
-  onImportPhone,
-  onAdd,
-}: {
+  /** `null` in a build without the camera. */
+  readonly onScan: (() => void) | null;
   readonly onImportPhone: () => void;
-  readonly onAdd: () => void;
 }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  useStatusBarStyle('dark');
+  const marker = useMarker();
   return (
-    <View
-      style={{
-        flex: 1,
-        minHeight: 420,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 32,
-        paddingVertical: 32,
-        gap: 14,
-      }}
-    >
-      <View
-        style={{ width: 160, height: 160, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <PeopleFeatureArt size={160} />
-      </View>
-      <ThemedText variant="titleLarge" style={{ textAlign: 'center' }}>
-        {t('peopleList.emptyTitle')}
-      </ThemedText>
-      <ThemedText variant="bodyMedium" tone="secondary" style={{ textAlign: 'center' }}>
-        {t('peopleList.emptyBody')}
-      </ThemedText>
-      <View style={{ alignSelf: 'stretch', gap: 10, paddingTop: 10 }}>
-        <ThemedButton
-          fullWidth
-          label={t('peopleList.add')}
-          icon="plus"
-          onPress={onAdd}
+    // The scene is a daylight drawing, so this screen stays light in dark mode.
+    <View style={[StyleSheet.absoluteFill, { top: -insets.top, backgroundColor: Colors.sceneGround }]}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '57%' }}>
+        <Image
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          source={require('../../../assets/illustrations/lighthouse-garden.jpg') as number}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          contentPosition={{ right: 0, top: '60%' }}
+          accessible={false}
         />
-        <ThemedButton
-          fullWidth
-          variant="secondary"
-          label={t('peopleList.importFromPhone')}
-          onPress={onImportPhone}
+        <LinearGradient
+          colors={[Colors.sceneGround, Colors.sceneGroundClear]}
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '34%' }}
         />
       </View>
+      <ScrollView
+        refreshControl={refreshControl}
+        contentContainerStyle={{ paddingTop: insets.top + 76, paddingHorizontal: GUTTER, paddingBottom: TAB_BAR_CLEARANCE }}>
+        <View style={{ width: '100%', maxWidth: ContentWidth.form, alignSelf: 'center', gap: 26 }}>
+          <MarkerText marker={marker} variant="headlineLarge" header style={{ fontSize: 30 }}>{t('peopleList.emptyTitle')}</MarkerText>
+          <View style={{ gap: 10 }}>
+            {onScan ? <ThemedButton fullWidth size="lg" label={t('peopleList.scanQr')} onPress={onScan} /> : null}
+            <ThemedButton fullWidth size="lg" variant="secondary" label={t('peopleList.importFromPhone')} onPress={onImportPhone} />
+          </View>
+          {activity}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -731,45 +724,5 @@ function ContactsLoadError({ onRetry }: { readonly onRetry: () => void }) {
         <ThemedButton fullWidth label={t('peopleList.tryAgain')} onPress={onRetry} />
       </View>
     </View>
-  );
-}
-
-function EmptySearchState({
-  query,
-  onAdd,
-  onImportPhone,
-}: {
-  readonly query: string;
-  readonly onAdd: () => void;
-  readonly onImportPhone: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <ThemedSurface
-      variant="outlined"
-      style={{ borderStyle: 'dashed', paddingHorizontal: 16, paddingVertical: 22, gap: 8 }}
-    >
-      <ThemedText variant="titleMedium">
-        {t('peopleList.noResults', { query })}
-      </ThemedText>
-      <ThemedText variant="bodySmall" tone="secondary">
-        {t('peopleList.noResultsBody')}
-      </ThemedText>
-      <View className="w-full gap-2 pt-2">
-        <ThemedButton
-          fullWidth
-          variant="secondary"
-          label={t('peopleList.add')}
-          icon="plus"
-          onPress={onAdd}
-        />
-        <ThemedButton
-          fullWidth
-          variant="secondary"
-          label={t('peopleList.importFromPhone')}
-          onPress={onImportPhone}
-        />
-      </View>
-    </ThemedSurface>
   );
 }

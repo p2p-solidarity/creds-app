@@ -11,24 +11,29 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed';
+import { Colors } from '@/constants/Colors';
+import { markerForName } from '@/page/marker';
 import { publicHttpsUrl } from '@/profile/httpsOwnership';
 
 export function PageAvatar({
   avatar,
   displayName,
   size,
+  tint,
 }: {
   readonly avatar: string | null;
   readonly displayName: string;
   readonly size: number;
+  /** The disc behind the initial; default a steady colour from the name. */
+  readonly tint?: string;
 }): ReactNode {
   const [failed, setFailed] = useState(false);
   const url = avatar === null || failed ? null : publicHttpsUrl(avatar);
 
   return (
     <View
-      className="items-center justify-center overflow-hidden rounded-full bg-searchBg"
-      style={{ width: size, height: size }}>
+      className="items-center justify-center overflow-hidden rounded-full"
+      style={{ width: size, height: size, backgroundColor: tint ?? markerForName(displayName) }}>
       {url !== null ? (
         <Image
           source={{ uri: url.toString() }}
@@ -41,7 +46,7 @@ export function PageAvatar({
           }}
         />
       ) : (
-        <ThemedText variant={size >= 56 ? 'titleLarge' : 'bodyMedium'} tone="secondary">
+        <ThemedText variant="titleMedium" style={{ color: Colors.markerInk, fontSize: size * 0.4, lineHeight: size * 0.56 }}>
           {initial(displayName)}
         </ThemedText>
       )}

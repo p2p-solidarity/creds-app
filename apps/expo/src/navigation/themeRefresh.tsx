@@ -20,15 +20,23 @@
  * `ContentWidth.page` (forms at `ContentWidth.form`) on the page background,
  * so a 1032pt window doesn't stretch inputs and rows edge to edge. On a phone
  * the window is narrower than the cap and the column is the whole window.
- * Camera screens stay full-bleed.
+ * Camera screens stay full-bleed, and so do the tabs that paint their own
+ * ground to the edges (the Page, Present).
  */
 import { Fragment, type ReactElement } from 'react';
 import { useColorScheme, View } from 'react-native';
 
 import { ContentWidth } from '@/constants/layout';
 
-/** Camera viewfinders fill the window. */
-const FULL_BLEED_ROUTES: ReadonlySet<string> = new Set(['scan/index', 'passport/index']);
+/** Camera viewfinders and self-painted grounds fill the window. */
+const FULL_BLEED_ROUTES: ReadonlySet<string> = new Set([
+  'scan/index',
+  'passport/index',
+  'me/index',
+  'me/page',
+  'verify/index',
+  'people/profile/[did]',
+]);
 
 /** One-field flows read better narrower than the page column. */
 const FORM_ROUTES: ReadonlySet<string> = new Set([

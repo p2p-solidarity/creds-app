@@ -1,7 +1,7 @@
 /**
  * The Page's one publish flow — sign the edited design locally (only when it
- * moved), then publish to Nostr — shared by the 區塊 list and the 設計 sheet so
- * both show the same `PublishChangesCard` and the same honest state: "live"
+ * moved), then publish to Nostr — shared by the Page tab's
+ * state line and the editor's header, so both read the same honest state: "live"
  * only once relays have actually taken the new record.
  */
 import { useMemo, useState } from 'react';
@@ -21,12 +21,24 @@ import { haptic } from '@/feedback/haptics';
 import { useProfileStore } from '@/profile/store';
 import type { PublicPageDesign } from '@solidarity/shared';
 
-import type { PublishCardState } from './PublishChangesCard';
 import { pagePublishProblem } from './publishProblem';
+
+export type PublishCardState =
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'publishing' }
+  | { readonly kind: 'done'; readonly handle: string | null; readonly partial: boolean }
+  /** `save`: signing the edited Page failed. `relay`: it is signed on this
+   *  phone but no relay took it, so visitors still see the old Page. */
+  | { readonly kind: 'error'; readonly reason: 'save' | 'relay' }
+  /** The draft fails the schema; `problem` names what to fix. No retry
+   *  until it is fixed — signing would only fail again. */
+  | { readonly kind: 'blocked'; readonly problem: string };
 
 type PublishResult = 'idle' | 'done' | 'partial' | 'unpublished' | 'saveError' | 'relayError';
 
 export interface PagePublish {
+  /** Visitors do not have this version yet. */
+  readonly needsPublish: boolean;
   /** Whether a card belongs on screen at all (changes, or a result to show). */
   readonly showCard: boolean;
   readonly cardState: PublishCardState;
@@ -78,6 +90,7 @@ export function usePagePublish(handle: string | null): PagePublish {
   };
 
   return {
+    needsPublish: status === 'ready' && needsPublish,
     showCard: status === 'ready' && (needsPublish || result !== 'idle'),
     cardState: problem !== null && !publishing
       ? { kind: 'blocked', problem }

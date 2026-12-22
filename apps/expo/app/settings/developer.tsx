@@ -15,8 +15,8 @@ import {
 import {
   SettingsBlockDangerRow,
   SettingsBlockRow,
+  SETTINGS_GUTTER,
   SettingsBlockSection,
-  SettingsBlockSectionHeader,
   SettingsBlockToggleRow,
   SettingsScreenTitle,
 } from '@/components/settings/SettingsBlocks';
@@ -189,7 +189,7 @@ export default function DeveloperSettings() {
           </SettingsBlockSection>
 
           <View className="gap-3">
-            <SettingsBlockSectionHeader title={t('developer.dangerZone.header')} />
+            <ThemedText variant="titleLarge" accessibilityRole="header" style={{ paddingHorizontal: SETTINGS_GUTTER }}>{t('developer.dangerZone.header')}</ThemedText>
             <View className="px-4 gap-2">
               <SettingsBlockDangerRow
                 icon="trash.slash"

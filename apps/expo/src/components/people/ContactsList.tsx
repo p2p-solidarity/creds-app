@@ -2,59 +2,48 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed';
-import { personSearchText, type Person } from '@/people/person';
+import { personMetAt, personSearchText, personTags, type Person } from '@/people/person';
 
 export interface ContactSection {
-  readonly title: string;
+  /** `2026-12`, or '' for a person with no readable date. */
+  readonly month: string;
   readonly entries: readonly Person[];
 }
 
 export type ContactListItem =
-  | { readonly kind: 'header'; readonly key: string; readonly title: string }
+  | { readonly kind: 'header'; readonly key: string; readonly month: string }
   | { readonly kind: 'person'; readonly key: string; readonly person: Person };
 
-const NAME_COLLATOR = new Intl.Collator('en', {
-  usage: 'sort',
-  sensitivity: 'base',
-  numeric: true,
-});
-
-/**
- * Filter and group people (saved Pages and manual contacts alike) into one
- * A–Z list.
- *
- * Sorting rules are intentionally locale-stable: trim the name, fold Latin
- * diacritics (so “Élodie” belongs under E), group ASCII A–Z first, and put
- * every non-Latin/unnamed contact in one trailing “#” section. Names within a
- * section use case-insensitive natural ordering, with the opaque id as the
- * deterministic tie-breaker.
- */
-export function groupContactsByInitial(
+/** Filter by search and tag, then group by the month each person was added,
+ *  newest first. */
+export function groupContactsByMonth(
   all: readonly Person[],
   query: string,
+  tag: string | null,
 ): readonly ContactSection[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const matching = normalizedQuery.length === 0
-    ? all
-    : all.filter((person) => personSearchText(person).toLocaleLowerCase().includes(normalizedQuery));
+  const dated = all
+    .filter((person) => tag === null || personTags(person).includes(tag))
+    .filter((person) => normalizedQuery.length === 0 || personSearchText(person).toLocaleLowerCase().includes(normalizedQuery))
+    .map((person) => {
+      const time = Date.parse(personMetAt(person));
+      return { person, time: Number.isNaN(time) ? 0 : time };
+    })
+    .sort((a, b) => b.time - a.time || a.person.key.localeCompare(b.person.key));
 
-  const sorted = [...matching].sort((a, b) => {
-    const nameA = a.name;
-    const nameB = b.name;
-    const sectionOrder = compareSectionTitles(sectionTitle(nameA), sectionTitle(nameB));
-    if (sectionOrder !== 0) return sectionOrder;
-    const nameOrder = NAME_COLLATOR.compare(nameA.trim(), nameB.trim());
-    return nameOrder !== 0 ? nameOrder : a.key.localeCompare(b.key);
-  });
-
-  const sections: { title: string; entries: Person[] }[] = [];
-  for (const entry of sorted) {
-    const title = sectionTitle(entry.name);
+  const sections: { month: string; entries: Person[] }[] = [];
+  for (const { person, time } of dated) {
+    const month = time === 0 ? '' : monthKey(new Date(time));
     const current = sections[sections.length - 1];
-    if (current?.title === title) current.entries.push(entry);
-    else sections.push({ title, entries: [entry] });
+    if (current?.month === month) current.entries.push(person);
+    else sections.push({ month, entries: [person] });
   }
   return sections;
+}
+
+/** Local calendar month: a contact met at 00:30 belongs to the user's month. */
+function monthKey(date: Date): string {
+  return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export function flattenContactSections(
@@ -62,36 +51,21 @@ export function flattenContactSections(
   showSectionHeaders: boolean,
 ): readonly ContactListItem[] {
   return sections.flatMap<ContactListItem>((section) => [
-    ...(showSectionHeaders
-      ? [{ kind: 'header' as const, key: `header:${section.title}`, title: section.title }]
+    ...(showSectionHeaders && section.month !== ''
+      ? [{ kind: 'header' as const, key: `header:${section.month}`, month: section.month }]
       : []),
     ...section.entries.map<ContactListItem>((person) => ({ kind: 'person', key: person.key, person })),
   ]);
 }
 
-export function ContactSectionHeader({ title }: { readonly title: string }): ReactNode {
+export function ContactSectionHeader({ month, language }: { readonly month: string; readonly language: string }): ReactNode {
+  const [year, number] = month.split('-').map(Number);
+  const title = new Date(year ?? 0, (number ?? 1) - 1, 1).toLocaleDateString(language, { year: 'numeric', month: 'long' });
   return (
-    <View style={{ minHeight: 34, justifyContent: 'flex-end', paddingBottom: 4 }}>
-      <ThemedText variant="label" tone="secondary">
+    <View style={{ minHeight: 48, justifyContent: 'flex-end', paddingBottom: 8 }}>
+      <ThemedText variant="label" tone="secondary" accessibilityRole="header" style={{ fontSize: 14 }}>
         {title}
       </ThemedText>
     </View>
   );
-}
-
-function sectionTitle(name: string): string {
-  const first = name
-    .trim()
-    .normalize('NFKD')
-    .replace(/\p{Mark}/gu, '')
-    .charAt(0)
-    .toUpperCase();
-  return /^[A-Z]$/u.test(first) ? first : '#';
-}
-
-function compareSectionTitles(a: string, b: string): number {
-  if (a === b) return 0;
-  if (a === '#') return 1;
-  if (b === '#') return -1;
-  return a.localeCompare(b);
 }

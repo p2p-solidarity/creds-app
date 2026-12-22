@@ -111,12 +111,12 @@ export function PasskeysScreen() {
 
   return (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
-      <View style={{ minHeight: 44, justifyContent: 'center' }}>
+      <View>
         <SettingsScreenTitle
-          title={t('passkeys.title')}
+          title={t('settingsHub.signIn')}
           leadingAction={{ accessibilityLabel: t('common.back'), onPress: () => { safeBack('/settings'); } }}
         />
-        <View style={{ position: 'absolute', right: 24, top: 0, bottom: 8, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', right: 12, top: 0, height: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}>
           <InfoButton title={t('passkeys.aboutTitle')} body={t('passkeys.aboutBody')} />
         </View>
       </View>

@@ -38,7 +38,6 @@ export interface VerifiedProfileViewProps {
  *  design, or the default Page of their signed links when they never
  *  designed one — then the signature / handle chips and this phone's checks. */
 export function VerifiedProfileView({ record, handleBinding, username = null }: VerifiedProfileViewProps): ReactNode {
-  const { t } = useTranslation();
   const design = useMemo(() => record.page ?? createInitialPageDesign(), [record.page]);
   return (
     <View style={{ gap: 16 }}>
@@ -50,26 +49,42 @@ export function VerifiedProfileView({ record, handleBinding, username = null }: 
         handle={handleBinding?.handle ?? (username === null ? null : `@${username}`)}
       />
 
-      <ThemedSurface variant="card" style={{ overflow: 'hidden' }}>
-        <View className="flex-row flex-wrap items-center gap-2 px-4 py-3">
-          <SfIcon name="checkmark.seal.fill" size={18} color={Colors.terminalGreen} />
-          {/* Say WHAT the signature covers and whose key made it — a bare
-              "signature valid" left people guessing which signature. */}
-          <View style={{ flex: 1, gap: 2 }}>
-            <ThemedText variant="bodyMedium">{t('verifiedPage.signatureValid')}</ThemedText>
-            <ThemedText variant="caption" tone="tertiary" numberOfLines={3}>
-              {t('verifiedPage.signatureValidDetail', { key: `…${record.did.slice(-6)}` })}
-            </ThemedText>
-          </View>
-          {handleBinding ? <HandleBindingBadge binding={handleBinding} /> : null}
-          {handleBinding !== undefined && (handleBinding.rebindGeneration ?? 0) >= 1 ? (
-            <ReboundNotice reboundAt={handleBinding.reboundAt ?? null} />
-          ) : null}
-        </View>
-        <WitnessSection record={record} />
-        <SelfCheckSection record={record} />
-      </ThemedSurface>
+      <PageChecksCard record={record} handleBinding={handleBinding} />
     </View>
+  );
+}
+
+/** What the signature covers, and what this phone found out about each claim. */
+export function PageChecksCard({
+  record,
+  handleBinding,
+  onFound,
+}: {
+  readonly record: ProfileRecord;
+  readonly handleBinding?: VerifiedHandleBinding;
+  readonly onFound?: (claims: readonly string[]) => void;
+}): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <ThemedSurface variant="card" style={{ overflow: 'hidden' }}>
+      <View className="flex-row flex-wrap items-center gap-2 px-4 py-3">
+        <SfIcon name="checkmark.seal.fill" size={18} color={Colors.terminalGreen} />
+        {/* Say WHAT the signature covers and whose key made it — a bare
+            "signature valid" left people guessing which signature. */}
+        <View style={{ flex: 1, gap: 2 }}>
+          <ThemedText variant="bodyMedium">{t('verifiedPage.signatureValid')}</ThemedText>
+          <ThemedText variant="caption" tone="tertiary" numberOfLines={3}>
+            {t('verifiedPage.signatureValidDetail', { key: `…${record.did.slice(-6)}` })}
+          </ThemedText>
+        </View>
+        {handleBinding ? <HandleBindingBadge binding={handleBinding} /> : null}
+        {handleBinding !== undefined && (handleBinding.rebindGeneration ?? 0) >= 1 ? (
+          <ReboundNotice reboundAt={handleBinding.reboundAt ?? null} />
+        ) : null}
+      </View>
+      <WitnessSection record={record} onFound={onFound} />
+      <SelfCheckSection record={record} />
+    </ThemedSurface>
   );
 }
 

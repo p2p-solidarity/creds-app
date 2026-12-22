@@ -35,8 +35,8 @@ const TONE_CLASS: Readonly<Record<TextTone, string>> = {
 // Headlines and titles are DM Sans, the rest Inter (constants/fonts.ts), with the
 // Figma tracking: -2% on headings, -1% on text.
 const VARIANT_STYLE: Readonly<Record<TextVariant, TextStyle>> = {
-  headlineLarge: { fontSize: 32, fontWeight: '700', lineHeight: 40, letterSpacing: -0.64 },
-  headlineMedium: { fontSize: 24, fontWeight: '700', lineHeight: 32, letterSpacing: -0.48 },
+  headlineLarge: { fontSize: 32, fontWeight: '600', lineHeight: 42, letterSpacing: -0.64 },
+  headlineMedium: { fontSize: 24, fontWeight: '600', lineHeight: 32, letterSpacing: -0.48 },
   titleLarge: { fontSize: 20, fontWeight: '600', lineHeight: 28, letterSpacing: -0.4 },
   titleMedium: { fontSize: 17, fontWeight: '600', lineHeight: 24, letterSpacing: -0.17 },
   bodyLarge: { fontSize: 17, fontWeight: '400', lineHeight: 24, letterSpacing: -0.17 },

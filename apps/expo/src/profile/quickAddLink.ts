@@ -16,6 +16,7 @@ import { hasNostrKey } from '@/nostr/userKey';
 import { readLocalAvatarUri } from '@/profile/localAvatar';
 import { normalizeLinkUrl } from '@/profile/linkUrl';
 import { resolveLinkPreview } from '@/profile/linkPreviewStore';
+import type { LinkVisibility } from '@/profile/projection';
 import { useProfileStore } from '@/profile/store';
 import { usePreferences } from '@/settings/preferences';
 import { err, ok, type ProfileLink, type Result } from '@solidarity/shared';
@@ -86,15 +87,37 @@ export async function applyPagePhoto(picture: string): Promise<boolean> {
   return true;
 }
 
-/** Rewrite the Page's bio in place (the Page tab's bio sheet): one signature,
+/** Rewrite the Page's name and bio (the editor's Profile sheet): one signature,
  *  same publish rule as adding a link. */
-export async function saveBio(bio: string): Promise<boolean> {
+export async function saveBasics(basics: { readonly displayName: string; readonly bio: string }): Promise<boolean> {
   const { record, linkVisibility, saveProfile } = useProfileStore.getState();
   if (record === null) return false;
-  const next = bio.trim();
-  if (next === record.bio) return true;
+  const displayName = basics.displayName.trim();
+  const bio = basics.bio.trim();
+  if (displayName === record.displayName && bio === record.bio) return true;
+  const saved = await saveProfile({ displayName, bio, links: record.links, linkVisibility }, {});
+  if (!saved.ok) return false;
+  publishInBackground();
+  return true;
+}
+
+/** Replace the link at `index`, or remove it with `null` (the link sheet). */
+export async function updateLink(
+  index: number,
+  next: { readonly link: ProfileLink; readonly visibility: LinkVisibility } | null,
+): Promise<boolean> {
+  const { record, linkVisibility, saveProfile } = useProfileStore.getState();
+  if (record?.links[index] === undefined) return false;
+  const entries = record.links.map((link, i) => ({ link, visibility: linkVisibility[i] ?? 'public' }));
+  if (next === null) entries.splice(index, 1);
+  else entries[index] = next;
   const saved = await saveProfile(
-    { displayName: record.displayName, bio: next, links: record.links, linkVisibility },
+    {
+      displayName: record.displayName,
+      bio: record.bio,
+      links: entries.map((entry) => entry.link),
+      linkVisibility: entries.map((entry) => entry.visibility),
+    },
     {},
   );
   if (!saved.ok) return false;

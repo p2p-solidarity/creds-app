@@ -1,166 +1,318 @@
 /**
- * Present tab — one card (10 §4): the metal card, the QR plate in its
- * online or offline form, and the public links that QR hands over. Scanning
- * someone else lives in the header.
+ * Present tab (HANDOFF 2026-12 §13): one QR on one background. The QR is the
+ * Page itself, in one of two forms:
+ *
+ *   online   the claimed name (`creds.id/name`), else a verified handle or the
+ *            nostr short URL — always the latest Page.
+ *   offline  the signed fragment URL — works with no network on either side,
+ *            but only carries the name, the links and the did. It switches on
+ *            by itself without a connection or before the first publish.
  */
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
+import { useNetworkState } from 'expo-network';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ProfileRecord } from '@solidarity/shared';
 
-import { LinkIcon } from '@/components/icons/LinkIcon';
-import type { PublicPageShareSource } from '@/components/me/meProfileModel';
+import { generateQrPng } from '@/cards/qrCodeManager';
 import { MeProfileGate } from '@/components/me/MeProfileGate';
+import {
+  displayProfileShareUrl,
+  profileShareQrUrl,
+  publicNameUrl,
+  type ProfileShareUrlCandidate,
+  type PublicPageShareSource,
+} from '@/components/me/meProfileModel';
+import { OwnAvatar } from '@/components/me/OwnAvatar';
 import { PageHeaderAction } from '@/components/me/PageHeaderAction';
-import { PageSectionLabel } from '@/components/me/PageSectionLabel';
-import { PresentCard } from '@/components/present/PresentCard';
-import { ThemedSurface, ThemedText } from '@/components/themed';
+import { useProfileShareSelection } from '@/components/me/useProfileShareSelection';
+import { SfIcon } from '@/components/icons/SfIcon';
+import { CardFaceBackground, finishPalette } from '@/components/present/cardFinish';
+import { PresentMoreSheet } from '@/components/present/PresentMoreSheet';
+import { ON_DARK, ThemedButton, ThemedText } from '@/components/themed';
+import { Colors } from '@/constants/Colors';
+import { TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
-import { useThemeColors } from '@/constants/useThemeColors';
-import { fadeUpIn } from '@/feedback/motion';
+import { haptic } from '@/feedback/haptics';
+import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
+import { validatePublicPageUsername } from '@/onboarding/publicPageUsername';
+import { useMarker } from '@/page/marker';
 import { capabilities } from '@/platform/distribution';
-import { presentPublicLinks, type PresentPublicLink } from '@/present/presentModel';
-import { linkDisplay, linkSecondaryLabel } from '@/profile/linkPresentation';
+import type { PresentBackground } from '@/present/presentModel';
+import { linkDisplay } from '@/profile/linkPresentation';
 import { useProfileStore } from '@/profile/store';
 import { usePageAddressLive } from '@/profile/usePageAddressLive';
+import { usePreferences } from '@/settings/preferences';
 
 export function PresentScreen(): ReactNode {
   const insets = useSafeAreaInsets();
   const record = useProfileStore((state) => state.record);
   const status = useProfileStore((state) => state.status);
-  const linkVisibility = useProfileStore((state) => state.linkVisibility);
   const shared = useProfileStore((state) => state.shared);
   const jws = useProfileStore((state) => state.jws);
   const published = useProfileStore((state) => state.published);
   const shareRecord = shared?.record ?? record;
   const shareJws = shared?.jws ?? jws;
-  const publicPage: PublicPageShareSource | null = published
-    ? { record: published.record, jws: published.jws }
-    : null;
   const nostrShortUrlReady = usePageAddressLive();
-  const ownerName = record?.displayName.trim() ?? '';
 
+  if (status !== 'ready' || !shareRecord || !shareJws) {
+    return (
+      <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
+        <MeProfileGate
+          onCreatePage={() => { router.push('/me/edit'); }}
+          onSetUpIdentity={() => { router.push('/onboarding?replay=1'); }}
+        />
+      </View>
+    );
+  }
   return (
-    <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
-      <PresentHeader onScan={() => { router.push('/scan'); }} />
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 100 + insets.bottom,
-          gap: 20,
-        }}
-      >
-        {status === 'ready' && shareRecord && shareJws ? (
-          <>
-            <PresentCard
-              ownerName={ownerName.length > 0 ? ownerName : null}
-              shareRecord={shareRecord}
-              shareJws={shareJws}
-              publicPage={publicPage}
-              nostrShortUrlReady={nostrShortUrlReady}
-            />
-            <PublicPageSection links={presentPublicLinks(record?.links ?? [], linkVisibility)} />
-          </>
-        ) : (
-          <MeProfileGate
-            onCreatePage={() => { router.push('/me/edit'); }}
-            onSetUpIdentity={() => { router.push('/onboarding?replay=1'); }}
-          />
-        )}
-      </ScrollView>
-    </View>
+    <PresentPage
+      ownerName={record?.displayName.trim() ?? ''}
+      avatar={record?.avatar ?? null}
+      shareRecord={shareRecord}
+      shareJws={shareJws}
+      publicPage={published ? { record: published.record, jws: published.jws } : null}
+      nostrShortUrlReady={nostrShortUrlReady}
+    />
   );
 }
 
-/** `.phead` — centred screen title with the scan action pinned right, the
- *  same 34pt outlined square the Page tab's header actions use. */
-function PresentHeader({ onScan }: { readonly onScan: () => void }): ReactNode {
+function PresentPage({
+  ownerName,
+  avatar,
+  shareRecord,
+  shareJws,
+  publicPage,
+  nostrShortUrlReady,
+}: {
+  readonly ownerName: string;
+  readonly avatar: string | null;
+  readonly shareRecord: ProfileRecord;
+  readonly shareJws: string;
+  readonly publicPage: PublicPageShareSource | null;
+  readonly nostrShortUrlReady: boolean;
+}): ReactNode {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const background = usePreferences((state) => state.presentBackground ?? 'plain');
+  useStatusBarStyle(background === 'plain' ? 'dark' : 'light');
+  const ink = backgroundInk(background);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [offlineChosen, setOfflineChosen] = useState(false);
+  const deviceOffline = useDeviceOffline();
+  const registeredName = useRegisteredName();
+
+  const selection = useProfileShareSelection(shareRecord, shareJws, nostrShortUrlReady, 0, publicPage);
+  const candidates = selection.kind === 'error' ? [] : selection.candidates;
+  const online = onlineCandidate(candidates);
+  const offline = candidates.find((candidate) => candidate.kind === 'offline') ?? null;
+  const onlineAvailable = online !== null && !deviceOffline;
+  const showOnline = onlineAvailable && !offlineChosen;
+  const active = showOnline ? online : offline;
+
+  // A name this phone registered is the address even while its binding waits
+  // to publish: the screen never prints an npub over it.
+  const address =
+    online?.kind === 'username'
+      ? displayProfileShareUrl(online)
+      : registeredName !== null
+        ? linkDisplay('', publicNameUrl(registeredName)).text
+        : online
+          ? displayProfileShareUrl(online)
+          : null;
+  const line = online === null
+    ? t('present.unpublished')
+    : showOnline || address === null ? address ?? '' : `${address} · ${t('present.mode.offline')}`;
+  const finishName = registeredName !== null && online?.kind !== 'username';
+
+  const copyLink = () => {
+    if (active === null) return;
+    void Clipboard.setStringAsync(active.url)
+      .then(() => {
+        haptic('success');
+        pushToast(t('meShare.copied'), 'success');
+      })
+      .catch(() => { pushToast(t('meShare.copyError'), 'error'); });
+  };
+  const share = () => {
+    if (active === null) return;
+    const content = Platform.OS === 'ios' ? { url: active.url } : { message: active.url };
+    void Share.share({ title: t('meShare.title'), ...content }).catch(() => {
+      haptic('error');
+      pushToast(t('meShare.shareError'), 'error');
+    });
+  };
+
+  // Header row, name block, button and tab bar all stay on screen on a small phone.
+  const plate = Math.min(326, width - 64, height - insets.top - TAB_BAR_CLEARANCE - 260);
+
   return (
-    <View className="flex-row items-center px-4" style={{ minHeight: 56 }}>
-      <ThemedText
-        accessibilityRole="header"
-        variant="titleLarge"
-        style={{ flex: 1, textAlign: 'center' }}
-      >
-        {t('present.title')}
-      </ThemedText>
-      {capabilities.qrScanner ? (
-        <View style={{ position: 'absolute', right: 16 }}>
-          <PageHeaderAction
-            icon="qrcode.viewfinder"
-            label={t('present.scanSomeone')}
-            onPress={onScan}
+    <PresentGround background={background}>
+      <View className="flex-row" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 8 }}>
+        <PageHeaderAction icon="ellipsis" label={t('present.more')} onPress={() => { setMoreOpen(true); }} />
+        <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} onPress={share} />
+        <View style={{ flex: 1 }} />
+        {capabilities.qrScanner ? (
+          <PageHeaderAction icon="qrcode.viewfinder" label={t('present.scan')} text onPress={() => { router.push('/scan'); }} />
+        ) : null}
+      </View>
+
+      <View style={{ flex: 1, alignItems: 'center', paddingTop: 20, gap: 20, paddingHorizontal: 20 }}>
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <ThemedText
+            variant="headlineLarge"
+            accessibilityRole="header"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
+            {ownerName.length > 0 ? ownerName : t('mePage.unnamed')}
+          </ThemedText>
+          <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle" style={{ color: ink }}>{line}</ThemedText>
+        </View>
+        <QrPlate
+          key={showOnline ? 'online' : 'offline'}
+          value={active === null ? null : profileShareQrUrl(active)}
+          size={plate}
+          avatar={showOnline ? { url: avatar, name: ownerName } : null}
+        />
+      </View>
+
+      {online === null || finishName ? (
+        <View style={{ width: '100%', maxWidth: 366, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: TAB_BAR_CLEARANCE - 6 }}>
+          <ThemedButton
+            label={t(finishName ? 'present.finishName' : 'present.publishPage')}
+            size="lg"
+            arrow
+            fullWidth
+            onPress={() => { router.push(finishName ? '/settings/username' : '/me/page'); }}
           />
         </View>
       ) : null}
-    </View>
+
+      <PresentMoreSheet
+        visible={moreOpen}
+        onClose={() => { setMoreOpen(false); }}
+        offline={!showOnline}
+        offlineLocked={!onlineAvailable}
+        onOfflineChange={setOfflineChosen}
+        onCopyLink={copyLink}
+        canClaimName={online !== null && registeredName === null}
+      />
+    </PresentGround>
   );
 }
 
-function PublicPageSection({ links }: { readonly links: readonly PresentPublicLink[] }): ReactNode {
-  const { t } = useTranslation();
-  return (
-    <View className="gap-3">
-      <PageSectionLabel title={t('present.publicPage')} />
-      {links.length === 0 ? (
-        <ThemedSurface variant="outlined" padded>
-          <ThemedText variant="bodyMedium" tone="tertiary">
-            {t('present.noPublicLinks')}
-          </ThemedText>
-        </ThemedSurface>
-      ) : (
-        <PublicLinkGroup links={links} />
-      )}
-    </View>
-  );
+/** Dark ink on a marker colour, the finish's own lettering colour on metal. */
+function backgroundInk(background: PresentBackground): string {
+  return background === 'plain' ? Colors.markerInk : finishPalette(background).ink.color;
 }
 
-/**
- * `.xfixed` — the public-page fields, drawn as ONE grouped block with hairline
- * separators and no controls at all. The mock's rule: a public field is always
- * given, so it must not look like something you can switch off ("沒有控制項
- * 就是不能調").
- */
-function PublicLinkGroup({
-  links,
+function PresentGround({
+  background,
+  children,
 }: {
-  readonly links: readonly PresentPublicLink[];
+  readonly background: PresentBackground;
+  readonly children: ReactNode;
 }): ReactNode {
-  const colors = useThemeColors();
-  const reduceMotion = useReducedMotion();
+  const marker = useMarker();
+  if (background === 'plain') return <View style={{ flex: 1, backgroundColor: marker }}>{children}</View>;
+  return <CardFaceBackground finish={background} side="front">{children}</CardFaceBackground>;
+}
+
+function onlineCandidate(candidates: readonly ProfileShareUrlCandidate[]): ProfileShareUrlCandidate | null {
   return (
-    <View style={{ borderRadius: Radius.group, overflow: 'hidden', backgroundColor: colors.mutedSurface }}>
-      {links.map(({ link, sourceIndex }, index) => (
-        <Animated.View
-          entering={fadeUpIn(index, reduceMotion)}
-          key={`${String(sourceIndex)}-${link.label}-${link.url}`}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            paddingVertical: 9,
-            paddingHorizontal: 12,
-            borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
-            borderTopColor: colors.divider,
-          }}
-        >
-          <LinkIcon label={link.label} url={link.url} size={26} glyph={15} surface={colors.chipSurface} brandOnly />
-          <View style={{ flex: 1, gap: 1 }}>
-            <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle">
-              {linkDisplay(link.label, link.url).text}
-            </ThemedText>
-            {linkSecondaryLabel(link.label, link.url) ? (
-              <ThemedText variant="caption" tone="tertiary" numberOfLines={1}>
-                {linkSecondaryLabel(link.label, link.url)}
-              </ThemedText>
-            ) : null}
-          </View>
-        </Animated.View>
-      ))}
+    candidates.find((c) => c.kind === 'username') ??
+    candidates.find((c) => c.kind === 'handle' && c.isVerified) ??
+    candidates.find((c) => c.kind === 'short') ??
+    null
+  );
+}
+
+/** `true` only when the OS says so: the first frames, before the native state
+ *  arrives, are unknown and not "offline". */
+function useDeviceOffline(): boolean {
+  const network = useNetworkState();
+  return network.isConnected === false || network.isInternetReachable === false;
+}
+
+function useRegisteredName(): string | null {
+  const name = usePreferences((state) => state.publicPageRegisteredUsername);
+  return validatePublicPageUsername(name).kind === 'valid' ? name : null;
+}
+
+type QrState =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'ready'; readonly uri: string }
+  | { readonly kind: 'error' };
+
+function QrPlate({
+  value,
+  size,
+  avatar,
+}: {
+  readonly value: string | null;
+  readonly size: number;
+  /** Drawn in the middle of the short online code only: that one is encoded at
+   *  level H, the long offline code has no error correction to spare. */
+  readonly avatar: { readonly url: string | null; readonly name: string } | null;
+}): ReactNode {
+  const { t } = useTranslation();
+  const [qr, setQr] = useState<QrState>({ kind: 'loading' });
+  const level = avatar === null ? 'M' : 'H';
+  const code = size - 28;
+  useEffect(() => {
+    if (value === null) {
+      setQr({ kind: 'error' });
+      return;
+    }
+    let cancelled = false;
+    setQr({ kind: 'loading' });
+    void generateQrPng(value, { size: code, startingLevel: level })
+      .then((uri) => { if (!cancelled) setQr({ kind: 'ready', uri }); })
+      .catch(() => { if (!cancelled) setQr({ kind: 'error' }); });
+    return () => { cancelled = true; };
+  }, [value, code, level]);
+
+  const disc = Math.round(code * 0.18);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Radius.button,
+        // The code needs a light quiet zone in dark mode too.
+        backgroundColor: ON_DARK,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      {qr.kind === 'ready' ? (
+        <>
+          <Image
+            source={{ uri: qr.uri }}
+            contentFit="contain"
+            accessibilityLabel={t('present.qrLabel')}
+            style={{ width: code, height: code }}
+          />
+          {avatar !== null ? (
+            <View style={{ position: 'absolute', padding: 4, borderRadius: Radius.pill, backgroundColor: ON_DARK }}>
+              <OwnAvatar avatar={avatar.url} displayName={avatar.name} size={disc} />
+            </View>
+          ) : null}
+        </>
+      ) : qr.kind === 'loading' ? (
+        <ActivityIndicator color={Colors.markerInk} />
+      ) : (
+        <View className="items-center" style={{ gap: 8 }}>
+          <SfIcon name="exclamationmark.triangle" size={22} color={Colors.warning} />
+          <ThemedText variant="bodySmall" style={{ color: Colors.markerInk, textAlign: 'center' }}>{t('present.qrError')}</ThemedText>
+        </View>
+      )}
     </View>
   );
 }

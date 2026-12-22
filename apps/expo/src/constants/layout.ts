@@ -9,14 +9,12 @@
  *
  *   page     tab screens, settings, the Page editor, detail pages      680
  *   form     onboarding and one-field forms (name, handle entry)       560
- *   card     the Present tab's metal card — business-card size         420
  */
 import { useWindowDimensions } from 'react-native';
 
 export const ContentWidth = {
   page: 680,
   form: 560,
-  card: 420,
 } as const;
 
 /** The width a screen's content actually gets: the window, capped at `page`. */
@@ -24,3 +22,8 @@ export function useContentWidth(): number {
   const { width } = useWindowDimensions();
   return Math.min(width, ContentWidth.page);
 }
+
+/** Bottom padding a tab's scroll view needs to clear the floating tab bar. */
+export const TAB_BAR_CLEARANCE = 112;
+/** The bar's own box: `HANDOFF` 350 x 62, 22 off the bottom. */
+export const TAB_BAR = { width: 350, height: 62, bottom: 22 } as const;

@@ -13,6 +13,9 @@ export function toVCard(card: BusinessCard): string {
   if (card.company) lines.push(`ORG:${escape(card.company)}`);
   if (card.email) lines.push(`EMAIL;TYPE=INTERNET:${escape(card.email)}`);
   if (card.phone) lines.push(`TEL:${escape(card.phone)}`);
+  for (const network of card.socialNetworks) {
+    if (network.url) lines.push(`URL:${escape(network.url)}`);
+  }
   lines.push('END:VCARD');
   return lines.join('\n');
 }

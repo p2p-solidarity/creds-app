@@ -1,7 +1,8 @@
 export type PrimaryTabIcon =
   | 'tab-page'
   | 'tab-present'
-  | 'tab-contacts';
+  | 'tab-contacts'
+  | 'tab-settings';
 
 export const PRIMARY_TAB_HREFS = {
   page: '/(tabs)/me',
@@ -30,6 +31,12 @@ export const PRIMARY_TABS = [
     titleKey: 'tab.contacts',
     fallbackLabel: 'Contacts',
     icon: 'tab-contacts',
+  },
+  {
+    route: 'settings/index',
+    titleKey: 'settingsHub.title',
+    fallbackLabel: 'Settings',
+    icon: 'tab-settings',
   },
 ] as const satisfies readonly {
   readonly route: string;

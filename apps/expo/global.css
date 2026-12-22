@@ -4,27 +4,27 @@
 
 /* Light (default) — the same values as creds.id `theme.css` (airmeishi-web). */
 :root {
-  --color-pageBg: #FBF9F2;
+  --color-pageBg: #FCF8F0;
   --color-cardBg: #FFFFFF;
-  --color-searchBg: #EEEEEE;
-  --color-divider: #D1D1D1;
-  --color-mutedSurface: rgba(238,238,238,0.8);
-  --color-pillSurface: #EEEEEE;
-  --color-pillBg: #EEEEEE;
-  --color-pillBorder: #D1D1D1;
+  --color-searchBg: #F1EADB;
+  --color-divider: #E3DCCB;
+  --color-mutedSurface: #F1EADB;
+  --color-pillSurface: #F1EADB;
+  --color-pillBg: #F1EADB;
+  --color-pillBorder: #E3DCCB;
   --color-featuredCardBg: #F3EBDD;
-  --color-chipSurface: #F7F2FA;
+  --color-chipSurface: #F1EADB;
   --color-warmCream: #F3EBDD;
   --color-invertedButtonBg: #2F2F30;
-  --color-invertedButtonText: #FBF9F2;
+  --color-invertedButtonText: #FCF8F0;
   --color-text1: #2F2F30;
-  --color-text2: #5F5E67;
-  --color-text3: #6E6B7B;
+  --color-text2: #6B6967;
+  --color-text3: #6B6967;
   --color-accentRose: #BF80A7;
   /* primaryBlue is brand mauve — Solidarity palette has no blue. */
-  --color-primaryBlue: #83537D;
+  --color-primaryBlue: #54043E;
   --color-primaryMauve: #83537D;
-  --color-destructive: #CD556A;
+  --color-destructive: #A83048;
   --color-terminalGreen: #4CAF51;
   --color-featureAccent: #5856D6;
   --color-dustyMauve: #B89BB1;
@@ -36,36 +36,35 @@
   --color-warningText: #8A5000;
   --color-destructiveText: #A83048;
   --color-accentRoseText: #AA568A;
-  --color-text3Strong: #6E6B7B;
+  --color-text3Strong: #6B6967;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-pageBg: #060417;
-    --color-cardBg: #14101C;
-    --color-searchBg: #1C1424;
-    --color-divider: #5F5E67;
-    --color-mutedSurface: rgba(47,47,48,0.6);
-    --color-pillSurface: rgba(47,47,48,0.5);
-    --color-pillBg: rgba(255,255,255,0.18);
-    --color-pillBorder: rgba(255,255,255,0.30);
+    --color-pageBg: #131222;
+    --color-cardBg: #1E1C31;
+    --color-searchBg: #24223A;
+    --color-divider: #34324A;
+    --color-mutedSurface: #24223A;
+    --color-pillSurface: #24223A;
+    --color-pillBg: #24223A;
+    --color-pillBorder: #34324A;
     --color-featuredCardBg: #83537D;
-    --color-chipSurface: #222026;
-    --color-invertedButtonBg: #F0E8F0;
-    --color-invertedButtonText: #060417;
-    --color-text1: #F0E8F0;
-    --color-text2: #D1D1D1;
-    --color-text3: #8A8A8A;
+    --color-chipSurface: #24223A;
+    --color-invertedButtonBg: #FCF8F1;
+    --color-invertedButtonText: #131222;
+    --color-text1: #FCF8F1;
+    --color-text2: #B4B0C2;
+    --color-text3: #B4B0C2;
     --color-blobCenter: #2A1F26;
-    /* primaryBlue dark stays #C088A0, not creds.id's #BF80A7: that value is
-     * accentRose, and SfIcon's resolveThemeColor maps colours by value. */
-    --color-primaryBlue: #C088A0;
+    --color-primaryBlue: #FCF8F2;
     /* Dark mode keeps the native accents as foregrounds (≥4.9:1 on #060417),
      * except destructive text — port spec §10.5 M2. */
     --color-terminalGreenText: #4CAF51;
     --color-warningText: #FF9500;
-    --color-destructiveText: #D2677A;
+    --color-destructive: #F09AAA;
+    --color-destructiveText: #F09AAA;
     --color-accentRoseText: #BF80A7;
-    --color-text3Strong: #8A8A8A;
+    --color-text3Strong: #B4B0C2;
   }
 }

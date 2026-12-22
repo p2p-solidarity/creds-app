@@ -1,0 +1,235 @@
+/**
+ * The Page editor (HANDOFF 2026-12 §3): close, state and Publish on top, the
+ * Page itself in the middle — tap any part to edit it — Style and Add below.
+ * Block and style changes are a draft kept on this phone until Publish; name,
+ * bio and links are signed as each sheet closes.
+ */
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PressableScale } from '@/components/common/PressableScale';
+import { SfIcon } from '@/components/icons/SfIcon';
+import { ThemedButton, ThemedText } from '@/components/themed';
+import { Radius } from '@/constants/radius';
+import { useThemeColors } from '@/constants/useThemeColors';
+import { useTranslation } from '@/i18n';
+import { safeBack } from '@/navigation/safeBack';
+import { usePageDesignStore } from '@/page/pageDesignStore';
+import { visibilityAt } from '@/profile/projection';
+
+import { LinkEditSheet, type EditedLink } from './LinkSheet';
+import { displayProfileShareUrl } from './meProfileModel';
+import { OwnAvatar } from './OwnAvatar';
+import { PageAddSheet } from './PageAddSheet';
+import { PageAppearanceSheet } from './PageAppearanceSheet';
+import { PageBasicsSheet } from './PageBasicsSheet';
+import { PageGround } from './PageLivePreview';
+import { PageCover, PageIdentity, PageSectionHeading, PageThemeProvider, pageColumn, usePageTheme } from './PageParts';
+import { PageStateLine, type PageState } from './PageStateLine';
+import { ProfileBadgeChips } from './ProfileBadgeChips';
+import { ProfileLinksList } from './ProfileLinksList';
+import { ProfileSectionsList } from './ProfileSectionsList';
+import { PublishedScreen } from './PublishedScreen';
+import { useLinkVerification } from './useLinkVerification';
+import type { OwnPage } from './useOwnPage';
+import { usePagePublish, type PagePublish } from './usePagePublish';
+import { useProfileShareSelection } from './useProfileShareSelection';
+
+type OpenSheet = 'basics' | 'style' | 'add' | null;
+
+export function PageEditor({
+  page,
+  addressLive,
+  onEditPhoto,
+}: {
+  readonly page: OwnPage;
+  readonly addressLive: boolean;
+  readonly onEditPhoto: () => void;
+}): ReactNode {
+  const { t } = useTranslation();
+  const c = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const appearance = usePageDesignStore((state) => state.design.appearance);
+  const verification = useLinkVerification(page.record, page.jws);
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const [editedLink, setEditedLink] = useState<EditedLink | null>(null);
+  const selection = useProfileShareSelection(page.shareRecord, page.shareJws, addressLive, 0, page.publicPage);
+  const address = selection.kind === 'ready' ? selection.selected : null;
+  const displayAddress = address === null ? null : displayProfileShareUrl(address);
+  const publish = usePagePublish(displayAddress);
+  const state = editorState(publish, t);
+  const close = () => { setSheet(null); };
+
+  const editLink = (index: number) => {
+    const link = page.record.links[index];
+    if (link === undefined) return;
+    setEditedLink({
+      index,
+      link,
+      visibility: visibilityAt(page.linkVisibility, index),
+      verification: verification.of(link),
+      target: verification.targetFor(link),
+    });
+  };
+
+  return (
+    <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
+      <EditorHeader publish={publish} />
+      {state !== null ? <PageStateLine state={state} /> : null}
+      <View style={{ flex: 1 }}>
+        <PageThemeProvider appearance={appearance}>
+          <PageGround appearance={appearance} fill>
+            {/* Room for the half-height style sheet, so the Page can scroll above it. */}
+            <ScrollView contentContainerStyle={{ paddingBottom: sheet === 'style' ? 420 : 40 }}>
+              <PageCover />
+              <View style={pageColumn}>
+                <PageIdentity
+                  avatar={(
+                    <PressableScale haptic="tap" onPress={onEditPhoto} accessibilityRole="button" accessibilityLabel={t('meHome.editPhoto')}>
+                      <OwnAvatar avatar={page.record.avatar} displayName={page.record.displayName} size={92} />
+                      <View
+                        style={{
+                          position: 'absolute',
+                          right: -4,
+                          bottom: -4,
+                          width: 32,
+                          height: 32,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderWidth: 1,
+                          borderRadius: Radius.button,
+                          borderColor: c.primaryBlue,
+                          backgroundColor: c.pageBg,
+                        }}>
+                        <SfIcon name="camera" size={14} color={c.primaryBlue} />
+                      </View>
+                    </PressableScale>
+                  )}
+                  name={page.record.displayName}
+                  bio={page.record.bio}
+                  address={displayAddress}
+                  nameAction={<EditIcon label={t('pageBasics.edit')} onPress={() => { setSheet('basics'); }} />}
+                />
+                <ProfileLinksList
+                  links={page.record.links}
+                  linkVisibility={page.linkVisibility}
+                  verification={verification}
+                  onEditLink={editLink}
+                />
+                <View style={{ gap: 10 }}>
+                  <PageSectionHeading title={t('mePage.attestations')} />
+                  <ProfileBadgeChips
+                    record={page.record}
+                    publicRecord={page.publicRecord}
+                    jws={page.jws}
+                    nostrUploaded={addressLive}
+                    onCreateProof={() => { router.push('/passport'); }}
+                  />
+                </View>
+                <ProfileSectionsList previewRecord={page.publicRecord} />
+              </View>
+            </ScrollView>
+          </PageGround>
+        </PageThemeProvider>
+      </View>
+      <View className="border-t border-divider" style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) }}>
+        <View className="flex-row" style={{ gap: 10, width: '100%', maxWidth: 600, alignSelf: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <ThemedButton label={t('pageDesign.style.sheet')} icon="circle.lefthalf.filled" variant="secondary" size="lg" fullWidth onPress={() => { setSheet('style'); }} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <ThemedButton label={t('mePage.add')} size="lg" haptic="tap" fullWidth onPress={() => { setSheet('add'); }} />
+          </View>
+        </View>
+      </View>
+
+      <PageBasicsSheet
+        visible={sheet === 'basics'}
+        displayName={page.record.displayName}
+        bio={page.record.bio}
+        onEditPhoto={onEditPhoto}
+        onClose={close}
+      />
+      <LinkEditSheet edited={editedLink} onClose={() => { setEditedLink(null); }} />
+      <PageAppearanceSheet visible={sheet === 'style'} displayName={page.record.displayName} onClose={close} />
+      <PageAddSheet
+        visible={sheet === 'add'}
+        onClose={close}
+        onImportLinks={() => { router.push({ pathname: '/me/edit', params: { importLinks: '1' } }); }}
+        onAddProof={() => { router.push('/passport'); }}
+      />
+      <PublishedScreen
+        result={publish.cardState.kind === 'done' && publish.showCard ? publish.cardState : null}
+        url={address?.url ?? null}
+        onDone={() => {
+          publish.dismiss();
+          safeBack('/(tabs)/me');
+        }}
+      />
+    </View>
+  );
+}
+
+function EditorHeader({ publish }: { readonly publish: PagePublish }): ReactNode {
+  const { t } = useTranslation();
+  const c = useThemeColors();
+  const publishing = publish.cardState.kind === 'publishing';
+  return (
+    <View className="flex-row items-center border-b border-divider" style={{ minHeight: 60, paddingLeft: 6, paddingRight: 16 }}>
+      <View style={{ flex: 1, alignItems: 'flex-start' }}>
+        <PressableScale
+          haptic="tap"
+          onPress={() => { safeBack('/(tabs)/me'); }}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.close')}
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <SfIcon name="xmark" size={18} color={c.text1} />
+        </PressableScale>
+      </View>
+      <ThemedText variant="bodySmall" tone="secondary" accessibilityLiveRegion="polite" style={{ fontSize: 14 }}>
+        {t(publishing ? 'pageState.publishing' : publish.needsPublish ? 'present.unpublished' : 'pageState.published')}
+      </ThemedText>
+      <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <ThemedButton
+          label={t('pageState.publish')}
+          size="sm"
+          loading={publishing}
+          disabled={!publish.needsPublish || publish.cardState.kind === 'blocked'}
+          onPress={publish.publish}
+          hitSlop={8}
+        />
+      </View>
+    </View>
+  );
+}
+
+function EditIcon({ label, onPress }: { readonly label: string; readonly onPress: () => void }): ReactNode {
+  const theme = usePageTheme();
+  return (
+    <PressableScale
+      haptic="tap"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' }}>
+      <SfIcon name="pencil" size={17} color={theme.subtle} />
+    </PressableScale>
+  );
+}
+
+function editorState(publish: PagePublish, t: ReturnType<typeof useTranslation>['t']): PageState | null {
+  const { cardState } = publish;
+  if (!publish.showCard) return null;
+  if (cardState.kind === 'error') {
+    return {
+      tone: 'fix',
+      text: t(cardState.reason === 'save' ? 'pageDesign.publishError' : 'pageState.publishFailed'),
+      action: { label: t('mePage.retry'), onPress: publish.publish },
+    };
+  }
+  // The problem names what to fix; there is no single place to send them.
+  if (cardState.kind === 'blocked') return { tone: 'fix', text: cardState.problem };
+  return null;
+}
