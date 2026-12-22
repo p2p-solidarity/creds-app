@@ -22,6 +22,10 @@ const FAMILY: Readonly<Record<Exclude<PageFace, 'sans'>, string>> = {
   classic: 'CredsClassic',
 };
 
+/** Bump when creds.id's files change, so a phone drops the copy it kept. 2: even line boxes. */
+const FONT_VERSION = 2;
+const cacheName = (face: PageFace): string => `${face}.v${FONT_VERSION}.ttf`;
+
 /** Fonts are public static files; a dev build may point at a local creds.id. */
 const FONT_ORIGIN = (__DEV__ ? process.env['EXPO_PUBLIC_PAGE_FONT_ORIGIN'] : undefined) ?? 'https://creds.id';
 
@@ -33,7 +37,18 @@ function setState(face: PageFace, state: FaceState): void {
   useFontStates.setState((now) => ({ states: { ...now.states, [face]: state } }));
 }
 
-async function load(face: Exclude<PageFace, 'sans'>): Promise<void> {
+/** Several Pages can ask for a face in the same frame; they share one download and one registration. */
+const inFlight = new Map<PageFace, Promise<void>>();
+
+function load(face: Exclude<PageFace, 'sans'>): Promise<void> {
+  const running = inFlight.get(face);
+  if (running !== undefined) return running;
+  const task = loadOnce(face).finally(() => { inFlight.delete(face); });
+  inFlight.set(face, task);
+  return task;
+}
+
+async function loadOnce(face: Exclude<PageFace, 'sans'>): Promise<void> {
   const family = FAMILY[face];
   if (Font.isLoaded(family)) {
     setState(face, 'ready');
@@ -43,9 +58,12 @@ async function load(face: Exclude<PageFace, 'sans'>): Promise<void> {
   try {
     const folder = new Directory(Paths.document, 'page-fonts');
     if (!folder.exists) folder.create({ intermediates: true });
-    const file = new File(folder, `${face}.ttf`);
+    const file = new File(folder, cacheName(face));
     if (!file.exists || file.size === 0) {
-      const partial = new File(folder, `${face}.ttf.part`);
+      for (const old of folder.list()) {
+        if (old instanceof File && old.name.startsWith(`${face}.`)) old.delete();
+      }
+      const partial = new File(folder, `${cacheName(face)}.part`);
       if (partial.exists) partial.delete();
       await File.downloadFileAsync(`${FONT_ORIGIN}/fonts/page/${face}.ttf`, partial);
       await partial.move(file);
@@ -54,7 +72,7 @@ async function load(face: Exclude<PageFace, 'sans'>): Promise<void> {
     setState(face, 'ready');
   } catch (error) {
     // A cached file that will not load is dropped so the next launch fetches it again.
-    const cached = new File(Paths.document, 'page-fonts', `${face}.ttf`);
+    const cached = new File(Paths.document, 'page-fonts', cacheName(face));
     if (cached.exists && !Font.isLoaded(family)) cached.delete();
     console.warn('[page-fonts] face unavailable', face, error instanceof Error ? error.message : 'unknown');
     setState(face, 'error');
