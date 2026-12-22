@@ -55,7 +55,7 @@ import { useContactStore } from '@/contacts/repository';
 import { useCredentialStore } from '@/credentials/store';
 import { useIssuerMetadataStore } from '@/credentials/issuerStore';
 import { handleDeepLink } from '@/deeplink/router';
-import { AppAlertOverlay } from '@/feedback/appAlert';
+import { AppAlertOverlay, appAlert } from '@/feedback/appAlert';
 import { confirmDialog, ConfirmDialogOverlay } from '@/feedback/confirmDialog';
 import { ToastOverlay } from '@/feedback/toast';
 import { prepareLeaveCards } from '@/contacts/leaveCardInbox';
@@ -385,7 +385,9 @@ export default function RootLayout() {
       void renewDueProofs().then((failed) => {
         if (failed.length > 0) pushToast(translate('socialProof.renewFailed'), 'error');
       });
-      void renewPassportStatement(DEFAULT_RELAYS);
+      void renewPassportStatement(DEFAULT_RELAYS).then((withdrawn) => {
+        if (withdrawn) appAlert({ title: translate('passportWithdrawn.title'), message: translate('passportWithdrawn.body') });
+      });
       retryPendingPublicPagePublish();
       void refreshAttestationStatus();
       // Others can only send us NIP-17 messages once our kind 10050 is up;
