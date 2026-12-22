@@ -562,7 +562,6 @@
   "passportSetup.error.details": "請檢查護照資料後再試一次。",
   "passportSetup.error.save": "無法儲存這本護照，請再試一次。",
   "passportSetup.error.faceId": "儲存這本護照需要 Face ID。",
-  "passportSetup.error.alreadySaved": "這本護照已經儲存過了。",
   "passportSetup.error.identityUnavailable": "帳號尚未準備完成，請稍後再試。",
   "passportSetup.saved": "護照已儲存",
   "passportSetup.savedUnverified": "未驗證護照資料已儲存",
@@ -1685,5 +1684,8 @@
   "pageBasics.buttonTitle": "主要按鈕",
   "pageBasics.buttonTitlePlaceholder": "合作邀約",
   "pageBasics.buttonUrl": "按鈕連結",
-  "pageBasics.buttonInvalid": "需要文字和網址"
+  "pageBasics.buttonInvalid": "需要文字和網址",
+  "passportReplace.title": "取代已存的護照？",
+  "passportReplace.message": "會移除已存的護照，改存這一本。「算我一個真人」會關閉，之後可以再開啟。",
+  "passportReplace.confirm": "取代"
 }

@@ -13,8 +13,9 @@
  */
 import { useLocalSearchParams } from 'expo-router';
 import { safeBack } from '@/navigation/safeBack';
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import Animated, { FadeIn, FadeInRight, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { Platform, useColorScheme, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +28,7 @@ import {
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { appAlert, showError } from '@/feedback/appAlert';
 import { pushToast } from '@/feedback/toast';
+import { DURATION, EASE_OUT } from '@/feedback/motion';
 import { useTranslation } from '@/i18n';
 import { ThemedText } from '@/components/themed';
 import { capabilities } from '@/platform/distribution';
@@ -90,6 +92,9 @@ async function findSavedPassport(fingerprint: string) {
 }
 
 export default function PassportSetup() {
+  // Not remounted on a Light / Dark switch (themeRefresh: KEEP_STATE_ROUTES) so a
+  // half-done scan survives it; reading the scheme here repaints the steps instead.
+  useColorScheme();
   const params = useLocalSearchParams<{ manual?: string }>();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -302,13 +307,16 @@ export default function PassportSetup() {
       const passportFingerprint = derivePassportFingerprint(draft);
       const saved = await findSavedPassport(passportFingerprint);
       if (saved.duplicate) {
-        pushToast(
-          developerMode
-            ? 'This passport credential is already saved. Delete the existing passport before scanning it again.'
-            : t('passportSetup.error.alreadySaved'),
-          'warning'
-        );
-        return;
+        // Rescan from Settings lands here: replacing is what the user asked for, but it
+        // withdraws a published statement too, so say so before anything is removed.
+        const replace = await confirmDialog({
+          title: t('passportReplace.title'),
+          message: t('passportReplace.message'),
+          confirmLabel: t('passportReplace.confirm'),
+          destructive: true,
+        });
+        if (!replace) return;
+        await removeSavedPassport();
       }
       for (const id of saved.retiredIds) await removeCredentialAndClaims(id);
       const cardId = uuid();
@@ -455,18 +463,21 @@ export default function PassportSetup() {
   // A phone that cannot read chips should not ask for the photo page first.
   if (nfcStrategy.kind === 'unavailable') {
     return (
+      <StepFade key="nonfc">
       <PassportMessageScreen
         title={t(Platform.OS === 'android' ? 'passportNfc.offAndroid' : 'passportNfc.unsupported')}
         body={t('passportNfc.cannotRead')}
         primary={{ label: t('common.done'), onPress: close }}
         onClose={close}
       />
+      </StepFade>
     );
   }
 
   if (expiredOn !== null) {
     const date = mrzDate(expiredOn, 'expiry')?.toISOString().slice(0, 10).replaceAll('-', '.') ?? '';
     return (
+      <StepFade key="expired">
       <PassportMessageScreen
         title={t('passportExpired.title')}
         body={t('passportExpired.date', { date })}
@@ -478,12 +489,14 @@ export default function PassportSetup() {
         }
         onClose={close}
       />
+      </StepFade>
     );
   }
 
   if (state.step === 'mrz') {
     if (!manual) {
       return (
+        <StepFade key="camera">
         <MRZCameraStep
           developerMode={developerMode}
           onScanned={(scanned) => {
@@ -493,9 +506,11 @@ export default function PassportSetup() {
           onCancel={close}
           onSwitchToManual={() => { setManual(true); }}
         />
+        </StepFade>
       );
     }
     return (
+      <StepFade key="manual">
       <View className="bg-pageBg flex-1" style={{ paddingTop: insets.top }}>
         <PassportHeader title={t('passportSetup.camera.title')} onClose={close} />
         <KeyboardAwareScrollView
@@ -517,12 +532,14 @@ export default function PassportSetup() {
           />
         </KeyboardAwareScrollView>
       </View>
+      </StepFade>
     );
   }
 
   if (state.step === 'nfc') {
     const failed = state.nfcProgressPhase === 'error' && !state.isLoading;
     return (
+      <StepFade key={failed ? 'nfc-failed' : 'nfc'}>
       <PassportNfcScreen
         failed={failed}
         note={nfcStrategy.kind === 'simulated' ? 'Simulated chip' : undefined}
@@ -534,22 +551,35 @@ export default function PassportSetup() {
         secondary={failed ? { label: t('passportNfc.rescan'), onPress: rescan } : undefined}
         onClose={close}
       />
+      </StepFade>
     );
   }
 
   // Only a real chip whose SOD verified against the bundled CSCAs counts.
   const verified = state.chip !== null && !state.chip.isSimulated && state.chip.passiveAuthValid;
   return (
-    <PassportMessageScreen
-      title={t(verified ? 'passportDone.verified' : 'passportDone.unverified')}
-      body={verified ? undefined : t('passportSetup.persist.fallback')}
-      primary={{
-        label: t(verified ? 'passportSetup.persist.save' : 'passportSetup.persist.saveFallback'),
-        loading: state.isLoading,
-        onPress: () => { void onPersist(); },
-      }}
-      onClose={close}
-    />
+    <StepFade key="done">
+      <PassportMessageScreen
+        title={t(verified ? 'passportDone.verified' : 'passportDone.unverified')}
+        body={verified ? undefined : t('passportSetup.persist.fallback')}
+        primary={{
+          label: t(verified ? 'passportSetup.persist.save' : 'passportSetup.persist.saveFallback'),
+          loading: state.isLoading,
+          onPress: () => { void onPersist(); },
+        }}
+        onClose={close}
+      />
+    </StepFade>
+  );
+}
+
+/** Each passport step arrives from the side and fades; the one before fades out. */
+function StepFade({ children }: { readonly children: ReactNode }): ReactNode {
+  const reduceMotion = useReducedMotion();
+  return (
+    <Animated.View style={{ flex: 1 }} entering={reduceMotion ? FadeIn.duration(DURATION.enter) : FadeInRight.duration(DURATION.enter).easing(EASE_OUT)} exiting={FadeOut.duration(DURATION.exit)}>
+      {children}
+    </Animated.View>
   );
 }
 

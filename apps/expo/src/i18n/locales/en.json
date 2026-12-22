@@ -562,7 +562,6 @@
   "passportSetup.error.details": "Check the passport details and try again.",
   "passportSetup.error.save": "We couldn't save this passport. Try again.",
   "passportSetup.error.faceId": "Face ID is required to save this passport.",
-  "passportSetup.error.alreadySaved": "This passport is already saved.",
   "passportSetup.error.identityUnavailable": "Your account is not ready yet. Try again in a moment.",
   "passportSetup.saved": "Passport saved",
   "passportSetup.savedUnverified": "Unverified passport record saved",
@@ -1685,5 +1684,8 @@
   "pageBasics.buttonTitle": "Main button",
   "pageBasics.buttonTitlePlaceholder": "Work with me",
   "pageBasics.buttonUrl": "Button link",
-  "pageBasics.buttonInvalid": "Needs a title and a web link"
+  "pageBasics.buttonInvalid": "Needs a title and a web link",
+  "passportReplace.title": "Replace saved passport?",
+  "passportReplace.message": "The saved passport is removed and this one is kept. “Count me as a real person” turns off; you can turn it on again.",
+  "passportReplace.confirm": "Replace"
 }
