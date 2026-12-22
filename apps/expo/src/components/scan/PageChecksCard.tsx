@@ -1,20 +1,15 @@
 /**
- * VerifiedProfileView — the shared "here's the Verified Page we locally
- * verified" presentation. Used by both
- * `VerifiedPageResultSheet` (fresh scan result) and the People detail
- * screen (`app/people/profile/[did].tsx`, a persisted snapshot) so the two
- * never drift — both show the person's Page itself (`PageLivePreview`).
+ * What this phone checked about a signed Page: the signature, the live name
+ * binding, witnesses, and the checks the reader can run. Shown under the Page
+ * by `PersonPage`, for a fresh scan and a saved person alike.
  *
- * When the page arrived through a live handle read, `handleBinding` carries
- * the fresh bidirectional gate verdict and is rendered separately: only an
- * exact `verified` result gets a filled green seal; declared/stale/revoked
- * remain visibly non-green.
+ * Only an exact `verified` binding gets a filled green seal; declared, stale
+ * and revoked stay visibly non-green.
  */
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { handleBadgeViewModel } from '@/badges/handleBadgeDisplay';
-import { PageLivePreview } from '@/components/me/PageLivePreview';
 import { ChipBase } from '@/components/people/personDetailSupport';
 import { SelfCheckSection } from '@/components/scan/SelfCheckSection';
 import { WitnessSection } from '@/components/scan/WitnessSection';
@@ -22,37 +17,8 @@ import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedSurface, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { useTranslation } from '@/i18n';
-import { createInitialPageDesign } from '@/page/pageDesign';
 import type { VerifiedHandleBinding } from '@/scan/verifiedPageHandler';
 import type { ProfileRecord } from '@solidarity/shared';
-
-export interface VerifiedProfileViewProps {
-  readonly record: ProfileRecord;
-  readonly handleBinding?: VerifiedHandleBinding;
-  /** A saved Page's creds.id name this phone checked both ways earlier
-   *  (`VerifiedSnapshot.handle`); a live `handleBinding` wins. */
-  readonly username?: string | null;
-}
-
-/** Opens on the person's Page exactly as visitors see it — their published
- *  design, or the default Page of their signed links when they never
- *  designed one — then the signature / handle chips and this phone's checks. */
-export function VerifiedProfileView({ record, handleBinding, username = null }: VerifiedProfileViewProps): ReactNode {
-  const design = useMemo(() => record.page ?? createInitialPageDesign(), [record.page]);
-  return (
-    <View style={{ gap: 16 }}>
-      <PageLivePreview
-        record={record}
-        blocks={design.blocks}
-        appearance={design.appearance}
-        variant="public"
-        handle={handleBinding?.handle ?? (username === null ? null : `@${username}`)}
-      />
-
-      <PageChecksCard record={record} handleBinding={handleBinding} />
-    </View>
-  );
-}
 
 /** What the signature covers, and what this phone found out about each claim. */
 export function PageChecksCard({

@@ -5,7 +5,7 @@
  * witnessed it. 「幫他見證」 publishes a witness — only on tap, because a
  * witness is a public "I know this person".
  *
- * Renders rows for the card `VerifiedProfileView` opens with (under the
+ * Renders rows for the card `PageChecksCard` opens with (under the
  * signature row): one line per link, a tick when this phone found it.
  *
  * Every row is loading / ready / error (Rule 8): the rows paint at once as

@@ -7,29 +7,22 @@
  * Reads the snapshot store by `did` — no PII in the route. A `did` with no
  * saved snapshot renders the honest not-found state.
  */
-import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, Share, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
-import { useOpenLink } from '@/components/me/LinkSheet';
-import { buildProfileShareModel } from '@/components/me/meProfileModel';
 import { PageHeaderAction } from '@/components/me/PageHeaderAction';
-import { PageGround } from '@/components/me/PageLivePreview';
-import { PageThemeProvider, pageColumn, pageThemeOf } from '@/components/me/PageParts';
-import { PageView } from '@/components/me/PageView';
 import { EditContactSheet } from '@/components/people/EditContactSheet';
-import { PageAvatar } from '@/components/people/PageAvatar';
 import { PersonMergeSheet, confirmUnmerge } from '@/components/people/PersonMergeSheet';
 import { PersonMoreSheet, type PersonMoreAction } from '@/components/people/PersonMoreSheet';
+import { PersonPage } from '@/components/people/PersonPage';
 import { PersonNoteSheet, noteFieldsOf, type NoteTarget } from '@/components/people/PersonNoteSheet';
 import { ContactShareSection } from '@/components/privateExchange/ContactShareSection';
 import { PassportRequestSection } from '@/components/privateExchange/PassportRequestSection';
-import { PageChecksCard } from '@/components/scan/VerifiedProfileView';
 import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { useThemeColors } from '@/constants/useThemeColors';
@@ -39,13 +32,10 @@ import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
-import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { safeBack } from '@/navigation/safeBack';
 import { publicPagePath } from '@/onboarding/publicPageUsername';
-import { counterMarker, markerFor, markerForName } from '@/page/marker';
-import { createInitialPageDesign } from '@/page/pageDesign';
 import { useProfileSnapshot, useProfileSnapshotStore, type VerifiedSnapshot } from '@/people/profileSnapshots';
-import { pageSocialClaim, socialTargetForLink, type Contact, type ProfileLink } from '@solidarity/shared';
+import type { Contact } from '@solidarity/shared';
 
 type Panel = 'more' | 'note' | 'pageNote' | 'share' | 'request' | 'merge' | 'edit';
 
@@ -72,11 +62,7 @@ export default function VerifiedProfileDetailScreen(): ReactNode {
 
 function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): ReactNode {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  useStatusBarStyle('dark');
-  const openLink = useOpenLink();
   const { record } = snapshot;
-  const design = useMemo(() => record.page ?? createInitialPageDesign(), [record.page]);
   const linkedId = snapshot.linkedContactId ?? undefined;
   const linkedManifest = useContactStore((s) =>
     linkedId ? s.manifest.find((entry) => entry.id === linkedId) : undefined,
@@ -86,33 +72,7 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
   const removePage = useProfileSnapshotStore((s) => s.remove);
   const removeContact = useContactStore((s) => s.remove);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [found, setFound] = useState<readonly string[]>([]);
   const close = (): void => { setPanel(null); };
-
-  // The checked creds.id name gives the short link; otherwise the Page's
-  // self-contained signed fragment. Not the `#nostr:` pointer: a snapshot
-  // that arrived by QR gives no proof the owner ever published it.
-  const pageUrl = (): string => {
-    const model = buildProfileShareModel(record, snapshot.jws, snapshot.handle ?? '');
-    return model.usernameUrl ?? model.offlineUrl;
-  };
-  const onShare = (): void => {
-    const url = pageUrl();
-    // iOS: url only — with a message too the sheet counts the same link twice.
-    const content = Platform.OS === 'ios' ? { url } : { message: url };
-    void Share.share({ title: record.displayName, ...content }).catch(() => {
-      haptic('error');
-      pushToast(t('personDetail.shareFailed'), 'error');
-    });
-  };
-  const onCopy = (): void => {
-    void Clipboard.setStringAsync(pageUrl())
-      .then(() => {
-        haptic('success');
-        pushToast(t('meHome.pageUrlCopied'), 'success');
-      })
-      .catch(() => { pushToast(t('meHome.pageUrlCopyFailed'), 'error'); });
-  };
 
   const onDelete = (): void => {
     void (async () => {
@@ -136,10 +96,6 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
     })();
   };
 
-  const isVerified = (link: ProfileLink): boolean => {
-    const target = socialTargetForLink(link.url);
-    return target !== null && found.includes(pageSocialClaim(target.platform, target.handle));
-  };
   const pageNote: NoteTarget = { kind: 'page', page: snapshot };
   const target: NoteTarget = contact ? { kind: 'contact', contact } : pageNote;
   // Merging leaves the Page's own local details where they were.
@@ -155,59 +111,35 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
       ? { icon: 'person.2', label: t('peopleMerge.unmerge'), onPress: () => { void confirmUnmerge(snapshot.did); } }
       : { icon: 'person.2', label: t('personDetail.merge'), onPress: () => { setPanel('merge'); } },
   ];
-  const theme = pageThemeOf(design.appearance);
-  const marker = markerFor(design.appearance.template);
-  const disc = markerForName(record.displayName);
 
   return (
-    <PageThemeProvider appearance={design.appearance}>
-      <PageGround appearance={design.appearance} fill>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 28 }} indicatorStyle={theme.onDark ? 'white' : 'black'}>
-          <PageView
-            record={record}
-            blocks={design.blocks}
-            appearance={design.appearance}
-            address={snapshot.handle === null ? null : publicPagePath(snapshot.handle)}
-            avatar={
-              <PageAvatar
-                avatar={record.avatar ?? null}
-                displayName={record.displayName}
-                size={92}
-                tint={disc === marker ? counterMarker(marker) : disc}
-              />
-            }
-            addressActions={
-              <>
-                <InkAction icon="doc.on.doc" label={t('present.copyLink')} ink={theme.ink} onPress={onCopy} />
-                <InkAction icon="square.and.arrow.up" label={t('personDetail.share')} ink={theme.ink} onPress={onShare} />
-              </>
-            }
-            isVerified={isVerified}
-            onPressLink={openLink}
-          />
-          <View style={pageColumn}>
-            <PageChecksCard record={record} onFound={setFound} />
+    <>
+      <PersonPage
+        record={record}
+        jws={snapshot.jws}
+        username={snapshot.handle}
+        address={snapshot.handle === null ? null : publicPagePath(snapshot.handle)}
+        topBar={
+          <View className="flex-row justify-between">
+            <PageHeaderAction icon="chevron.left" label={t('personDetail.back')} onPress={() => { safeBack(); }} />
+            <PageHeaderAction icon="ellipsis" label={t('personDetail.more')} onPress={() => { setPanel('more'); }} />
           </View>
-        </ScrollView>
-        <NoteBar note={noteFieldsOf(target).note} onPress={() => { setPanel('note'); }} />
-        <View pointerEvents="box-none" className="flex-row justify-between" style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16 }}>
-          <PageHeaderAction icon="chevron.left" label={t('personDetail.back')} onPress={() => { safeBack(); }} />
-          <PageHeaderAction icon="ellipsis" label={t('personDetail.more')} onPress={() => { setPanel('more'); }} />
-        </View>
-      </PageGround>
+        }
+        footer={<NoteBar note={noteFieldsOf(target).note} onPress={() => { setPanel('note'); }} />}
+      />
 
       <PersonMoreSheet visible={panel === 'more'} actions={actions} onDelete={onDelete} onClose={() => { setPanel((now) => (now === 'more' ? null : now)); }} />
       {panel === 'note' ? <PersonNoteSheet target={target} onClose={close} /> : null}
       {panel === 'pageNote' ? <PersonNoteSheet target={pageNote} onClose={close} /> : null}
       <BottomSheet visible={panel === 'share'} title={t('personDetail.shareMine')} actionLabel={t('common.close')} onClose={close}>
-        <ContactShareSection record={record} />
+        <ContactShareSection record={record} onSent={close} />
       </BottomSheet>
       <BottomSheet visible={panel === 'request'} title={t('personDetail.requestInfo')} actionLabel={t('common.close')} onClose={close}>
         <PassportRequestSection record={record} />
       </BottomSheet>
       <PersonMergeSheet visible={panel === 'merge'} target={{ kind: 'page', page: snapshot }} onClose={close} />
       {contact ? <EditContactSheet visible={panel === 'edit'} contact={contact} onClose={close} /> : null}
-    </PageThemeProvider>
+    </>
   );
 }
 
@@ -223,19 +155,6 @@ function contactActions(contact: Contact, t: ReturnType<typeof useTranslation>['
       },
     },
   ];
-}
-
-function InkAction({ icon, label, ink, onPress }: { readonly icon: 'doc.on.doc' | 'square.and.arrow.up'; readonly label: string; readonly ink: string; readonly onPress: () => void }): ReactNode {
-  return (
-    <PressableScale
-      haptic="tap"
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-      <SfIcon name={icon} size={17} color={ink} />
-    </PressableScale>
-  );
 }
 
 /** The app's own strip under someone else's Page, so it keeps the app's colours. */

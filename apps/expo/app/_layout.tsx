@@ -38,7 +38,7 @@ import '../global.css';
 
 import { useEffect, useState } from 'react';
 import { Appearance, AppState, useColorScheme, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -47,10 +47,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useCardStore } from '@/cards/cardManager';
-import { useReceivedCard } from '@/cards/receivedCard';
-import { ReceivedCardSheet } from '@/components/cards/ReceivedCardSheet';
 import { LaunchSplash } from '@/components/brand/LaunchSplash';
-import { VerifiedPageResultSheet } from '@/components/scan/VerifiedPageResultSheet';
+import { ScanResultRoutes } from '@/scan/ScanResultRoutes';
 import { useContactStore } from '@/contacts/repository';
 import { useCredentialStore } from '@/credentials/store';
 import { useIssuerMetadataStore } from '@/credentials/issuerStore';
@@ -90,7 +88,6 @@ import { refreshAttestationStatus } from '@/witness/deviceTrust';
 import { hydratePreferences, usePreferences } from '@/settings/preferences';
 import { runLegacyWipeOnce } from '@/settings/legacyWipe';
 import { initMmkv, ManifestStorage } from '@/storage';
-import { PRIMARY_TAB_HREFS } from '@/navigation/primaryTabs';
 import { themeRefreshLayout } from '@/navigation/themeRefresh';
 
 import { CARDS_MANIFEST_SCOPE } from '@/cards/cardManifest';
@@ -181,14 +178,6 @@ export default function RootLayout() {
   const [logoSettled, setLogoSettled] = useState(false);
   const [appShown, setAppShown] = useState(false);
   const [splashFinished, setSplashFinished] = useState(false);
-  const receivedCard = useReceivedCard((s) => s.card);
-  const receivedVerification = useReceivedCard((s) => s.verificationStatus);
-  const receivedSource = useReceivedCard((s) => s.source);
-  const receivedSealedRoute = useReceivedCard((s) => s.sealedRoute);
-  const receivedNotes = useReceivedCard((s) => s.notes);
-  const receivedNostrPointer = useReceivedCard((s) => s.nostrPointer);
-  const dismissReceived = useReceivedCard((s) => s.dismiss);
-  const upsertContact = useContactStore((s) => s.upsert);
   // Swift ThemeManager.applyColorScheme → here we forward the user pref to
   // RN's Appearance. NativeWind reads colorScheme from Appearance on native,
   // so toggling Light/Dark/System in Appearance settings actually flips
@@ -443,24 +432,7 @@ export default function RootLayout() {
               <ToastOverlay />
               <ConfirmDialogOverlay />
               <AppAlertOverlay />
-              <ReceivedCardSheet
-                visible={receivedCard !== null}
-                card={receivedCard}
-                verificationStatus={receivedVerification}
-                source={receivedSource}
-                sealedRoute={receivedSealedRoute}
-                notes={receivedNotes}
-                nostrPointer={receivedNostrPointer}
-                onSave={async (contact) => {
-                  await upsertContact(contact);
-                }}
-                onShowMine={() => {
-                  dismissReceived();
-                  router.replace(PRIMARY_TAB_HREFS.present);
-                }}
-                onDismiss={dismissReceived}
-              />
-              <VerifiedPageResultSheet />
+              <ScanResultRoutes />
             </SafeAreaProvider>
           </KeyboardProvider>
         </View>

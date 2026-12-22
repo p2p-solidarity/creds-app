@@ -29,6 +29,8 @@ export interface SfIconProps {
   size?: number;
   /** Tint colour. Defaults to inherit. */
   color?: ColorValue;
+  /** Keep `color` as given: a Page's own ground does not follow the app theme. */
+  fixedColor?: boolean;
   /** Symbol weight (regular/medium/semibold/bold). */
   weight?: 'ultraLight' | 'thin' | 'light' | 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy' | 'black';
 }
@@ -37,13 +39,14 @@ export function SfIcon({
   name,
   size = 17,
   color,
+  fixedColor = false,
   weight = 'regular',
 }: SfIconProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const android = SF_TO_MATERIAL[name] ?? FALLBACK_MATERIAL;
   const resolvedSize =
     Platform.OS === 'android' ? Math.round(size * ANDROID_GLYPH_RATIO) : size;
-  const resolvedColor = typeof color === 'string' ? resolveThemeColor(color, scheme) : color;
+  const resolvedColor = typeof color === 'string' && !fixedColor ? resolveThemeColor(color, scheme) : color;
   return (
     <SymbolView
       name={{ ios: name, android }}
@@ -214,7 +217,7 @@ const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'square.and.pencil': 'edit',
   'square.grid.2x2': 'grid_view',
   'stop.fill': 'stop',
-  tag: 'tag',
+  tag: 'sell',
   timer: 'timer',
   trash: 'delete',
   'trash.circle.fill': 'delete',

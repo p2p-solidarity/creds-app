@@ -21,7 +21,7 @@
  * the user DESELECT junk, not to make them hunt for an "all" toggle.
  *
  * Content only renders while `visible` (matching
- * `VerifiedPageResultSheet`'s pattern, not `ManualContactEntrySheet`'s
+ * `app/scan/page.tsx`'s pattern, not `ManualContactEntrySheet`'s
  * always-mounted one) — a fresh URL input is what "open the sheet again"
  * should mean, unlike a contact-entry draft worth preserving.
  */

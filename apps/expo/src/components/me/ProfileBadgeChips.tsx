@@ -190,7 +190,7 @@ export function ProfileBadgeChips({
         accessibilityLabel={t('mePage.addPassport')}
         className="flex-row items-center"
         style={{ minHeight: 56, gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.line }}>
-        <SfIcon name="plus" size={16} color={theme.ink} />
+        <SfIcon name="plus" size={16} color={theme.ink} fixedColor />
         <ThemedText variant="bodyMedium" style={{ fontSize: 16, fontWeight: '500', color: theme.ink }}>
           {t('mePage.addPassport')}
         </ThemedText>

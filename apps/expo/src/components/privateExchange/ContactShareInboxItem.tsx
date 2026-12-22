@@ -7,7 +7,10 @@ import { hexToNpub } from '@solidarity/shared';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
+import { PressableScale } from '@/components/common/PressableScale';
+import { PageAvatar } from '@/components/people/PageAvatar';
+import { ThemedButton, ThemedText } from '@/components/themed';
+import { useThemeColors } from '@/constants/useThemeColors';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { resolveProfileByNpub } from '@/nostr/resolveProfile';
@@ -21,7 +24,9 @@ import { shortDid } from './PassportConsentSheet';
 type SaveState = 'idle' | 'saving' | 'failed';
 
 export function ContactShareInboxItem({ share }: { readonly share: ReceivedContactShare }): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const c = useThemeColors();
+  const [open, setOpen] = useState(false);
   const mergeVerified = useProfileSnapshotStore((s) => s.mergeVerified);
   const [save, setSave] = useState<SaveState>('idle');
 
@@ -42,31 +47,52 @@ export function ContactShareInboxItem({ share }: { readonly share: ReceivedConta
     usePrivateExchangeStore.getState().removeContactShare(share.senderDid, captureLocalDataEpoch());
   };
 
+  const kinds = [
+    share.phone === undefined ? null : t('personDetail.phone'),
+    share.email === undefined ? null : t('personDetail.email'),
+    share.note === undefined ? null : t('personDetail.noteLabel'),
+  ].filter((kind) => kind !== null);
+
   return (
-    <ThemedSurface variant="card" padded style={{ gap: 10 }}>
-      <View style={{ gap: 4 }}>
-        <ThemedText variant="bodyMedium">
-          {t('privateExchange.contact.receivedTitle', {
-            name: share.senderName,
-            date: new Date(share.sharedAt * 1000).toLocaleDateString(),
-          })}
+    <View style={{ gap: 14, paddingVertical: 18, borderTopWidth: 1, borderTopColor: c.divider }}>
+      <PressableScale
+        haptic="tap"
+        onPress={() => { setOpen((now) => !now); }}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className="flex-row items-center"
+        style={{ gap: 12 }}>
+        <PageAvatar avatar={null} displayName={share.senderName} size={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ThemedText variant="bodyLarge" numberOfLines={1} style={{ fontSize: 16, fontWeight: '500' }}>{share.senderName}</ThemedText>
+          <ThemedText variant="bodySmall" tone="secondary" numberOfLines={1} style={{ fontSize: 14 }}>
+            {`${t('privateExchange.contact.kinds')}${kinds.join(t('privateExchange.contact.kindsJoin'))}`}
+          </ThemedText>
+        </View>
+        <ThemedText variant="bodySmall" tone="secondary" style={{ fontSize: 14 }}>
+          {new Date(share.sharedAt * 1000).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' })}
         </ThemedText>
-        <ThemedText variant="caption" tone="tertiary" selectable>
-          {`${shortDid(share.senderDid)} · ${t('privateExchange.consent.notInPeople')}`}
-        </ThemedText>
-        <ThemedText variant="caption" tone="tertiary">{t('privateExchange.consent.nameNote')}</ThemedText>
-      </View>
-      <SharedFields share={share} />
+      </PressableScale>
+      {open ? (
+        <>
+          <SharedFields share={share} />
+          {/* The name is whatever the sender put on their own Page. */}
+          <ThemedText variant="caption" tone="tertiary" selectable>
+            {`${shortDid(share.senderDid)} · ${t('privateExchange.consent.nameNote')}`}
+          </ThemedText>
+        </>
+      ) : null}
       {save === 'failed' ? (
         <ThemedText variant="bodySmall" tone="error">{t('privateExchange.contact.saveFailed')}</ThemedText>
       ) : null}
-      <ThemedButton
-        fullWidth
-        label={t('privateExchange.contact.saveToPeople')}
-        loading={save === 'saving'}
-        onPress={() => { void onSave(); }}
-      />
-      <ThemedButton fullWidth variant="secondary" label={t('privateExchange.contact.remove')} disabled={save === 'saving'} onPress={onRemove} />
-    </ThemedSurface>
+      <View className="flex-row" style={{ gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <ThemedButton fullWidth variant="secondary" label={t('privateExchange.contact.remove')} disabled={save === 'saving'} onPress={onRemove} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <ThemedButton fullWidth variant="secondary" label={t('scanFound.add')} loading={save === 'saving'} onPress={() => { void onSave(); }} />
+        </View>
+      </View>
+    </View>
   );
 }
