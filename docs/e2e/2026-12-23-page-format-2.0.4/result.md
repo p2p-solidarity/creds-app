@@ -15,9 +15,11 @@ Test Pages: the `new` and `new-night` fragments from that run (web repo test mne
 | `new` (pink, Kai, garden cover, square photo, main button) | garden cover, **square photo** (round before this change), Kai, 合作邀約 button, dark status bar (`scan-garden-square-button.png`) |
 | `bun run typecheck && bun run lint && bun run test` (app repo root) | 0 errors, 1329 + 54 pass |
 | `bun run verify` (web, branch `2.0.4`) | pass |
+| Web `2.0.4` merged into `main` (creds-web #34, after merging `main` in: verify 291 pass, build ok, CF preview pass) | production creds.id serves `/fonts/page/*.ttf`, `woff2` slices and `/covers/*.jpg` with real types; the `new` fragment on creds.id shows garden cover, square photo, Kai (`CredsKai` loaded), 合作邀約 button (`web-prod-garden.jpg`) |
 
 ## Not run
 
 - A saved contact's Page (`people/profile/[did]`): it draws the same `PersonPage`, not opened separately.
 - Own Page tab with the island cover (same `pageStatusBarStyle` helper), Android status bar, dark mode of the app chrome.
-- Publishing a new-format Page and reading it back from Nostr / creds.id; fonts from production creds.id (not deployed).
+- Publishing a new-format Page and reading it back from Nostr / creds.id.
+- The App downloading fonts from production creds.id (the run above used the local web server).
