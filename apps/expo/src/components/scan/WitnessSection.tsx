@@ -273,6 +273,7 @@ const PLATFORM_BRAND: Readonly<Record<SocialTarget['platform'], BrandIconName>> 
   x: 'x',
   github: 'github',
   telegram: 'telegram',
+  threads: 'threads',
   website: 'globe',
 };
 

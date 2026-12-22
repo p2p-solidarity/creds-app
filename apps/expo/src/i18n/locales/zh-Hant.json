@@ -1111,6 +1111,7 @@
   "backup.sync.downloading": "等待 iCloud 下載…",
   "socialProof.platform.x": "X",
   "socialProof.platform.telegram": "Telegram",
+  "socialProof.platform.threads": "Threads",
   "socialProof.platform.github": "GitHub",
   "socialProof.platform.website": "你的網站",
   "socialProof.instructions": "把你的頁面連結貼進 {{platform}} 的個人簡介並儲存。我們只查看公開的個人頁，不用登入、不用密碼。",

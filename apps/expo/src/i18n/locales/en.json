@@ -1111,6 +1111,7 @@
   "backup.sync.downloading": "Waiting for iCloud download…",
   "socialProof.platform.x": "X",
   "socialProof.platform.telegram": "Telegram",
+  "socialProof.platform.threads": "Threads",
   "socialProof.platform.github": "GitHub",
   "socialProof.platform.website": "your website",
   "socialProof.instructions": "Paste your page link into your {{platform}} bio and save. We check the public profile — no login, no password.",

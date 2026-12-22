@@ -14,6 +14,9 @@ export function bioEditUrl(target: SocialTarget): string | null {
       return 'https://github.com/settings/profile';
     case 'telegram':
       return 'tg://settings';
+    // Threads edits the bio from the profile itself.
+    case 'threads':
+      return publicProfileUrl(target);
     case 'website':
       return null;
   }

@@ -12,23 +12,27 @@ export interface SocialTarget {
 }
 
 /** First path segments that are app pages, not profiles. */
-const RESERVED_PATHS: Readonly<Record<'x' | 'telegram' | 'github', ReadonlySet<string>>> = {
+const RESERVED_PATHS: Readonly<Record<'x' | 'telegram' | 'threads' | 'github', ReadonlySet<string>>> = {
   x: new Set(['home', 'i', 'intent', 'search', 'settings', 'explore', 'notifications', 'messages', 'share', 'hashtag']),
   telegram: new Set(['s', 'joinchat', 'addstickers', 'share', 'proxy', 'c']),
+  // A Threads profile is always /@handle; anything else is an app page.
+  threads: new Set(),
   github: new Set(['settings', 'orgs', 'topics', 'explore', 'marketplace', 'sponsors', 'login', 'about']),
 };
 
-const HOST_PLATFORM: Readonly<Record<string, 'x' | 'telegram' | 'github'>> = {
+const HOST_PLATFORM: Readonly<Record<string, 'x' | 'telegram' | 'threads' | 'github'>> = {
   'x.com': 'x',
   'twitter.com': 'x',
   't.me': 'telegram',
   'telegram.me': 'telegram',
+  'threads.com': 'threads',
+  'threads.net': 'threads',
   'github.com': 'github',
 };
 
 /** Social hosts that have no zkTLS rule yet — never treated as "a website". */
 const OTHER_PLATFORM_HOSTS = new Set([
-  'instagram.com', 'threads.com', 'threads.net', 'linkedin.com', 'youtube.com', 'bsky.app',
+  'instagram.com', 'linkedin.com', 'youtube.com', 'bsky.app',
   'facebook.com', 'tiktok.com', 'creds.id', 't.co',
 ]);
 
@@ -44,6 +48,7 @@ export function socialTargetForLink(rawUrl: string): SocialTarget | null {
   const platform = HOST_PLATFORM[host];
   if (platform !== undefined) {
     const segments = url.pathname.split('/').filter(Boolean);
+    if (platform === 'threads' && !(segments[0] ?? '').startsWith('@')) return null;
     const handle = (segments[0] ?? '').replace(/^@/u, '');
     if (segments.length !== 1 || RESERVED_PATHS[platform].has(handle.toLowerCase())) return null;
     return PROOF_PLATFORMS[platform].handlePattern.test(handle) ? { platform, handle } : null;
