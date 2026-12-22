@@ -22,7 +22,6 @@ import {
   type ProfileShareQrState,
   type ReadyProfileShareModel,
 } from './ProfileShareSheetContent';
-import { PageHeaderAction } from './PageHeaderAction';
 import { profileShareQrIsOversize } from './profileShareQr';
 import { SlideUpSheet } from './SlideUpSheet';
 import {
@@ -40,6 +39,8 @@ export interface ProfileShareSurfaceProps {
   /** Separately signed public projection used exclusively for `/name`. */
   readonly publicPage?: PublicPageShareSource | null;
   readonly nostrShortUrlReady: boolean;
+  /** Draws the control that opens the sheet. */
+  readonly trigger: (open: () => void) => ReactNode;
 }
 
 export function ProfileShareSurface({
@@ -47,19 +48,13 @@ export function ProfileShareSurface({
   jws,
   publicPage = null,
   nostrShortUrlReady,
+  trigger,
 }: ProfileShareSurfaceProps): ReactNode {
-  const { t } = useTranslation();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   return (
     <>
-      <PageHeaderAction
-        icon="arrow.up.right"
-        label={t('mePage.share')}
-        onPress={() => {
-          setSheetOpen(true);
-        }}
-      />
+      {trigger(() => { setSheetOpen(true); })}
 
       <ProfileQrSheet
         visible={sheetOpen}

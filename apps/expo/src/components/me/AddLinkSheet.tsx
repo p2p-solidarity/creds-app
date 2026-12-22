@@ -105,7 +105,7 @@ interface Draft {
   readonly visibility: LinkVisibility;
 }
 
-function initialDraft(initialLink: LinkSheetValue | null): Draft {
+export function initialDraft(initialLink: LinkSheetValue | null): Draft {
   if (initialLink === null) return { preset: null, input: '', label: '', visibility: 'public' };
   const detected = detectLinkFromUrl(initialLink.url);
   const detectedPreset = initialLink.preset ?? detected?.preset ?? null;
@@ -119,7 +119,7 @@ function initialDraft(initialLink: LinkSheetValue | null): Draft {
   };
 }
 
-function detailsUrl(preset: LinkLabelPreset | null, input: string): string {
+export function detailsUrl(preset: LinkLabelPreset | null, input: string): string {
   const trimmed = input.trim();
   const model = linkInputModelFor(preset);
   if (model.handle) {

@@ -1,136 +1,42 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ModalSheet, sheetTopInset } from '@/components/common/ModalSheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/common/PressableScale';
-import { PrivateRequestsRow } from '@/components/privateExchange/PrivateRequestsRow';
+import { PersonAvatar } from '@/components/people/PersonRow';
+import { PrivateRequestsRow, WaitingRow } from '@/components/privateExchange/PrivateRequestsRow';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
-import { Radius } from '@/constants/radius';
+import { useThemeColors } from '@/constants/useThemeColors';
 import { contactFromLeaveCard, useLeaveCardStore } from '@/contacts/leaveCardInbox';
 import { useContactStore } from '@/contacts/repository';
 import { useRecentUpdatesStore, type RecentProfileChange } from '@/contacts/recentUpdates';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { usePeople } from '@/people/person';
 
 export function ContactsActivitySections({ onContactAdded }: { readonly onContactAdded: () => void }): ReactNode {
   const { t } = useTranslation();
   const [inboxOpen, setInboxOpen] = useState(false);
   const pending = useLeaveCardStore((state) => state.pending);
   const pendingStatus = useLeaveCardStore((state) => state.status);
-  const updates = useRecentUpdatesStore((state) => state.events);
-  const updatesStatus = useRecentUpdatesStore((state) => state.status);
-  const enabled = useRecentUpdatesStore((state) => state.enabled);
-  const expanded = useRecentUpdatesStore((state) => state.expanded);
-  const setEnabled = useRecentUpdatesStore((state) => state.setEnabled);
-  const setExpanded = useRecentUpdatesStore((state) => state.setExpanded);
-
-  const hasPending = pendingStatus === 'ready' && pending.length > 0;
-  const hasRecentUpdates = updatesStatus === 'ready' && enabled && updates.length > 0;
 
   return (
-    <>
+    <View>
+      <RecentUpdates />
       <PrivateRequestsRow />
-      {hasPending || hasRecentUpdates ? (
-        <View className="gap-3 px-4 pb-3">
-          {hasPending ? (
-            <ThemedSurface
-              variant="card"
-              style={{
-                borderRadius: Radius.group,
-                borderWidth: 0.5,
-                borderColor: Colors.primaryBlue,
-                backgroundColor: Colors.chipSurface,
-              }}
-            >
-              <PressableScale
-                onPress={() => { setInboxOpen(true); }}
-                accessibilityRole="button"
-                accessibilityLabel={t('peopleList.pendingReview')}
-                style={{
-                  minHeight: 52,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                  paddingHorizontal: 14,
-                }}
-              >
-                <SfIcon name="square.and.arrow.down" size={18} color={Colors.primaryBlue} />
-                <ThemedText variant="bodyMedium" tabularNums style={{ flex: 1 }}>
-                  {t('peopleList.pendingCount', { count: pending.length })}
-                </ThemedText>
-                <View className="flex-row items-center gap-1">
-                  <ThemedText variant="bodySmall" tone="secondary">
-                    {t('peopleList.review')}
-                  </ThemedText>
-                  <SfIcon name="chevron.right" size={12} color={Colors.text2} />
-                </View>
-              </PressableScale>
-            </ThemedSurface>
-          ) : null}
-
-          {hasRecentUpdates ? (
-            <ThemedSurface
-              variant="card"
-              style={{ overflow: 'hidden', borderRadius: Radius.group, borderWidth: 0.5 }}
-            >
-              <View className="flex-row items-center">
-                <PressableScale
-                  fill
-                  onPress={() => { setExpanded(!expanded); }}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded }}
-                  className="min-h-12 flex-row items-center gap-2 px-4 py-3">
-                  <ThemedText variant="bodyMedium" style={{ flex: 1 }}>
-                    {t('peopleList.recentUpdates')}
-                  </ThemedText>
-                  <ThemedText variant="caption" tone="tertiary" tabularNums>
-                    {updates.length}
-                  </ThemedText>
-                  <SfIcon
-                    name={expanded ? 'chevron.up' : 'chevron.down'}
-                    size={12}
-                    color={Colors.text3}
-                  />
-                </PressableScale>
-                <PressableScale
-                  onPress={() => { setEnabled(false); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('peopleList.turnOffRecentUpdates')}
-                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                  <SfIcon name="xmark" size={14} color={Colors.text3} />
-                </PressableScale>
-              </View>
-              {expanded ? (
-                <View style={{ borderTopWidth: 0.5, borderTopColor: Colors.divider }}>
-                  {updates.map((event) => (
-                    <PressableScale
-                      key={event.id}
-                      onPress={() => {
-                        router.push({ pathname: '/people/profile/[did]', params: { did: event.did } });
-                      }}
-                      accessibilityRole="button"
-                      className="min-h-12 gap-1 px-4 py-3">
-                      <ThemedText variant="bodySmall">
-                        {t('peopleList.updateLine', {
-                          name: event.name || t('peopleList.savedPage'),
-                          changes: changeSummary(event.changes, t),
-                        })}
-                      </ThemedText>
-                      <ThemedText variant="caption" tone="tertiary">
-                        {new Date(event.occurredAt).toLocaleDateString()}
-                      </ThemedText>
-                    </PressableScale>
-                  ))}
-                </View>
-              ) : null}
-            </ThemedSurface>
-          ) : null}
-        </View>
+      {pendingStatus === 'ready' && pending.length > 0 ? (
+        <WaitingRow
+          icon="square.and.arrow.down"
+          label={t('peopleList.pendingTitle')}
+          count={pending.length}
+          accessibilityLabel={t('peopleList.pendingReview')}
+          onPress={() => { setInboxOpen(true); }}
+        />
       ) : null}
 
       <PendingLeaveCardsSheet
@@ -138,7 +44,59 @@ export function ContactsActivitySections({ onContactAdded }: { readonly onContac
         onClose={() => { setInboxOpen(false); }}
         onContactAdded={onContactAdded}
       />
-    </>
+    </View>
+  );
+}
+
+const UPDATE_AVATAR = 62;
+
+/** People whose saved Page changed, latest first, one entry each. */
+function RecentUpdates(): ReactNode {
+  const { t } = useTranslation();
+  const c = useThemeColors();
+  const events = useRecentUpdatesStore((state) => state.events);
+  const status = useRecentUpdatesStore((state) => state.status);
+  const enabled = useRecentUpdatesStore((state) => state.enabled);
+  const people = usePeople();
+  const latest = useMemo(() => {
+    const byDid = new Map(people.flatMap((person) => (person.page ? [[person.page.did, person] as const] : [])));
+    const seen = new Set<string>();
+    return [...events]
+      .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+      .flatMap((event) => {
+        const person = byDid.get(event.did);
+        if (!person || seen.has(event.did)) return [];
+        seen.add(event.did);
+        return [{ event, person }];
+      });
+  }, [events, people]);
+  if (status !== 'ready' || !enabled || latest.length === 0) return null;
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityLabel={t('peopleList.recentUpdates')}
+      // Bleeds past the list's own gutter so avatars scroll off the edge.
+      style={{ marginHorizontal: -20, borderBottomWidth: 1, borderBottomColor: c.divider }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16, gap: 18 }}>
+      {latest.map(({ event, person }) => {
+        const what = t('peopleList.updatedWhat', { changes: changeSummary(event.changes, t) });
+        return (
+          <PressableScale
+            key={event.id}
+            haptic="tap"
+            onPress={() => { router.push({ pathname: '/people/profile/[did]', params: { did: event.did } }); }}
+            accessibilityRole="button"
+            accessibilityLabel={`${person.name}, ${what}`}
+            style={{ width: 70, alignItems: 'center', gap: 2 }}>
+            <PersonAvatar person={person} size={UPDATE_AVATAR} />
+            <ThemedText variant="label" numberOfLines={1} style={{ marginTop: 5 }}>{person.name}</ThemedText>
+            <ThemedText variant="caption" tone="secondary" numberOfLines={1}>{what}</ThemedText>
+          </PressableScale>
+        );
+      })}
+    </ScrollView>
   );
 }
 

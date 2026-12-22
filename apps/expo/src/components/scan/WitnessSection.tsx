@@ -59,7 +59,14 @@ function claimsOf(record: ProfileRecord): { claim: string; target: SocialTarget 
   });
 }
 
-export function WitnessSection({ record }: { readonly record: ProfileRecord }): ReactNode {
+export function WitnessSection({
+  record,
+  onFound,
+}: {
+  readonly record: ProfileRecord;
+  /** The claims this phone just confirmed on the account itself. */
+  readonly onFound?: (claims: readonly string[]) => void;
+}): ReactNode {
   const { t } = useTranslation();
   const claims = claimsOf(record);
   const [identity, setIdentity] = useState<Load<PageIdentity | null> | { readonly kind: 'unreachable' }>({ kind: 'loading' });
@@ -70,6 +77,10 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
   const [witnessed, setWitnessed] = useState<ReadonlySet<string>>(new Set());
   const [passports, setPassports] = useState<Load<number>>({ kind: 'loading' });
   const claimKey = claims.map((c) => c.claim).join('|');
+
+  useEffect(() => {
+    onFound?.(Object.entries(checks).flatMap(([claim, check]) => (check === 'found' ? [claim] : [])));
+  }, [checks, onFound]);
 
   useEffect(() => {
     let live = true;

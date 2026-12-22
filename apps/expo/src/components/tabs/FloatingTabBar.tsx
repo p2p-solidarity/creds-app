@@ -1,33 +1,29 @@
 /**
- * FloatingTabBar — flat (not pill, despite the name) bottom tab bar with:
- *   • 0.5pt top divider in `divider`
- *   • `pageBg` background
- *   • 3 evenly spaced icon + label columns
- *   • active foreground = text1, inactive = text3
- *   • soft impact haptic on switch (skipped when re-tapping current tab)
+ * FloatingTabBar — a glass capsule over the content (HANDOFF 2026-12 §1). The
+ * current tab carries the owner's marker colour behind its icon and label;
+ * system tab bars cannot draw that, so the bar is ours on every OS version.
  *
- * The v2 tab order and fallback presentation come from `primaryTabs` so the
- * custom bar cannot drift from the Expo Router layout.
+ * Tab order and fallback labels come from `primaryTabs`, so the bar cannot
+ * drift from the Expo Router layout.
  */
-import { type ReactNode, useEffect, useRef } from 'react';
-import { Pressable, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import type { ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { PressableScale } from '@/components/common/PressableScale';
+import { useReduceTransparency } from '@/components/common/useReduceTransparency';
 import { ThemedText } from '@/components/themed';
-import { ContentWidth } from '@/constants/layout';
+import { Colors } from '@/constants/Colors';
+import { TAB_BAR } from '@/constants/layout';
+import { Radius, shadow } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { haptic } from '@/feedback/haptics';
-import { DURATION, EASE_OUT, SCALE, SPRING, TIMING } from '@/feedback/motion';
+import { SCALE } from '@/feedback/motion';
 import { primaryTabForRoute, type PrimaryTabIcon } from '@/navigation/primaryTabs';
+import { useMarker } from '@/page/marker';
 
 interface TabRoute {
   readonly key: string;
@@ -37,6 +33,8 @@ interface TabRoute {
 type TabDescriptors = Readonly<Record<string, {
   readonly options: {
     readonly title?: string;
+    /** `{ display: 'none' }` while a screen needs the bottom edge itself. */
+    readonly tabBarStyle?: unknown;
   };
 }>>;
 
@@ -69,148 +67,129 @@ export function FloatingTabBar({
   navigateToTab,
 }: FloatingTabBarProps): ReactNode {
   const insets = useSafeAreaInsets();
-  // useThemeColors subscribes via useColorScheme() so the bar re-renders on
-  // theme flips and reads the scheme-correct values (Colors Proxy alone was
-  // returning the light pageBg here even in dark mode — observed on Android).
   const c = useThemeColors();
+  const marker = useMarker();
+  const current = state.routes[state.index];
+  if (current && isHidden(descriptors[current.key]?.options.tabBarStyle)) return null;
 
   return (
-    // Outer wrapper carries the bg too so the safe-area inset region under
-    // the labels can't bleed through as cream when the dark scheme is active.
-    <View style={{ backgroundColor: c.pageBg }}>
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        // The home indicator sits inside the 22pt gap; Android's 3-button bar
+        // is taller than that and pushes the capsule up.
+        bottom: Math.max(TAB_BAR.bottom, insets.bottom - 12),
+        alignItems: 'center',
+        paddingHorizontal: 16,
+      }}>
       <View
-        style={{
-          height: 0.5,
-          backgroundColor: c.divider,
-        }}
-      />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          // iPad: three tabs spread over 1032pt read as unrelated; keep them
-          // over the content column.
-          width: '100%',
-          maxWidth: ContentWidth.page,
-          alignSelf: 'center',
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          // iOS home indicator (`insets.bottom` ≈ 34) and Android gesture /
-          // 3-button nav pill must not overlap the icons. Floor with 12pt so
-          // legacy iPhones without a home-indicator inset still keep breathing
-          // room under the labels.
-          paddingBottom: Math.max(insets.bottom, 12),
-          backgroundColor: c.pageBg,
-        }}
-      >
-        {state.routes.map((route, index) => {
-          const isSelected = state.index === index;
-          const tab = primaryTabForRoute(route.name);
-          const label =
-            descriptors[route.key]?.options.title ??
-            tab?.fallbackLabel ??
-            route.name;
-          const icon = tab?.icon;
-
-          const onPress = (): void => {
-            if (isSelected) return;
-            haptic('tap');
-            const event = emitter.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!event.defaultPrevented) {
-              navigateToTab(route.key);
-            }
-          };
-
-          return (
-            <FlatTabButton
-              key={route.key}
-              label={label}
-              icon={icon}
-              isSelected={isSelected}
-              onPress={onPress}
-              activeColor={c.text1}
-              inactiveColor={c.text3}
-            />
-          );
-        })}
+        accessibilityRole="tablist"
+        style={{ width: '100%', maxWidth: TAB_BAR.width, height: TAB_BAR.height, borderRadius: Radius.pill, ...shadow('tab') }}>
+        <TabBarMaterial />
+        <View style={{ flex: 1, flexDirection: 'row', padding: 4 }}>
+          {state.routes.map((route, index) => {
+            const isSelected = state.index === index;
+            const tab = primaryTabForRoute(route.name);
+            const label = descriptors[route.key]?.options.title ?? tab?.fallbackLabel ?? route.name;
+            return (
+              <TabButton
+                key={route.key}
+                label={label}
+                icon={tab?.icon}
+                isSelected={isSelected}
+                marker={marker}
+                ink={c.text1}
+                onPress={() => {
+                  if (isSelected) return;
+                  haptic('tap');
+                  const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                  if (!event.defaultPrevented) navigateToTab(route.key);
+                }}
+              />
+            );
+          })}
+        </View>
       </View>
     </View>
   );
 }
 
-interface FlatTabButtonProps {
-  readonly label: string;
-  readonly icon?: PrimaryTabIcon;
-  readonly isSelected: boolean;
-  readonly onPress: () => void;
-  readonly activeColor: string;
-  readonly inactiveColor: string;
+function isHidden(style: unknown): boolean {
+  return typeof style === 'object' && style !== null && 'display' in style && style.display === 'none';
 }
 
-function FlatTabButton({
+/** System glass on iOS 26+, a blur under a thin fill on older iOS, and a
+ *  near-solid fill on Android or with Reduce Transparency on. */
+function TabBarMaterial(): ReactNode {
+  const c = useThemeColors();
+  const reduceTransparency = useReduceTransparency();
+  const box = [StyleSheet.absoluteFill, { borderRadius: Radius.pill, overflow: 'hidden' as const }];
+  if (Platform.OS !== 'ios' || reduceTransparency) {
+    return <View style={[box, { backgroundColor: Colors.tabSolid, borderWidth: 1, borderColor: Colors.tabEdge }]} />;
+  }
+  if (GLASS_AVAILABLE) {
+    return (
+      <View style={box}>
+        <GlassView glassEffectStyle="regular" colorScheme={c.scheme} style={[StyleSheet.absoluteFill, { borderRadius: Radius.pill }]} />
+        {/* Bare glass takes on a light Page and washes out the white labels. */}
+        {c.scheme === 'dark' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.tabGlassDark }]} /> : null}
+      </View>
+    );
+  }
+  return (
+    <View style={[box, { borderWidth: 1, borderColor: Colors.tabEdge }]}>
+      <BlurView intensity={40} tint={c.scheme} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.tabGlass }]} />
+    </View>
+  );
+}
+
+/** Some iOS 26 betas report the look but lack the API; both must hold. */
+const GLASS_AVAILABLE = Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+function TabButton({
   label,
   icon,
   isSelected,
+  marker,
+  ink,
   onPress,
-  activeColor,
-  inactiveColor,
-}: FlatTabButtonProps): ReactNode {
-  const tint = isSelected ? activeColor : inactiveColor;
-  const reduceMotion = useReducedMotion();
-
-  // The icon dips under the finger (inside the 0.95–0.98 press band) and
-  // lifts a hair the moment its tab becomes active, then settles with the
-  // over-damped press spring — no wobble. Tabs are switched dozens of times a
-  // day, so the lift is barely there (1.04, not a pop) and it skips first
-  // mount: only a real switch animates. Reduce Motion drops both.
-  const iconScale = useSharedValue(1);
-  const iconAnim = useAnimatedStyle(() => ({ transform: [{ scale: iconScale.value }] }));
-  const wasSelected = useRef(isSelected);
-
-  useEffect(() => {
-    const becameSelected = isSelected && !wasSelected.current;
-    wasSelected.current = isSelected;
-    if (becameSelected && !reduceMotion) {
-      iconScale.value = withSequence(
-        withTiming(TAB_SELECT_LIFT, { duration: DURATION.press, easing: EASE_OUT }),
-        withSpring(1, SPRING.press),
-      );
-    }
-  }, [isSelected, iconScale, reduceMotion]);
-
+}: {
+  readonly label: string;
+  readonly icon?: PrimaryTabIcon;
+  readonly isSelected: boolean;
+  readonly marker: string;
+  readonly ink: string;
+  readonly onPress: () => void;
+}): ReactNode {
+  const tint = isSelected ? Colors.markerInk : ink;
   return (
-    <Pressable
+    <PressableScale
+      fill
+      haptic={false}
+      scaleTo={SCALE.icon}
       accessibilityRole="tab"
       accessibilityState={{ selected: isSelected }}
       accessibilityLabel={label}
       onPress={onPress}
-      onPressIn={() => {
-        if (!reduceMotion) iconScale.value = withTiming(SCALE.icon, TIMING.fast);
-      }}
-      onPressOut={() => {
-        if (!reduceMotion) iconScale.value = withSpring(1, SPRING.press);
-      }}
-      style={{ flex: 1, alignItems: 'center', rowGap: 3 }}
-      hitSlop={8}
-    >
-      <Animated.View
-        style={[{ height: 24, alignItems: 'center', justifyContent: 'center' }, iconAnim]}
-      >
-        {icon ? <PrimaryTabGlyph name={icon} size={22} color={tint} /> : null}
-      </Animated.View>
-      <ThemedText variant="caption" style={{ color: tint, fontSize: 11, lineHeight: 14 }}>
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+        borderRadius: Radius.pill,
+        backgroundColor: isSelected ? marker : 'transparent',
+      }}>
+      {icon ? <PrimaryTabGlyph name={icon} size={22} color={tint} /> : null}
+      <ThemedText variant="caption" numberOfLines={1} style={{ color: tint, fontSize: 11, lineHeight: 14 }}>
         {label}
       </ThemedText>
-    </Pressable>
+    </PressableScale>
   );
 }
-
-/** Selection lift: felt, not seen. Anything above ~1.04 reads as a pop. */
-const TAB_SELECT_LIFT = 1.04;
 
 /** Exact Figma paths from creds-design/design/figma/icons. Keeping these
  * local to the tab renderer preserves the shared icon system's name→glyph
@@ -257,5 +236,10 @@ const TAB_GLYPHS: Readonly<Record<PrimaryTabIcon, {
     viewBox: '0 0 24 24',
     strokeWidth: 1.5,
     d: 'M18 15.8369C19.4559 16.5683 20.7041 17.742 21.6152 19.2096C21.7956 19.5003 21.8858 19.6456 21.917 19.8468C21.9804 20.2558 21.7008 20.7585 21.3199 20.9204C21.1325 21 20.9216 21 20.5 21M16 11.5322C17.4817 10.7959 18.5 9.26686 18.5 7.5C18.5 5.73314 17.4817 4.20411 16 3.46776M14 7.5C14 9.98528 11.9852 12 9.49996 12C7.01468 12 4.99996 9.98528 4.99996 7.5C4.99996 5.01472 7.01468 3 9.49996 3C11.9852 3 14 5.01472 14 7.5ZM2.55919 18.9383C4.1535 16.5446 6.66933 15 9.49996 15C12.3306 15 14.8464 16.5446 16.4407 18.9383C16.79 19.4628 16.9646 19.725 16.9445 20.0599C16.9289 20.3207 16.7579 20.64 16.5495 20.7976C16.2819 21 15.9138 21 15.1776 21H3.82232C3.08613 21 2.71804 21 2.4504 20.7976C2.24201 20.64 2.07105 20.3207 2.05539 20.0599C2.03529 19.725 2.20992 19.4628 2.55919 18.9383Z',
+  },
+  'tab-settings': {
+    viewBox: '0 0 24 24',
+    strokeWidth: 1.5,
+    d: 'M9.39504 19.3711L9.97949 20.6856C10.1532 21.0768 10.4368 21.4093 10.7957 21.6426C11.1547 21.8759 11.5736 22.0001 12.0017 22C12.4298 22.0001 12.8488 21.8759 13.2077 21.6426C13.5667 21.4093 13.8502 21.0768 14.0239 20.6856L14.6084 19.3711C14.8164 18.9047 15.1664 18.5159 15.6084 18.26C16.0532 18.0034 16.5677 17.8941 17.0784 17.9478L18.5084 18.1C18.934 18.145 19.3636 18.0656 19.7451 17.8713C20.1265 17.6771 20.4434 17.3763 20.6573 17.0056C20.8714 16.635 20.9735 16.2103 20.951 15.7829C20.9285 15.3555 20.7825 14.9438 20.5306 14.5978L19.6839 13.4344C19.3825 13.0171 19.2214 12.5148 19.2239 12C19.2238 11.4866 19.3864 10.9864 19.6884 10.5711L20.535 9.40778C20.7869 9.06175 20.933 8.65007 20.9554 8.22267C20.9779 7.79528 20.8759 7.37054 20.6617 7C20.4478 6.62923 20.1309 6.32849 19.7495 6.13423C19.3681 5.93997 18.9385 5.86053 18.5128 5.90556L17.0828 6.05778C16.5722 6.11141 16.0576 6.00212 15.6128 5.74556C15.1699 5.48825 14.8199 5.09736 14.6128 4.62889L14.0239 3.31444C13.8502 2.92317 13.5667 2.59072 13.2077 2.3574C12.8488 2.12408 12.4298 1.99993 12.0017 2C11.5736 1.99993 11.1547 2.12408 10.7957 2.3574C10.4368 2.59072 10.1532 2.92317 9.97949 3.31444L9.39504 4.62889C9.18797 5.09736 8.83792 5.48825 8.39504 5.74556C7.95026 6.00212 7.43571 6.11141 6.92504 6.05778L5.4906 5.90556C5.06493 5.86053 4.63534 5.93997 4.25391 6.13423C3.87249 6.32849 3.55561 6.62923 3.34171 7C3.12753 7.37054 3.02549 7.79528 3.04798 8.22267C3.07046 8.65007 3.2165 9.06175 3.46838 9.40778L4.31504 10.5711C4.61698 10.9864 4.77958 11.4866 4.77949 12C4.77958 12.5134 4.61698 13.0137 4.31504 13.4289L3.46838 14.5922C3.2165 14.9382 3.07046 15.3499 3.04798 15.7773C3.02549 16.2047 3.12753 16.6295 3.34171 17C3.55582 17.3706 3.87274 17.6712 4.25411 17.8654C4.63548 18.0596 5.06496 18.1392 5.4906 18.0944L6.9206 17.9422C7.43127 17.8886 7.94581 17.9979 8.3906 18.2544C8.83513 18.511 9.18681 18.902 9.39504 19.3711Z M11.9999 15C13.6568 15 14.9999 13.6569 14.9999 12C14.9999 10.3431 13.6568 9 11.9999 9C10.3431 9 8.99992 10.3431 8.99992 12C8.99992 13.6569 10.3431 15 11.9999 15Z',
   },
 };

@@ -1,33 +1,27 @@
 /**
- * PageAppearanceSheet — the Page's Design screen, laid out like Linktree's
- * Design: the page fills the screen at visitor size, painted with the web's
- * template palette (what someone else sees on their phone), and a row of
- * features runs along the bottom — 模板 / 頭貼 / 背景 / 文字 / 頁尾, scrolling
- * sideways. Tapping one slides its controls up over the preview; tapping it
- * again (or the chevron) puts them away, so the preview stays the point.
+ * PageAppearanceSheet — the editor's Style sheet: half height over the real
+ * Page, which stays undimmed so every tap shows at once. Colours, background,
+ * font and footer, top to bottom.
+ *
+ * The options are still the signed format's eight templates and five fonts; the
+ * redesign's six palettes and six fonts need a new Page format that creds.id
+ * and older apps can read first (HANDOFF 2026-12, build order 1).
  *
  * Fonts past the first two, the custom colour and the footer are Pro
- * controls: `proLocked` turns them into a doorway to the plan, and never
- * rewrites an appearance a subscriber already applied.
+ * controls: a locked one is a doorway to the plan, and never rewrites an
+ * appearance a subscriber already applied.
  */
-import type { SFSymbol } from 'expo-symbols';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown, useReducedMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
 
-import { ModalSheet, sheetTopInset } from '@/components/common/ModalSheet';
+import { BottomSheet } from '@/components/common/BottomSheet';
 import { PressableScale } from '@/components/common/PressableScale';
-import { SfIcon } from '@/components/icons/SfIcon';
-import { ThemedButton, ThemedChoiceChip, ThemedSwitch, ThemedText, ThemedTextInput } from '@/components/themed';
-import { Radius, shadow } from '@/constants/radius';
+import { ThemedChoiceChip, ThemedSwitch, ThemedText, ThemedTextInput } from '@/components/themed';
+import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
-import { haptic } from '@/feedback/haptics';
-import { DURATION, EASE_OUT, SCALE } from '@/feedback/motion';
-import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { markerFor } from '@/page/marker';
 import {
   PAGE_BACKGROUND_IDS,
   PAGE_FONT_IDS,
@@ -36,254 +30,37 @@ import {
 } from '@/page/pageDesign';
 import { usePageDesignStore } from '@/page/pageDesignStore';
 import { useProGate } from '@/pro/useProGate';
-import { saveBio } from '@/profile/quickAddLink';
-import type { ProfileRecord } from '@solidarity/shared';
 
-import { SheetHeader } from './AddLinkSheet';
-import { PHONE_SCREEN_RADIUS, PageLivePreview } from './PageLivePreview';
-import { PublishChangesCard } from './PublishChangesCard';
-import { usePagePublish } from './usePagePublish';
-import { TEMPLATE_NATIVE_BACKGROUND, paletteFor } from './pagePreviewTheme';
-
-export interface PageAppearanceSheetProps {
-  readonly visible: boolean;
-  readonly record: ProfileRecord;
-  /** Real page address for the preview's `.pub-handle` line, when one exists. */
-  readonly handle?: string | null;
-  /** 頭貼 › change photo: opens the photo picker once this sheet has closed. */
-  readonly onEditAvatar?: () => void;
-  readonly onClose: () => void;
-}
-
-type DesignTab = 'theme' | 'header' | 'wallpaper' | 'text' | 'footer';
-
-const DESIGN_TABS: readonly { readonly key: DesignTab; readonly icon: SFSymbol }[] = [
-  { key: 'theme', icon: 'square.grid.2x2' },
-  { key: 'header', icon: 'person.crop.circle' },
-  { key: 'wallpaper', icon: 'photo' },
-  { key: 'text', icon: 'textformat' },
-  { key: 'footer', icon: 'text.alignleft' },
-];
-
-/** The feature bar's tile: Linktree's icon square with its name under it. */
-const TAB_TILE = 52;
-/** The bezel around the preview, so the screen reads as a phone. */
-const PHONE_BEZEL = 6;
+import { TEMPLATE_NATIVE_BACKGROUND, fontFor, paletteFor } from './pagePreviewTheme';
 
 const ignoreChange = (): void => undefined;
 
-export function PageAppearanceSheet({ visible, onClose, onEditAvatar, ...props }: PageAppearanceSheetProps): ReactNode {
-  // iOS won't present the photo sheet while this one is still sliding away,
-  // so the hand-off waits for the dismissal to finish (Android has no
-  // dismiss event and no such limit).
-  const avatarAfterDismiss = useRef(false);
-  const editAvatar =
-    onEditAvatar === undefined
-      ? undefined
-      : () => {
-          if (Platform.OS !== 'ios') {
-            onClose();
-            onEditAvatar();
-            return;
-          }
-          avatarAfterDismiss.current = true;
-          onClose();
-        };
-  return (
-    <ModalSheet
-      visible={visible}
-      onRequestClose={onClose}
-      onDismiss={() => {
-        if (!avatarAfterDismiss.current) return;
-        avatarAfterDismiss.current = false;
-        onEditAvatar?.();
-      }}>
-      {visible ? <DesignScreen {...props} onEditAvatar={editAvatar} onClose={onClose} /> : null}
-    </ModalSheet>
-  );
-}
-
-function DesignScreen({
-  record,
-  handle = null,
-  onEditAvatar,
+export function PageAppearanceSheet({
+  visible,
+  displayName,
   onClose,
-}: Omit<PageAppearanceSheetProps, 'visible'>): ReactNode {
+}: {
+  readonly visible: boolean;
+  /** Each font previews the owner's own name. */
+  readonly displayName: string;
+  readonly onClose: () => void;
+}): ReactNode {
   const { t } = useTranslation();
-  const c = useThemeColors();
-  const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
-  const [tab, setTab] = useState<DesignTab | null>(null);
-  const design = usePageDesignStore((state) => state.design);
-  // A design change is a draft until it is published; the button lives
-  // here too, so the owner never closes the sheet thinking it went live.
-  const pagePublish = usePagePublish(handle);
-
-  const panelIn = reduceMotion
-    ? FadeIn.duration(DURATION.enter)
-    : SlideInDown.duration(DURATION.enter).easing(EASE_OUT);
-  const panelOut = reduceMotion
-    ? FadeOut.duration(DURATION.exit)
-    : SlideOutDown.duration(DURATION.exit).easing(EASE_OUT);
-
   return (
-    <KeyboardAvoidingView behavior="padding" automaticOffset className="flex-1 bg-pageBg" style={{ paddingTop: sheetTopInset(insets.top) }}>
-      <SheetHeader title={t('pageDesign.design')} canGoBack={false} onClose={onClose} />
-      <View style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ paddingVertical: 20, paddingBottom: 32 }}>
-          {/* The page as a visitor's phone shows it: a bezel around the live preview. */}
-          <View
-            style={{
-              alignSelf: 'center',
-              width: '82%',
-              padding: PHONE_BEZEL,
-              borderRadius: PHONE_SCREEN_RADIUS + PHONE_BEZEL,
-              borderWidth: 1,
-              borderColor: c.divider,
-              backgroundColor: c.cardBg,
-              ...shadow('lift'),
-            }}>
-            <PageLivePreview
-              record={record}
-              blocks={design.blocks}
-              appearance={design.appearance}
-              handle={handle}
-              variant="public"
-            />
-          </View>
-        </ScrollView>
-        {tab !== null ? (
-          <Animated.View
-            key={tab}
-            entering={panelIn}
-            exiting={panelOut}
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '62%' }}>
-            <DesignPanel
-              tab={tab}
-              record={record}
-              onEditAvatar={onEditAvatar}
-              onDismiss={() => { setTab(null); }}
-            />
-          </Animated.View>
-        ) : null}
-      </View>
-      {pagePublish.showCard && tab === null ? (
-        <View className="px-4 pb-3 pt-2">
-          <PublishChangesCard
-            state={pagePublish.cardState}
-            onPublish={pagePublish.publish}
-            onDismiss={pagePublish.dismiss}
-          />
-        </View>
-      ) : null}
-      <DesignTabBar
-        selected={tab}
-        bottomInset={insets.bottom}
-        onSelect={(next) => { setTab((current) => (current === next ? null : next)); }}
-      />
-    </KeyboardAvoidingView>
+    <BottomSheet visible={visible} title={t('pageDesign.style.sheet')} onClose={onClose} maxHeight={0.56} dim={false}>
+      <StyleGroup label={t('pageDesign.colors')}><ThemeControls /></StyleGroup>
+      <StyleGroup label={t('pageDesign.tab.wallpaper')}><WallpaperControls /></StyleGroup>
+      <StyleGroup label={t('pageDesign.fonts')}><TextControls displayName={displayName} /></StyleGroup>
+      <StyleGroup label={t('pageDesign.tab.footer')}><FooterControls /></StyleGroup>
+    </BottomSheet>
   );
 }
 
-function DesignTabBar({
-  selected,
-  bottomInset,
-  onSelect,
-}: {
-  readonly selected: DesignTab | null;
-  readonly bottomInset: number;
-  readonly onSelect: (tab: DesignTab) => void;
-}): ReactNode {
-  const { t } = useTranslation();
-  const c = useThemeColors();
+function StyleGroup({ label, children }: { readonly label: string; readonly children: ReactNode }): ReactNode {
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: c.divider, backgroundColor: c.cardBg, paddingBottom: Math.max(bottomInset, 12) }}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 12, gap: 6 }}>
-        {DESIGN_TABS.map(({ key, icon }) => {
-          const active = selected === key;
-          const label = t(`pageDesign.tab.${key}`);
-          return (
-            <PressableScale
-              key={key}
-              haptic="tap"
-              scaleTo={SCALE.tile}
-              onPress={() => { onSelect(key); }}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: active }}
-              style={{ width: TAB_TILE + 20, alignItems: 'center', gap: 6 }}>
-              <View
-                style={{
-                  width: TAB_TILE,
-                  height: TAB_TILE,
-                  borderRadius: Radius.card,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: active ? c.primaryBlue : c.divider,
-                  backgroundColor: active ? c.chipSurface : c.pageBg,
-                }}>
-                <SfIcon name={icon} size={20} color={active ? c.primaryBlue : c.text1} />
-              </View>
-              <ThemedText variant="caption" numberOfLines={1} style={{ color: active ? c.primaryBlue : c.text2 }}>
-                {label}
-              </ThemedText>
-            </PressableScale>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
-/** The slid-up controls of one feature. */
-function DesignPanel({
-  tab,
-  record,
-  onEditAvatar,
-  onDismiss,
-}: {
-  readonly tab: DesignTab;
-  readonly record: ProfileRecord;
-  readonly onEditAvatar: (() => void) | undefined;
-  readonly onDismiss: () => void;
-}): ReactNode {
-  const { t } = useTranslation();
-  const c = useThemeColors();
-  return (
-    <View
-      style={{
-        borderTopLeftRadius: Radius.sheet,
-        borderTopRightRadius: Radius.sheet,
-        borderWidth: 1,
-        borderBottomWidth: 0,
-        borderColor: c.divider,
-        backgroundColor: c.cardBg,
-        ...shadow('sheet'),
-      }}>
-      <View className="flex-row items-center justify-between" style={{ paddingLeft: 16, paddingTop: 6 }}>
-        <ThemedText variant="titleMedium" accessibilityRole="header">{t(`pageDesign.tab.${tab}`)}</ThemedText>
-        <PressableScale
-          haptic="tap"
-          onPress={onDismiss}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.done')}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          <SfIcon name="chevron.down" size={15} color={c.text2} />
-        </PressableScale>
-      </View>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, paddingTop: 4, gap: 14 }}>
-        {tab === 'theme' ? <ThemeControls /> : null}
-        {tab === 'header' ? <HeaderControls record={record} onEditAvatar={onEditAvatar} /> : null}
-        {tab === 'wallpaper' ? <WallpaperControls /> : null}
-        {tab === 'text' ? <TextControls /> : null}
-        {tab === 'footer' ? <FooterControls /> : null}
-      </ScrollView>
+    <View style={{ gap: 10 }}>
+      <ThemedText variant="bodySmall" tone="secondary" style={{ fontSize: 14 }}>{label}</ThemedText>
+      {children}
     </View>
   );
 }
@@ -316,47 +93,6 @@ function ThemeControls(): ReactNode {
   );
 }
 
-function HeaderControls({
-  record,
-  onEditAvatar,
-}: {
-  readonly record: ProfileRecord;
-  readonly onEditAvatar: (() => void) | undefined;
-}): ReactNode {
-  const { t } = useTranslation();
-  const [bio, setBio] = useState(record.bio);
-  const [saving, setSaving] = useState(false);
-  return (
-    <>
-      {onEditAvatar !== undefined ? (
-        <ThemedButton label={t('meHome.editPhoto')} icon="person.crop.circle" variant="secondary" fullWidth onPress={onEditAvatar} />
-      ) : null}
-      <ThemedTextInput
-        label={t('meEdit.bio')}
-        value={bio}
-        onChangeText={setBio}
-        placeholder={t('meEdit.bioPlaceholder')}
-        maxLength={500}
-        multiline
-      />
-      <ThemedButton
-        label={t('common.save')}
-        fullWidth
-        loading={saving}
-        disabled={bio.trim() === record.bio.trim()}
-        onPress={() => {
-          setSaving(true);
-          void saveBio(bio).then((ok) => {
-            setSaving(false);
-            if (ok) haptic('success');
-            else pushToast(t('meEdit.saveFailed'), 'error');
-          });
-        }}
-      />
-    </>
-  );
-}
-
 function WallpaperControls(): ReactNode {
   const { t } = useTranslation();
   const { designUnlocked, openUpgrade } = useProGate();
@@ -384,29 +120,52 @@ function WallpaperControls(): ReactNode {
   );
 }
 
-function TextControls(): ReactNode {
+function TextControls({ displayName }: { readonly displayName: string }): ReactNode {
   const { t } = useTranslation();
+  const c = useThemeColors();
   const { designUnlocked, openUpgrade } = useProGate();
-  const appearance = usePageDesignStore((state) => state.design.appearance);
+  const font = usePageDesignStore((state) => state.design.appearance.font);
   const setAppearance = usePageDesignStore((state) => state.setAppearance);
+  const sample = displayName.trim().length > 0 ? displayName.trim() : 'creds.id';
   return (
-    <View className="flex-row flex-wrap gap-2">
-      {PAGE_FONT_IDS.map((font, index) => (
-        <ThemedChoiceChip
-          key={font}
-          label={t(`pageDesign.font.${font}`)}
-          selected={appearance.font === font}
-          pro={index > 1 && !designUnlocked}
-          onPress={() => {
-            if (index > 1 && !designUnlocked) {
-              openUpgrade();
-              return;
-            }
-            setAppearance({ font });
-          }}
-        />
-      ))}
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {PAGE_FONT_IDS.map((option, index) => {
+        const locked = index > 1 && !designUnlocked;
+        const selected = option === font;
+        const label = t(`pageDesign.font.${option}`);
+        const family = fontFor(option);
+        return (
+          <PressableScale
+            key={option}
+            haptic="selection"
+            onPress={() => {
+              if (locked) openUpgrade();
+              else setAppearance({ font: option });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={locked ? `${label}, Pro` : label}
+            accessibilityState={{ selected }}
+            style={{ width: 104, gap: 6 }}>
+            <View
+              style={{
+                height: 60,
+                paddingHorizontal: 8,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: Radius.field,
+                borderWidth: selected ? 2 : 1,
+                borderColor: selected ? c.primaryBlue : c.divider,
+                backgroundColor: c.cardBg,
+              }}>
+              <ThemedText variant="titleMedium" numberOfLines={1} style={family === undefined ? undefined : { fontFamily: family }}>
+                {sample}
+              </ThemedText>
+            </View>
+            <ThemedText variant="bodySmall" numberOfLines={1}>{locked ? `${label} · Pro` : label}</ThemedText>
+          </PressableScale>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -524,7 +283,7 @@ function ProTextField({
   );
 }
 
-/** A template as its visitors see it: the ground, a name bar and two cards. */
+/** A template as its ground with its marker stroke on it. */
 function TemplateSwatch({
   template,
   label,
@@ -545,45 +304,29 @@ function TemplateSwatch({
     showBrand: true,
     footerText: '',
   });
-  const [first = palette.cardBg, second, ...rest] = palette.stops;
-  const card = {
-    height: 12,
-    borderRadius: Math.min(palette.cardRadius, 6),
-    borderWidth: 1,
-    borderColor: palette.cardBorder,
-    backgroundColor: palette.cardBg,
-  } as const;
-  const face = (
-    <View style={{ flex: 1, padding: 10, gap: 6, justifyContent: 'center' }}>
-      <View style={{ alignSelf: 'center', width: 18, height: 18, borderRadius: Radius.pill, backgroundColor: palette.iconBg }} />
-      <View style={{ alignSelf: 'center', width: 36, height: 4, borderRadius: Radius.xs, backgroundColor: palette.text }} />
-      <View style={card} />
-      <View style={card} />
-    </View>
-  );
+  const [first = palette.cardBg, second = first, ...rest] = palette.stops;
   return (
     <PressableScale
-      haptic="tap"
+      haptic="selection"
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      style={{ alignItems: 'center', gap: 6 }}>
+      style={{ alignItems: 'center', gap: 6, width: 56 }}>
       <View
         style={{
-          width: 72,
-          height: 104,
-          borderRadius: Radius.card,
-          borderWidth: 2,
+          width: 56,
+          height: 56,
+          padding: selected ? 2 : 1,
+          borderRadius: Radius.button,
+          borderWidth: selected ? 2 : 1,
           borderColor: selected ? c.primaryBlue : c.divider,
-          overflow: 'hidden',
-          backgroundColor: first,
         }}>
-        {second === undefined ? face : (
-          <LinearGradient colors={[first, second, ...rest]} style={{ flex: 1 }}>{face}</LinearGradient>
-        )}
+        <LinearGradient colors={[first, second, ...rest]} style={{ flex: 1, borderRadius: Radius.field, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 28, height: 15, backgroundColor: markerFor(template) }} />
+        </LinearGradient>
       </View>
-      <ThemedText variant="caption" style={{ color: selected ? c.primaryBlue : c.text2 }}>{label}</ThemedText>
+      <ThemedText variant="bodySmall" numberOfLines={1}>{label}</ThemedText>
     </PressableScale>
   );
 }

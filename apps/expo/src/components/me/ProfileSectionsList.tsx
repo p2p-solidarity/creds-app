@@ -20,7 +20,6 @@ import {
   MAX_PAGE_ITEM_PRICE_LENGTH,
   MAX_PAGE_ITEM_TITLE_LENGTH,
   MAX_PAGE_ITEMS_PER_BLOCK,
-  MAX_PAGE_SECTIONS,
   blockHasCardSize,
   cardSizeOf,
   type PageBlock,
@@ -31,10 +30,7 @@ import { preparePageDesign, usePageDesignStore } from '@/page/pageDesignStore';
 import { useProGate } from '@/pro/useProGate';
 
 import { CardSizePicker } from './CardSizePicker';
-import { PHONE_SCREEN_RADIUS, PageBlockPreview, PageLivePreview, type PreviewBlockEditing } from './PageLivePreview';
-import { PageCollapsibleHeader } from './PageCollapsibleHeader';
-import { PublishChangesCard } from './PublishChangesCard';
-import { usePagePublish } from './usePagePublish';
+import { PageBlockPreview, PageLivePreview, type PreviewBlockEditing } from './PageLivePreview';
 import { useProfileStore } from '@/profile/store';
 import { isRenderableLinkUrl, uuid, type ProfileRecord } from '@solidarity/shared';
 
@@ -42,22 +38,15 @@ import { isRenderableLinkUrl, uuid, type ProfileRecord } from '@solidarity/share
 const MEDIA_BLOCK_TYPES: ReadonlySet<PageBlockType> = new Set(['portfolio', 'featured', 'video', 'shop']);
 
 export interface ProfileSectionsListProps {
-  /** Opens the add sheet scoped to sections (the header's ＋). */
-  readonly onAddSection: () => void;
   /** The public projection the preview paints — the same record a visitor
    *  would resolve, not the owner's full one. */
   readonly previewRecord: ProfileRecord;
-  /** Real page address for the preview's handle line, when one exists. */
-  readonly previewHandle: string | null;
 }
 
 export function ProfileSectionsList({
-  onAddSection,
   previewRecord,
-  previewHandle,
 }: ProfileSectionsListProps): ReactNode {
   const { t } = useTranslation();
-  const c = useThemeColors();
   const status = usePageDesignStore((state) => state.status);
   const error = usePageDesignStore((state) => state.error);
   const design = usePageDesignStore((state) => state.design);
@@ -66,7 +55,6 @@ export function ProfileSectionsList({
   const removeBlock = usePageDesignStore((state) => state.removeBlock);
   const { locked } = useProGate();
   const [editing, setEditing] = useState<PageBlock | null>(null);
-  const pagePublish = usePagePublish(previewHandle);
   const movableBlocks = blocks.filter((block) => block.type !== 'links');
 
   /** Pro-only section on a lapsed plan: its controls go to the plan, never edit. */
@@ -104,19 +92,7 @@ export function ProfileSectionsList({
   };
 
   return (
-    <View className="gap-3 px-4">
-      <PageCollapsibleHeader
-        title={t('mePage.sections')}
-        summary={status === 'ready' ? `${movableBlocks.length}/${MAX_PAGE_SECTIONS}` : null}
-        add={{
-          label: t('pageDesign.addSection'),
-          disabled: status !== 'ready' || movableBlocks.length >= MAX_PAGE_SECTIONS,
-          onPress: onAddSection,
-        }}
-      />
-
-      {/* Never folded: a section just added from ＋ must show up where it
-          will live, not disappear into a closed group. */}
+    <View className="gap-3">
       {status === 'loading' ? (
         <ThemedSurface padded className="items-center gap-2">
           <ActivityIndicator color={Colors.primaryBlue} />
@@ -134,41 +110,18 @@ export function ProfileSectionsList({
         </ThemedSurface>
       ) : (
         <>
-          {/* The page itself is the editor: it paints as visitors see it, a
-              tapped block opens its editor, a long-pressed one drags to a new
-              place and a swiped-left one asks to be removed; the links block
-              stays first and is edited from the list above. */}
-          <View
-            style={{
-              borderRadius: PHONE_SCREEN_RADIUS + 6,
-              borderWidth: 1,
-              borderColor: c.divider,
-              padding: 6,
-              backgroundColor: c.cardBg,
-            }}>
-            <PageLivePreview
-              record={previewRecord}
-              blocks={blocks}
-              appearance={design.appearance}
-              handle={previewHandle}
-              editing={blockEditing}
-            />
-          </View>
-          {movableBlocks.length > 0 ? (
-            <ThemedText variant="caption" tone="tertiary" style={{ textAlign: 'center' }}>
-              {t('pageDesign.gestureHint')}
-            </ThemedText>
-          ) : null}
+          {/* The blocks paint as visitors see them: a tap opens one, a long
+              press drags it and a left swipe asks to remove it. */}
+          <PageLivePreview
+            record={previewRecord}
+            blocks={blocks}
+            appearance={design.appearance}
+            variant="public"
+            blocksOnly
+            editing={blockEditing}
+          />
         </>
       )}
-
-      {pagePublish.showCard ? (
-        <PublishChangesCard
-          state={pagePublish.cardState}
-          onPublish={pagePublish.publish}
-          onDismiss={pagePublish.dismiss}
-        />
-      ) : null}
 
       <PageBlockEditorSheet block={editing} onClose={() => { setEditing(null); }} />
     </View>

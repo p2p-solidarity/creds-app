@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalSheet, sheetTopInset } from '@/components/common/ModalSheet';
 import { Colors } from '@/constants/Colors';
-import { useContactStore } from '@/contacts/repository';
+import { isSavableEmail, useContactStore } from '@/contacts/repository';
 import { showError } from '@/feedback/appAlert';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -81,6 +81,10 @@ function ManualContactEntryContent({
     if (saving) return;
     if (trimmedName.length === 0) {
       setValidationMessage(t('contactManual.nameRequired'));
+      return;
+    }
+    if (!isSavableEmail(email)) {
+      setValidationMessage(t('contactForm.emailInvalid'));
       return;
     }
     const now = new Date();

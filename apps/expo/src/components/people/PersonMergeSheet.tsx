@@ -4,89 +4,77 @@
  * unmerging gives both back exactly as they were.
  */
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalSheet } from '@/components/common/ModalSheet';
 import { SheetToolbar } from '@/components/people/EditContactSheet';
 import { PersonRow } from '@/components/people/PersonRow';
-import { ThemedButton, ThemedText } from '@/components/themed';
+import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import i18next from 'i18next';
 import { sameNameKey, usePeople, type Person } from '@/people/person';
 import { useProfileSnapshotStore, type VerifiedSnapshot } from '@/people/profileSnapshots';
 
 export type PersonMergeTarget =
-  | { readonly kind: 'page'; readonly page: VerifiedSnapshot; readonly merged: boolean }
+  | { readonly kind: 'page'; readonly page: VerifiedSnapshot }
   | { readonly kind: 'contact'; readonly contactId: string; readonly name: string };
 
-export function PersonMergeSection({ target }: { readonly target: PersonMergeTarget }): ReactNode {
+export async function confirmUnmerge(did: string): Promise<void> {
+  const { t } = i18next;
+  const ok = await confirmDialog({
+    title: t('peopleMerge.unmergeTitle'),
+    message: t('peopleMerge.unmergeMessage'),
+    confirmLabel: t('peopleMerge.unmerge'),
+  });
+  if (!ok) return;
+  useProfileSnapshotStore.getState().linkContact(did, null);
+  pushToast(t('peopleMerge.unmerged'), 'success', 2000);
+}
+
+export function PersonMergeSheet({
+  target,
+  visible,
+  onClose,
+}: {
+  readonly target: PersonMergeTarget;
+  readonly visible: boolean;
+  readonly onClose: () => void;
+}): ReactNode {
   const { t } = useTranslation();
   const linkContact = useProfileSnapshotStore((s) => s.linkContact);
-  const [picking, setPicking] = useState(false);
-
-  if (target.kind === 'page' && target.merged) {
-    return (
-      <ThemedButton
-        fullWidth
-        variant="secondary"
-        label={t('peopleMerge.unmerge')}
-        onPress={() => {
+  return (
+    <ModalSheet visible={visible} presentationStyle="formSheet" onRequestClose={onClose}>
+      <MergePicker
+        target={target}
+        onClose={onClose}
+        onPick={(person) => {
           void (async () => {
+            const page = target.kind === 'page' ? target.page : person.page;
+            const contactId = target.kind === 'contact' ? target.contactId : person.contact?.id;
+            if (!page || !contactId) return;
             const ok = await confirmDialog({
-              title: t('peopleMerge.unmergeTitle'),
-              message: t('peopleMerge.unmergeMessage'),
-              confirmLabel: t('peopleMerge.unmerge'),
+              title: t('peopleMerge.confirmTitle'),
+              message: t('peopleMerge.confirmMessage', { page: page.record.displayName }),
+              confirmLabel: t('peopleMerge.merge'),
             });
             if (!ok) return;
-            linkContact(target.page.did, null);
-            pushToast(t('peopleMerge.unmerged'), 'success', 2000);
+            linkContact(page.did, contactId);
+            haptic('success');
+            pushToast(t('peopleMerge.merged'), 'success', 2000);
+            onClose();
+            if (target.kind === 'contact') {
+              router.replace({ pathname: '/people/profile/[did]', params: { did: page.did } });
+            }
           })();
         }}
       />
-    );
-  }
-
-  return (
-    <>
-      <ThemedButton
-        fullWidth
-        variant="secondary"
-        icon="person.2"
-        label={target.kind === 'page' ? t('peopleMerge.mergeWithContact') : t('peopleMerge.mergeWithPage')}
-        onPress={() => { setPicking(true); }}
-      />
-      <ModalSheet visible={picking} presentationStyle="formSheet" onRequestClose={() => { setPicking(false); }}>
-        <MergePicker
-          target={target}
-          onClose={() => { setPicking(false); }}
-          onPick={(person) => {
-            void (async () => {
-              const page = target.kind === 'page' ? target.page : person.page;
-              const contactId = target.kind === 'contact' ? target.contactId : person.contact?.id;
-              if (!page || !contactId) return;
-              const ok = await confirmDialog({
-                title: t('peopleMerge.confirmTitle'),
-                message: t('peopleMerge.confirmMessage', { page: page.record.displayName }),
-                confirmLabel: t('peopleMerge.merge'),
-              });
-              if (!ok) return;
-              linkContact(page.did, contactId);
-              haptic('success');
-              pushToast(t('peopleMerge.merged'), 'success', 2000);
-              setPicking(false);
-              if (target.kind === 'contact') {
-                router.replace({ pathname: '/people/profile/[did]', params: { did: page.did } });
-              }
-            })();
-          }}
-        />
-      </ModalSheet>
-    </>
+    </ModalSheet>
   );
 }
 

@@ -60,6 +60,17 @@ const FALLBACK_MATERIAL: AndroidSymbol = 'help_outline';
 // SF Symbol → Material Symbol mapping. Material catalog: https://fonts.google.com/icons
 // Add a new entry whenever a new SF name shows up in the codebase.
 const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
+  creditcard: 'credit_card',
+  moon: 'dark_mode',
+  star: 'star',
+  doc: 'draft',
+  'arrow.right': 'arrow_forward',
+  message: 'chat_bubble',
+  'bubble.left': 'chat_bubble',
+  'wrench.and.screwdriver': 'build',
+  'arrow.triangle.merge': 'merge',
+  'square.on.square': 'content_copy',
+  'arrow.triangle.2.circlepath.camera': 'flip_camera_ios',
   airplayaudio: 'airplay',
   'antenna.radiowaves.left.and.right': 'cell_tower',
   'arrow.clockwise': 'refresh',
@@ -163,6 +174,7 @@ const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
   // creds-design `#i-contrast` — the appearance/theme control.
   'circle.lefthalf.filled': 'contrast',
   'paperplane.fill': 'send',
+  paperplane: 'send',
   pawprint: 'pets',
   pencil: 'edit',
   'pencil.circle.fill': 'edit',
@@ -187,6 +199,7 @@ const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'plus.circle.fill': 'add_circle',
   'play.fill': 'play_arrow',
   'play.rectangle.fill': 'smart_display',
+  'play.rectangle': 'smart_display',
   qrcode: 'qr_code',
   'qrcode.viewfinder': 'qr_code_scanner',
   safari: 'public',

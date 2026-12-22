@@ -4,13 +4,13 @@
  *
  *   primary       → `.btn`        `--color-inverted` fill: ink by day, cream by night
  *   inverted      → bg=white, fg=black, NO border (on dark imagery)
- *   secondary     → `.btn-ghost`  card fill, 1pt divider stroke
+ *   secondary     → page fill, plum label and 1pt plum edge (cream by night)
  *   dottedOutline → bg=clear, fg=primaryBlue, dashed primaryBlue stroke
  *   destructive   → bg=clear, fg=destructive, 1pt destructive stroke
  *
  * Every variant: 6pt corners (`--radius-button`), 16pt medium label (13pt at
  * `sm`, like `.btn-sm`), pressed scale 0.97. Height is FIXED per size — 36 /
- * 48 / 56, the web's `.btn-sm` and the editor's 48pt control line — so an
+ * 48 / 52, the editor's 48pt control line, a screen's main action 52 — so an
  * icon, a spinner or a shrunk label never makes two buttons differ. Pass
  * `icon` (an SF Symbol) rather than a hand-coloured `leadingIcon`: the glyph
  * then takes the label's colour in either theme.
@@ -58,11 +58,11 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 /** creds.id `--radius-button`. */
 const BUTTON_RADIUS = Radius.button;
 
-/** One control height per size: `.btn-sm` 36, the editor's 48 line, a hero 56. */
+/** One control height per size: `.btn-sm` 36, the editor's 48 line, a screen's main action 52. */
 const SIZE_HEIGHT: Readonly<Record<ButtonSize, number>> = {
   sm: 36,
   md: 48,
-  lg: 56,
+  lg: 52,
 };
 const SIZE_ICON: Readonly<Record<ButtonSize, number>> = {
   sm: 13,
@@ -104,6 +104,8 @@ export interface ThemedButtonProps extends Omit<PressableProps, 'children' | 'st
   readonly icon?: SFSymbol;
   /** A custom leading node (brand glyphs); prefer `icon`. */
   readonly leadingIcon?: ReactNode;
+  /** The → after a screen's main action. */
+  readonly arrow?: boolean;
   /** Override the default haptic, or pass `false` to disable. */
   readonly haptic?: HapticKind | false;
 }
@@ -116,6 +118,7 @@ export function ThemedButton({
   loading = false,
   icon,
   leadingIcon,
+  arrow = false,
   haptic,
   disabled,
   className: _className,
@@ -194,6 +197,11 @@ export function ThemedButton({
               }}>
               {label}
             </Text>
+            {arrow ? (
+              <View style={styles.arrow}>
+                <SfIcon name="arrow.right" size={SIZE_ICON[size]} color={cfg.fg} weight="medium" />
+              </View>
+            ) : null}
           </>
         )}
       </Pressable>
@@ -220,9 +228,9 @@ function variantConfig(variant: ButtonVariant, theme: ThemeColors): VariantStyle
       };
     case 'secondary':
       return {
-        bg: theme.cardBg,
-        fg: theme.text1,
-        borderColor: theme.divider,
+        bg: theme.pageBg,
+        fg: theme.primaryBlue,
+        borderColor: theme.primaryBlue,
         borderWidth: 1,
         weight: '500',
       };
@@ -249,4 +257,5 @@ function variantConfig(variant: ButtonVariant, theme: ThemeColors): VariantStyle
 const styles = StyleSheet.create({
   fullWidth: { alignSelf: 'stretch' },
   icon: { marginRight: 8 },
+  arrow: { marginLeft: 10 },
 });

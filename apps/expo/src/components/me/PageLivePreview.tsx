@@ -80,6 +80,9 @@ export interface PageLivePreviewProps {
    *  paint (hidden ones dimmed and tagged) so they can be found. Visitors
    *  never pass it. */
   readonly editing?: PreviewBlockEditing;
+  /** Only the blocks after the links, straight on the caller's own ground: the
+   *  Page view and the editor draw the header and the links themselves. */
+  readonly blocksOnly?: boolean;
 }
 
 export interface PreviewBlockEditing {
@@ -100,6 +103,7 @@ export function PageLivePreview({
   variant = 'editor',
   handle = null,
   editing,
+  blocksOnly = false,
 }: PageLivePreviewProps): ReactNode {
   const { t } = useTranslation();
   const drag = useRowDragController();
@@ -146,18 +150,21 @@ export function PageLivePreview({
     );
   };
 
+  const readOnlyBlocks = (editing === undefined ? renderedBlocks : renderedBlocks.filter((block) => block.type === 'links'))
+    .filter((block) => !blocksOnly || block.type !== 'links');
+
   const content = (
     <View
-      style={{
+      style={blocksOnly ? undefined : {
         paddingTop: metrics.padTop,
         paddingHorizontal: metrics.padX,
         paddingBottom: metrics.padBottom,
       }}>
-      <PagePreviewHeader record={record} handle={handle} {...chrome} />
+      {blocksOnly ? null : <PagePreviewHeader record={record} handle={handle} {...chrome} />}
 
-      {renderedBlocks.length === 0 ? <PagePreviewEmpty {...chrome} /> : null}
+      {renderedBlocks.length === 0 && !blocksOnly ? <PagePreviewEmpty {...chrome} /> : null}
 
-      {(editing === undefined ? renderedBlocks : renderedBlocks.filter((block) => block.type === 'links')).map((block) => (
+      {readOnlyBlocks.map((block) => (
         <View key={block.id} style={{ marginTop: metrics.sectionGap }}>
           {renderBody(block)}
         </View>
@@ -195,10 +202,11 @@ export function PageLivePreview({
         </View>
       ) : null}
 
-      <PagePreviewFooter appearance={appearance} {...chrome} />
+      {blocksOnly ? null : <PagePreviewFooter appearance={appearance} {...chrome} />}
     </View>
   );
 
+  if (blocksOnly) return content;
   return <PageGround appearance={appearance}>{content}</PageGround>;
 }
 
@@ -275,15 +283,18 @@ export function PageItemsPreview({
 
 /** The ground is the web palette's: one stop is flat; the gradient template
  *  runs 165° and sun 180°, as `GRADIENT_GROUND` / `SUN_GROUND` do. */
-function PageGround({
+export function PageGround({
   appearance,
+  fill = false,
   children,
 }: {
   readonly appearance: PageAppearance;
+  /** The whole screen instead of a rounded sample. */
+  readonly fill?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   const palette = paletteFor(appearance);
-  const frame = { borderRadius: PHONE_SCREEN_RADIUS, overflow: 'hidden' as const };
+  const frame = fill ? { flex: 1 } : { borderRadius: PHONE_SCREEN_RADIUS, overflow: 'hidden' as const };
   const [first = palette.cardBg, second, ...rest] = palette.stops;
   if (second === undefined) {
     return <View style={[frame, { backgroundColor: first }]}>{children}</View>;

@@ -53,10 +53,12 @@ export interface SlideUpSheetProps {
   readonly onClose: () => void;
   /** A light action sheet closes on a backdrop tap; the publish preview doesn't. */
   readonly dismissOnBackdrop?: boolean;
+  /** `false` leaves the screen behind undimmed. */
+  readonly dim?: boolean;
   readonly children: (close: SheetClose) => ReactNode;
 }
 
-export function SlideUpSheet({ visible, onClose, dismissOnBackdrop = false, children }: SlideUpSheetProps): ReactNode {
+export function SlideUpSheet({ visible, onClose, dismissOnBackdrop = false, dim = true, children }: SlideUpSheetProps): ReactNode {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
   const closeLabel = t('common.close');
@@ -147,7 +149,7 @@ export function SlideUpSheet({ visible, onClose, dismissOnBackdrop = false, chil
       <View style={styles.root}>
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: Colors.overlayBg }, backdropStyle]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: dim ? Colors.overlayBg : 'transparent' }, backdropStyle]}
         />
         {dismissOnBackdrop ? (
           <Pressable

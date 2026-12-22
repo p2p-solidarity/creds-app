@@ -1,0 +1,56 @@
+/**
+ * What Settings and Present say about the saved passport: whether one exists,
+ * whether the app's own chip read still counts as verified (L2 / L3 — a retired
+ * or unverified record never does), and which proofs it gave.
+ */
+import { useEffect, useMemo } from 'react';
+
+import { credentialTrustDisplayLevelFor } from '@/credentials/trustDisplay';
+import { useDisplayClaims, useIdentityData } from '@/identity';
+
+import { privateClaimsExpiry, readPassportPrivateClaims } from './privateClaims';
+
+export const PASSPORT_PROOF_KINDS = ['human', 'age', 'nationality', 'name'] as const;
+export type PassportProofKind = (typeof PASSPORT_PROOF_KINDS)[number];
+
+const KIND_BY_CLAIM: Readonly<Record<string, PassportProofKind>> = {
+  is_human: 'human',
+  age_over_18: 'age',
+  nationality: 'nationality',
+  field_name: 'name',
+};
+
+export type PassportSummary =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'saved';
+      readonly verified: boolean;
+      readonly proofs: readonly PassportProofKind[];
+      /** Unix seconds, or null when the record never kept one. */
+      readonly expiresAt: number | null;
+    };
+
+export function usePassportSummary(): PassportSummary {
+  const hydrated = useIdentityData((state) => state.hydrated);
+  const hydrate = useIdentityData((state) => state.hydrate);
+  const cards = useIdentityData((state) => state.identityCards);
+  const claims = useDisplayClaims();
+  useEffect(() => {
+    if (!hydrated) void hydrate().catch(() => undefined);
+  }, [hydrate, hydrated]);
+
+  return useMemo(() => {
+    if (!hydrated) return { kind: 'loading' };
+    const passport = cards.find((card) => card.type === 'passport');
+    if (passport === undefined) return { kind: 'none' };
+    const held = new Set(claims.map((claim) => KIND_BY_CLAIM[claim.claimType]));
+    const privateClaims = readPassportPrivateClaims();
+    return {
+      kind: 'saved',
+      verified: credentialTrustDisplayLevelFor(passport) !== 'L1',
+      proofs: PASSPORT_PROOF_KINDS.filter((kind) => held.has(kind)),
+      expiresAt: privateClaims?.credentialId === passport.id ? privateClaimsExpiry(privateClaims) : null,
+    };
+  }, [cards, claims, hydrated]);
+}

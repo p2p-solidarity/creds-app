@@ -1,492 +1,235 @@
+/** A contact without a Page: how to reach them, their accounts, the user's note
+ *  and where the contact came from. Everything else is behind ⋯. */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Image, TextInput, View, type TextInputInstance } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Image, Share, View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { animalImageSource } from '@/cards/animals';
+import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
-import {
-  contactSourceDescription,
-  contactSourceTag,
-} from '@/components/people/contactSource';
+import { AccountSheet } from '@/components/people/AccountSheet';
+import { ContactActions } from '@/components/people/ContactActions';
+import { contactSourceDescription } from '@/components/people/contactSource';
 import { EditContactSheet } from '@/components/people/EditContactSheet';
-import { PersonDetailMoreSheet } from '@/components/people/PersonDetailMoreSheet';
-import { PersonMergeSection } from '@/components/people/PersonMergeSection';
-import {
-  ContextTag,
-  PersonHeroCard,
-  PersonLinksCard,
-  StatusTag,
-  buildContactRows,
-  formatIsoDate,
-} from '@/components/people/personDetailSupport';
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
+import { FactRow } from '@/components/people/FactRow';
+import { PersonHeader, PersonIdentity, PersonLinkRows, PersonSection, PersonTopBar } from '@/components/people/PersonLayout';
+import { PageAvatar } from '@/components/people/PageAvatar';
+import { PersonMergeSheet } from '@/components/people/PersonMergeSheet';
+import { PersonMoreSheet, type PersonMoreAction } from '@/components/people/PersonMoreSheet';
+import { PersonNoteSheet } from '@/components/people/PersonNoteSheet';
+import { TagPeopleSheet } from '@/components/people/TagPeopleSheet';
+import { ThemedText } from '@/components/themed';
 import { Radius } from '@/constants/radius';
+import { useThemeColors } from '@/constants/useThemeColors';
 import { useContact, useContactStore } from '@/contacts/repository';
 import { shareContactVCard } from '@/contacts/shareContactVCard';
 import { showError } from '@/feedback/appAlert';
+import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
-import { fadeUpIn } from '@/feedback/motion';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { safeBack } from '@/navigation/safeBack';
-import { usePageLinkedTo } from '@/people/person';
-import type { Animal, Contact } from '@solidarity/shared';
+import { useMarker } from '@/page/marker';
+import { contactLinks, tagsByUse, usePageLinkedTo, usePeople } from '@/people/person';
+import type { Contact } from '@solidarity/shared';
 
-const HORIZONTAL_PADDING = 16;
+type Panel = 'more' | 'note' | 'edit' | 'merge' | 'account' | 'tags';
+
+const INVITE_URL = 'https://creds.id';
 
 export default function PersonDetailScreen(): ReactNode {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const contact = useContact(id);
-  const upsert = useContactStore((state) => state.upsert);
-  const remove = useContactStore((state) => state.remove);
-  const loadDetail = useContactStore((state) => state.loadDetail);
-  const reduceMotion = useReducedMotion();
-  const insets = useSafeAreaInsets();
-  const noteInputRef = useRef<TextInputInstance>(null);
   // A contact merged into a Page is shown as that one person.
   const mergedInto = usePageLinkedTo(id);
   useEffect(() => {
     if (mergedInto) router.replace({ pathname: '/people/profile/[did]', params: { did: mergedInto.did } });
   }, [mergedInto]);
-
-  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
-  const [editSheetOpen, setEditSheetOpen] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const displayName = contact?.businessCard.name ?? name ?? t('personDetail.fallbackName');
-  const source = contact ? contactSourceDescription(contact, t) : undefined;
-  const sourceTag = contact ? contactSourceTag(contact, t) : undefined;
-
-  const onShare = (): void => {
-    if (!contact || sharing) return;
-    const target = contact;
-    setSharing(true);
-    void (async () => {
-      try {
-        await shareContactVCard([target.id], loadDetail, t('personDetail.share'));
-      } catch (error) {
-        showError({
-          context: 'Contacts › Share Contact',
-          summary: t('personDetail.shareFailed'),
-          error,
-        });
-      } finally {
-        setSharing(false);
-      }
-    })();
-  };
-
-  const onSaveNote = (note: string): void => {
-    if (!contact) return;
-    const trimmed = note.trim();
-    void (async () => {
-      try {
-        await upsert({
-          ...contact,
-          notes: trimmed.length > 0 ? trimmed : undefined,
-        });
-      } catch (error) {
-        showError({
-          context: 'Contacts › Edit Note',
-          summary: t('personDetail.updateFailed'),
-          error,
-        });
-      }
-    })();
-  };
-
-  const onDelete = (): void => {
-    if (!contact) return;
-    const target = contact;
-    void (async () => {
-      try {
-        await remove(target.id);
-        haptic('success');
-        pushToast(t('peopleList.contactDeleted'), 'success', 2000);
-        safeBack();
-      } catch (error) {
-        haptic('error');
-        showError({
-          context: 'Contacts › Delete Contact',
-          summary: t('peopleList.deleteFailed'),
-          error,
-        });
-      }
-    })();
-  };
+  const [panel, setPanel] = useState<Panel | null>(null);
 
   return (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
-      <TopBar
-        onBack={safeBack}
-        onShare={onShare}
-        shareDisabled={!contact || sharing}
-        onMore={() => { setMoreSheetOpen(true); }}
-        moreDisabled={!contact}
-      />
-
-      <KeyboardAwareScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={16}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: 32, gap: 16 }}
-      >
-        <Animated.View entering={fadeUpIn(0, reduceMotion)}>
-          <HeroCard
-            contact={contact}
-            displayName={displayName}
-            sourceTag={sourceTag}
-            onEditNote={() => { noteInputRef.current?.focus(); }}
-          />
-        </Animated.View>
-        {contact ? (
-          <Animated.View entering={fadeUpIn(1, reduceMotion)}>
-            <ContactMethodsSection contact={contact} />
-          </Animated.View>
-        ) : null}
-        {contact && source ? (
-          <Animated.View entering={fadeUpIn(2, reduceMotion)}>
-            <ContactMetadataSection contact={contact} source={source} />
-          </Animated.View>
-        ) : null}
-        {contact ? (
-          <Animated.View entering={fadeUpIn(3, reduceMotion)}>
-            <NotesSection
-              contact={contact}
-              inputRef={noteInputRef}
-              onSave={onSaveNote}
-            />
-          </Animated.View>
-        ) : null}
-        {contact ? (
-          <Animated.View entering={fadeUpIn(4, reduceMotion)} style={{ paddingHorizontal: HORIZONTAL_PADDING, gap: 10 }}>
-            <PersonMergeSection target={{ kind: 'contact', contactId: contact.id, name: contact.businessCard.name }} />
-            <ThemedButton
-              fullWidth
-              variant="secondary"
-              label={t('personDetail.exportVCard')}
-              icon="square.and.arrow.up"
-              loading={sharing}
-              onPress={onShare}
-            />
-          </Animated.View>
-        ) : null}
-      </KeyboardAwareScrollView>
-
+      <PersonTopBar onMore={contact ? () => { setPanel('more'); } : null} />
       {contact ? (
-        <PersonDetailMoreSheet
-          key={`${contact.id}:${contact.notes ?? ''}`}
-          visible={moreSheetOpen}
-          contact={contact}
-          onSave={onSaveNote}
-          onDelete={onDelete}
-          onEditContact={() => { setEditSheetOpen(true); }}
-          onClose={() => { setMoreSheetOpen(false); }}
-        />
-      ) : null}
-
-      {contact ? (
-        <EditContactSheet
-          visible={editSheetOpen}
-          contact={contact}
-          onClose={() => { setEditSheetOpen(false); }}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-function TopBar({
-  onBack,
-  onShare,
-  shareDisabled,
-  onMore,
-  moreDisabled,
-}: {
-  readonly onBack: () => void;
-  readonly onShare: () => void;
-  readonly shareDisabled: boolean;
-  readonly onMore: () => void;
-  readonly moreDisabled: boolean;
-}): ReactNode {
-  const { t } = useTranslation();
-  return (
-    <View className="flex-row items-center justify-between px-3" style={{ height: 56 }}>
-      <IconAction label={t('personDetail.back')} onPress={onBack} icon="chevron.left" />
-      <View className="flex-row items-center gap-1">
-        <IconAction
-          label={t('personDetail.share')}
-          onPress={onShare}
-          icon="square.and.arrow.up"
-          disabled={shareDisabled}
-        />
-        <IconAction
-          label={t('personDetail.more')}
-          onPress={onMore}
-          icon="ellipsis.circle"
-          disabled={moreDisabled}
-        />
-      </View>
-    </View>
-  );
-}
-
-function IconAction({
-  label,
-  onPress,
-  icon,
-  disabled = false,
-}: {
-  readonly label: string;
-  readonly onPress: () => void;
-  readonly icon: 'chevron.left' | 'square.and.arrow.up' | 'ellipsis.circle';
-  readonly disabled?: boolean;
-}): ReactNode {
-  return (
-    <PressableScale
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}
-    >
-      <SfIcon name={icon} size={icon === 'chevron.left' ? 24 : 22} color={Colors.text1} />
-    </PressableScale>
-  );
-}
-
-function HeroCard({
-  contact,
-  displayName,
-  sourceTag,
-  onEditNote,
-}: {
-  readonly contact: Contact | undefined;
-  readonly displayName: string;
-  readonly sourceTag: string | undefined;
-  readonly onEditNote: () => void;
-}): ReactNode {
-  const note = contact?.notes?.trim();
-
-  return (
-    <PersonHeroCard style={{ marginHorizontal: HORIZONTAL_PADDING }}>
-      <AvatarCircle
-        name={displayName}
-        profileImage={contact?.businessCard.profileImage}
-        animal={contact?.businessCard.animal}
-      />
-      <ThemedText variant="headlineMedium" numberOfLines={2} style={{ textAlign: 'center' }}>
-        {displayName}
-      </ThemedText>
-      <HeroNoteLine note={note} onEditNote={onEditNote} />
-      {contact ? (
-        <View className="flex-row flex-wrap items-center justify-center gap-2">
-          <StatusTag contact={contact} />
-          {sourceTag ? <ContextTag label={sourceTag} /> : null}
-        </View>
-      ) : null}
-    </PersonHeroCard>
-  );
-}
-
-function HeroNoteLine({
-  note,
-  onEditNote,
-}: {
-  readonly note: string | undefined;
-  readonly onEditNote: () => void;
-}): ReactNode {
-  const { t } = useTranslation();
-  return (
-    <PressableScale
-      onPress={onEditNote}
-      accessibilityRole="button"
-      accessibilityLabel={t('personDetail.editNote')}
-      className="flex-row items-center justify-center gap-1.5 px-3"
-      style={{ minHeight: 44, alignSelf: 'stretch' }}
-    >
-      <SfIcon name="square.and.pencil" size={13} color={Colors.text2} />
-      <ThemedText variant="bodySmall" tone="secondary" numberOfLines={1}>
-        {note && note.length > 0 ? note : t('personDetail.tapToAddNote')}
-      </ThemedText>
-    </PressableScale>
-  );
-}
-
-function AvatarCircle({
-  name,
-  profileImage,
-  animal,
-}: {
-  readonly name: string;
-  readonly profileImage: string | undefined;
-  readonly animal: Animal | undefined;
-}): ReactNode {
-  const source = profileImage
-    ? { uri: `data:image/png;base64,${profileImage}` }
-    : animal
-      ? animalImageSource(animal)
-      : undefined;
-  return (
-    <View
-      style={{
-        width: 88,
-        height: 88,
-        borderRadius: Radius.pill,
-        backgroundColor: Colors.gradientCream,
-        borderWidth: 1,
-        borderColor: Colors.divider,
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-      }}
-    >
-      {source ? (
-        <Image source={source} style={{ width: 88, height: 88 }} resizeMode="cover" />
+        <ContactDetail contact={contact} panel={panel} setPanel={setPanel} />
       ) : (
-        <ThemedText variant="headlineLarge" tone="secondary">
-          {initialOf(name)}
-        </ThemedText>
+        <PersonHeader>
+          <PersonIdentity avatar={<PageAvatar avatar={null} displayName={name ?? ''} size={92} />} name={name ?? t('personDetail.fallbackName')} lines={[]} />
+        </PersonHeader>
       )}
     </View>
   );
 }
 
-function ContactMethodsSection({ contact }: { readonly contact: Contact }): ReactNode {
-  const rows = useMemo(() => buildContactRows(contact), [contact]);
-  return <PersonLinksCard rows={rows} style={{ marginHorizontal: HORIZONTAL_PADDING }} />;
-}
-
-function ContactMetadataSection({
+function ContactDetail({
   contact,
-  source,
+  panel,
+  setPanel,
 }: {
   readonly contact: Contact;
-  readonly source: string;
+  readonly panel: Panel | null;
+  readonly setPanel: (next: Panel | null) => void;
 }): ReactNode {
-  const { t } = useTranslation();
-  return (
-    <ThemedSurface
-      variant="card"
-      style={{ marginHorizontal: HORIZONTAL_PADDING, overflow: 'hidden' }}
-    >
-      <FactRow
-        icon="person.text.rectangle"
-        label={t('personDetail.source')}
-        value={source}
-        divided
-      />
-      <FactRow
-        icon="arrow.clockwise"
-        label={t('personDetail.updated')}
-        value={formatIsoDate(contact.businessCard.updatedAt)}
-      />
-    </ThemedSurface>
-  );
-}
+  const { t, i18n } = useTranslation();
+  const c = useThemeColors();
+  const insets = useSafeAreaInsets();
+  const marker = useMarker();
+  const card = contact.businessCard;
+  const people = usePeople();
+  const known = useMemo(() => tagsByUse(people), [people]);
+  const links = useMemo(() => contactLinks(card), [card]);
+  const phone = trimmed(card.phone);
+  const email = trimmed(card.email);
+  const note = trimmed(contact.notes);
+  const close = (): void => { setPanel(null); };
+  const dateOf = (date: Date): string => date.toLocaleDateString(i18n.language);
 
-function FactRow({
-  icon,
-  label,
-  value,
-  divided = false,
-}: {
-  readonly icon: 'person.text.rectangle' | 'arrow.clockwise';
-  readonly label: string;
-  readonly value: string;
-  readonly divided?: boolean;
-}): ReactNode {
-  return (
-    <View className="flex-row items-center gap-3 px-4" style={{ minHeight: 62 }}>
-      <View style={{ width: 24, alignItems: 'center' }}>
-        <SfIcon name={icon} size={18} color={Colors.text1} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, paddingVertical: 9, gap: 1 }}>
-        <ThemedText variant="bodySmall" tone="secondary">
-          {label}
-        </ThemedText>
-        <ThemedText variant="bodyMedium" numberOfLines={1} selectable>
-          {value}
-        </ThemedText>
-      </View>
-      {divided ? <Divider /> : null}
-    </View>
-  );
-}
-
-function NotesSection({
-  contact,
-  inputRef,
-  onSave,
-}: {
-  readonly contact: Contact;
-  readonly inputRef: RefObject<TextInputInstance | null>;
-  readonly onSave: (note: string) => void;
-}): ReactNode {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState(contact.notes ?? '');
-
-  useEffect(() => {
-    setDraft(contact.notes ?? '');
-  }, [contact.id, contact.notes]);
-
-  const saveIfChanged = (): void => {
-    if (draft.trim() !== (contact.notes ?? '').trim()) onSave(draft);
+  const onExport = (): void => {
+    void shareContactVCard([contact.id], useContactStore.getState().loadDetail, t('personDetail.exportVCard')).catch((error: unknown) => {
+      showError({ context: 'Contacts › Share Contact', summary: t('personDetail.shareFailed'), error });
+    });
   };
 
+  const onDelete = (): void => {
+    void (async () => {
+      const ok = await confirmDialog({
+        title: t('peopleList.deleteNameTitle', { name: card.name }),
+        message: t('peopleList.deleteOneMessage'),
+        confirmLabel: t('peopleList.delete'),
+        destructive: true,
+      });
+      if (!ok) return;
+      try {
+        await useContactStore.getState().remove(contact.id);
+        haptic('success');
+        pushToast(t('peopleList.contactDeleted'), 'success', 2000);
+        safeBack();
+      } catch (error) {
+        haptic('error');
+        showError({ context: 'Contacts › Delete Contact', summary: t('peopleList.deleteFailed'), error });
+      }
+    })();
+  };
+
+  const onTags = (tags: readonly string[]): void => {
+    void useContactStore.getState().upsert({ ...contact, tags: [...tags] }).catch((error: unknown) => {
+      showError({ context: 'Contacts › Edit Tags', summary: t('personDetail.updateFailed'), error });
+    });
+  };
+
+  const actions: readonly PersonMoreAction[] = [
+    {
+      icon: 'paperplane',
+      label: t('personDetail.invite'),
+      onPress: () => { void Share.share({ message: t('personDetail.inviteText', { url: INVITE_URL }) }).catch(() => undefined); },
+    },
+    { icon: 'square.and.pencil', label: t('personDetail.editContact'), onPress: () => { setPanel('edit'); } },
+    { icon: 'square.and.arrow.up', label: t('personDetail.exportVCard'), onPress: onExport },
+    { icon: 'person.2', label: t('personDetail.merge'), onPress: () => { setPanel('merge'); } },
+  ];
+
   return (
-    <ThemedSurface
-      variant="card"
-      className="flex-row items-start gap-3 px-4 py-3"
-      style={{ marginHorizontal: HORIZONTAL_PADDING }}
-    >
-      <View style={{ width: 24, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        <SfIcon name="square.and.pencil" size={18} color={Colors.text1} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <ThemedText variant="bodySmall" tone="secondary">
-          {t('personDetail.noteLabel')}
-        </ThemedText>
-        <TextInput
-          ref={inputRef}
-          value={draft}
-          onChangeText={setDraft}
-          onBlur={saveIfChanged}
-          onSubmitEditing={saveIfChanged}
-          multiline
-          placeholder={t('personDetail.notePlaceholder')}
-          placeholderTextColor={Colors.text3}
-          accessibilityLabel={t('personDetail.noteLabel')}
-          className="text-text1"
-          style={{ minHeight: 60, padding: 0, fontSize: 15, lineHeight: 22, textAlignVertical: 'top' }}
-        />
-      </View>
-    </ThemedSurface>
+    <>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        <PersonHeader>
+          <PersonIdentity
+            avatar={<ContactPicture contact={contact} />}
+            name={card.name}
+            lines={[card.title, card.company].flatMap((line) => trimmed(line) ?? [])}
+          />
+          <View className="flex-row flex-wrap items-center" style={{ gap: 10 }}>
+            {contact.tags.map((tag) => <View key={tag}><MarkerText marker={marker} variant="bodyMedium">{tag}</MarkerText></View>)}
+            <PressableScale
+              haptic="tap"
+              onPress={() => { setPanel('tags'); }}
+              accessibilityRole="button"
+              accessibilityLabel={t('peopleList.tags')}
+              className="flex-row items-center"
+              style={{ minHeight: 44, minWidth: 44, gap: 8 }}>
+              <SfIcon name="plus" size={17} color={c.primaryBlue} />
+              {contact.tags.length === 0 ? <ThemedText variant="bodyMedium" style={{ color: c.primaryBlue }}>{t('peopleList.tags')}</ThemedText> : null}
+            </PressableScale>
+          </View>
+          <ContactActions phone={phone} email={email} />
+
+          <PersonSection title={t('mePage.accounts')}>
+            <PersonLinkRows links={links} />
+            <PressableScale
+              haptic="tap"
+              onPress={() => { setPanel('account'); }}
+              accessibilityRole="button"
+              accessibilityLabel={t('personDetail.addAccount')}
+              className="flex-row items-center"
+              style={{ minHeight: 58, gap: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.divider }}>
+              <View style={{ width: 20, alignItems: 'center' }}><SfIcon name="plus" size={17} color={c.primaryBlue} /></View>
+              <ThemedText variant="bodyMedium" style={{ fontSize: 16, color: c.primaryBlue, fontWeight: '500' }}>{t('personDetail.addAccount')}</ThemedText>
+            </PressableScale>
+          </PersonSection>
+
+          <PersonSection title={t('personDetail.noteLabel')}>
+            <PressableScale
+              haptic="tap"
+              onPress={() => { setPanel('note'); }}
+              accessibilityRole="button"
+              accessibilityLabel={note === null ? t('personDetail.tapToAddNote') : `${t('personDetail.editNote')}, ${note}`}
+              style={{ minHeight: 58, paddingVertical: 14, justifyContent: 'center', borderTopWidth: 1, borderTopColor: c.divider }}>
+              <ThemedText variant="bodyMedium" tone={note === null ? 'secondary' : 'primary'} style={{ fontSize: 16, lineHeight: 24 }}>
+                {note ?? t('personDetail.tapToAddNote')}
+              </ThemedText>
+            </PressableScale>
+            <FactRow label={t('personDetail.met')} value={dateOf(contact.receivedAt)} />
+            {phone === null ? null : <FactRow label={t('personDetail.phone')} value={phone} />}
+            {email === null ? null : <FactRow label={t('personDetail.email')} value={email} />}
+            <FactRow label={t('personDetail.source')} value={contactSourceDescription(contact, t) ?? contact.source} />
+            {contact.verificationStatus === 'Unverified' ? null : (
+              <FactRow label={t('personDetail.exchange')} value={exchangeStatus(contact, t, dateOf)} />
+            )}
+            <FactRow label={t('personDetail.updated')} value={dateOf(card.updatedAt)} last />
+          </PersonSection>
+        </PersonHeader>
+      </ScrollView>
+
+      <PersonMoreSheet visible={panel === 'more'} actions={actions} onDelete={onDelete} onClose={close} />
+      {panel === 'note' ? <PersonNoteSheet target={{ kind: 'contact', contact }} onClose={close} /> : null}
+      {panel === 'account' ? <AccountSheet contact={contact} onClose={close} /> : null}
+      {panel === 'tags' ? <TagPeopleSheet known={known} initial={contact.tags} onClose={close} onSave={onTags} /> : null}
+      <PersonMergeSheet visible={panel === 'merge'} target={{ kind: 'contact', contactId: contact.id, name: card.name }} onClose={close} />
+      <EditContactSheet visible={panel === 'edit'} contact={contact} onClose={close} />
+    </>
   );
 }
 
-function Divider(): ReactNode {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: 52,
-        right: 0,
-        bottom: 0,
-        borderBottomWidth: 0.5,
-        borderBottomColor: Colors.divider,
-      }}
-    />
-  );
+function exchangeStatus(contact: Contact, t: ReturnType<typeof useTranslation>['t'], dateOf: (date: Date) => string): string {
+  switch (contact.verificationStatus) {
+    case 'Verified':
+      return contact.exchangeTimestamp
+        ? t('personDetail.verifiedOn', { date: dateOf(contact.exchangeTimestamp) })
+        : t('personDetail.verified');
+    case 'Pending':
+      return t('personDetail.pending');
+    case 'Failed':
+      return t('personDetail.failed');
+    case 'Unverified':
+      return t('personDetail.unverified');
+  }
 }
 
-function initialOf(name: string): string {
-  const trimmed = name.trim();
-  return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : '?';
+function ContactPicture({ contact }: { readonly contact: Contact }): ReactNode {
+  const { profileImage, animal, name } = contact.businessCard;
+  const source = profileImage
+    ? { uri: `data:image/png;base64,${profileImage}` }
+    : animal
+      ? animalImageSource(animal)
+      : undefined;
+  if (source === undefined) return <PageAvatar avatar={null} displayName={name} size={92} />;
+  return <Image source={source} style={{ width: 92, height: 92, borderRadius: Radius.pill }} resizeMode="cover" />;
+}
+
+function trimmed(value: string | undefined): string | null {
+  const text = value?.trim() ?? '';
+  return text.length > 0 ? text : null;
 }
