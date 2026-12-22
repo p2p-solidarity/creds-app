@@ -17,20 +17,23 @@ export function VerifiedArcs({
   size,
   ink,
   accent,
+  stroke = 2.2,
   children,
 }: {
   readonly size: number;
   /** For a surface that ignores the app theme (a Page's own ground). */
   readonly ink?: string;
   readonly accent?: string;
+  /** In the 40-unit drawing; the default suits a row, a large ring needs less. */
+  readonly stroke?: number;
   readonly children?: ReactNode;
 }): ReactNode {
   const c = useThemeColors();
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} viewBox="0 0 40 40" fill="none" style={{ position: 'absolute' }}>
-        <Path d={INK_ARC} stroke={ink ?? c.text1} strokeWidth={2.2} />
-        <Path d={ACCENT_ARC} stroke={accent ?? Colors.logoAccent} strokeWidth={2.2} />
+        <Path d={INK_ARC} stroke={ink ?? c.text1} strokeWidth={stroke} />
+        <Path d={ACCENT_ARC} stroke={accent ?? Colors.logoAccent} strokeWidth={stroke} />
       </Svg>
       {children}
     </View>

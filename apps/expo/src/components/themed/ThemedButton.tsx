@@ -4,6 +4,7 @@
  *
  *   primary       → `.btn`        `--color-inverted` fill: ink by day, cream by night
  *   inverted      → bg=white, fg=black, NO border (on dark imagery)
+ *   invertedOutline → the quieter one beside it, on the same dark ground
  *   secondary     → page fill, plum label and 1pt plum edge (cream by night)
  *   dottedOutline → bg=clear, fg=primaryBlue, dashed primaryBlue stroke
  *   destructive   → bg=clear, fg=destructive, 1pt destructive stroke
@@ -49,6 +50,7 @@ import { SCALE, SPRING } from '@/feedback/motion';
 export type ButtonVariant =
   | 'primary'
   | 'inverted'
+  | 'invertedOutline'
   | 'secondary'
   | 'dottedOutline'
   | 'destructive';
@@ -89,6 +91,7 @@ interface VariantStyle {
 const DEFAULT_HAPTIC: Readonly<Record<ButtonVariant, HapticKind>> = {
   primary: 'success',
   inverted: 'tap',
+  invertedOutline: 'tap',
   secondary: 'tap',
   dottedOutline: 'tap',
   destructive: 'warning',
@@ -224,6 +227,14 @@ function variantConfig(variant: ButtonVariant, theme: ThemeColors): VariantStyle
         bg: ON_DARK,
         fg: ON_LIGHT,
         borderWidth: 0,
+        weight: '500',
+      };
+    case 'invertedOutline':
+      return {
+        bg: 'transparent',
+        fg: ON_DARK,
+        borderColor: ON_DARK,
+        borderWidth: 1,
         weight: '500',
       };
     case 'secondary':

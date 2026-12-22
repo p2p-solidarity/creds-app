@@ -153,7 +153,7 @@ function AddressActions({ url, page, addressLive }: { readonly url: string; read
         accessibilityRole="button"
         accessibilityLabel={t('present.copyLink')}
         style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        <SfIcon name="doc.on.doc" size={17} color={theme.ink} />
+        <SfIcon name="doc.on.doc" size={17} color={theme.ink} fixedColor />
       </PressableScale>
       <ProfileShareSurface
         record={page.shareRecord}
@@ -167,7 +167,7 @@ function AddressActions({ url, page, addressLive }: { readonly url: string; read
             accessibilityRole="button"
             accessibilityLabel={t('mePage.share')}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <SfIcon name="square.and.arrow.up" size={17} color={theme.ink} />
+            <SfIcon name="square.and.arrow.up" size={17} color={theme.ink} fixedColor />
           </PressableScale>
         )}
       />

@@ -1,18 +1,15 @@
 /**
- * QR scanner.
+ * The live camera, decoding QR. Mount it only once camera access is granted.
  *
  * Chunked frames (sqc1 prefix) are routed into the shared QR reassembler
  * automatically; the consumer's onResult fires once with the reassembled
  * payload.
  */
 import type { ReactNode } from 'react';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef } from 'react';
+import { StyleSheet } from 'react-native';
 import { CameraView, type BarcodeScanningResult } from 'expo-camera';
 
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
-import { useTranslation } from '@/i18n';
-import { useCameraPermissionControl } from './useCameraPermission';
 import {
   isChunkFrame,
   QrChunkError,
@@ -20,18 +17,18 @@ import {
 } from '@solidarity/shared';
 
 export interface QrScannerProps {
+  readonly facing: 'front' | 'back';
   /** Fires once per decoded payload (single-frame or reassembled chunked). */
   readonly onResult: (payload: string) => void;
   /** Fires when a chunked burst progresses (received/total). */
   readonly onProgress?: (received: number, total: number) => void;
+  /** The camera could not start. */
+  readonly onUnavailable: () => void;
 }
 
-export function QrScanner({ onResult, onProgress }: QrScannerProps): ReactNode {
-  const { t } = useTranslation();
-  const permission = useCameraPermissionControl();
+export function QrScanner({ facing, onResult, onProgress, onUnavailable }: QrScannerProps): ReactNode {
   const reassembler = useMemo(() => new QrChunkReassembler(), []);
   const lastValue = useRef<string | null>(null);
-  const [mountError, setMountError] = useState<string | null>(null);
 
   const handleValue = useCallback(
     (value: string) => {
@@ -83,77 +80,13 @@ export function QrScanner({ onResult, onProgress }: QrScannerProps): ReactNode {
     [handleValue]
   );
 
-  if (permission.state === 'prompt') {
-    return (
-      <View style={styles.fill} className="items-center justify-center bg-pageBg p-6">
-        <ThemedSurface variant="card" padded className="gap-3">
-          <ThemedText variant="titleMedium">{t('scan.permission.preTitle')}</ThemedText>
-          <ThemedText variant="bodySmall" tone="secondary">
-            {t('scan.permission.preBody')}
-          </ThemedText>
-          <ThemedText variant="caption" tone="tertiary">
-            {t('scan.permission.privacy')}
-          </ThemedText>
-          <View className="mt-1 self-start">
-            <ThemedButton
-              variant="primary"
-              size="sm"
-              label={t('scan.permission.allow')}
-              onPress={() => {
-                void permission.request();
-              }}
-            />
-          </View>
-        </ThemedSurface>
-      </View>
-    );
-  }
-  if (permission.state === 'pending') {
-    return (
-      <View style={styles.fill} className="items-center justify-center bg-pageBg">
-        <ThemedText tone="secondary">{t('scan.permission.requesting')}</ThemedText>
-      </View>
-    );
-  }
-  if (permission.state === 'denied') {
-    return (
-      <View style={styles.fill} className="items-center justify-center bg-pageBg p-6">
-        <ThemedSurface variant="outlined" padded>
-          <ThemedText variant="titleMedium">{t('scan.permission.deniedTitle')}</ThemedText>
-          <ThemedText variant="bodySmall" tone="tertiary" className="mt-2">
-            {t('scan.permission.deniedBody')}
-          </ThemedText>
-          <View className="mt-4 self-start">
-            <ThemedButton
-              variant="primary"
-              size="sm"
-              label={t('scan.permission.openSettings')}
-              onPress={() => {
-                void Linking.openSettings();
-              }}
-            />
-          </View>
-        </ThemedSurface>
-      </View>
-    );
-  }
-  if (mountError) {
-    return (
-      <View style={styles.fill} className="items-center justify-center bg-pageBg">
-        <ThemedText tone="secondary">{mountError}</ThemedText>
-      </View>
-    );
-  }
-
   return (
     <CameraView
       style={styles.fill}
-      facing="back"
+      facing={facing}
       barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
       onBarcodeScanned={handleBarcodeScanned}
-      onMountError={({ message }) => {
-        setMountError(message || 'No camera available');
-      }}
+      onMountError={onUnavailable}
     />
   );
 }

@@ -1,25 +1,9 @@
 /**
- * Contact importer.
+ * Reads contacts out of a vCard file or the phone's address book, and saves the
+ * ones the user ticked (`ImportPicker`). Reading never writes.
  *
- * Entry points:
- *   - importFromVcf(text)         — parse a .vcf paste / file pick.
- *   - loadDeviceContacts()        — request OS Contacts permission and return
- *                                    a lightweight list (id + display fields)
- *                                    for an in-app multi-select picker. No
- *                                    writes to the local repository.
- *   - importDeviceContacts(rows)  — upsert the picked rows. Used by the new
- *                                    in-app picker so the user controls what
- *                                    gets imported instead of dumping the
- *                                    entire address book.
- *   - importFromDevice()          — legacy "import everything" path, kept as a
- *                                    fallback / for tests. New UI flows use
- *                                    the picker above.
- *
- * Dedupe note: the Swift service builds a deterministic SHA-256 UUID from
- * a stable identity key (email > phone > CN identifier > name|company|title)
- * so re-running an import never produces a duplicate row. We replicate that
- * here so a user who picks the same contact twice ends up with the same
- * stored ID, not 2x copies.
+ * Every contact gets an id derived from who it is, so importing the same person
+ * again finds the saved one instead of adding a copy.
  */
 import * as Contacts from 'expo-contacts';
 
@@ -29,8 +13,10 @@ import { parseVCardBundle, uuid, type Contact, type ParsedVCard } from '@solidar
 
 function vcfToContact(vc: ParsedVCard): Contact {
   const now = new Date();
+  // Name included: a household shares one phone number or mailbox.
+  const seed = ['vcard', vc.fullName, vc.emails[0] ?? '', (vc.phones[0] ?? '').replace(/\D+/g, '')];
   return {
-    id: uuid(),
+    id: deterministicUUID(seed.join('|').toLowerCase()),
     receivedAt: now,
     source: 'Manual',
     tags: [],
@@ -62,15 +48,45 @@ function vcfToContact(vc: ParsedVCard): Contact {
   };
 }
 
-/** Parse a .vcf payload and insert every card. Returns count inserted. */
-export async function importFromVcf(text: string): Promise<number> {
-  const cards = parseVCardBundle(text);
-  const upsert = useContactStore.getState().upsert;
-  for (const vc of cards) await upsert(vcfToContact(vc));
-  return cards.length;
+/** Every contact in a .vcf, each once. */
+export function contactsFromVcf(text: string): readonly Contact[] {
+  return uniqueById(parseVCardBundle(text).map(vcfToContact));
 }
 
-// --- importFromDevice helpers ---
+function uniqueById(contacts: readonly Contact[]): readonly Contact[] {
+  return [...new Map(contacts.map((contact) => [contact.id, contact])).values()];
+}
+
+/**
+ * Save the picked contacts. One that is already saved gets the newer details
+ * and keeps everything the user added: tags, notes, when they met.
+ */
+export async function importContacts(contacts: readonly Contact[]): Promise<number> {
+  const { loadDetail, upsert } = useContactStore.getState();
+  for (const contact of contacts) {
+    const saved = await loadDetail(contact.id);
+    await upsert(saved === null ? contact : withNewDetails(saved, contact));
+  }
+  return contacts.length;
+}
+
+function withNewDetails(saved: Contact, incoming: Contact): Contact {
+  const { name, title, company, email, phone, profileImage } = incoming.businessCard;
+  const card = saved.businessCard;
+  return {
+    ...saved,
+    businessCard: {
+      ...card,
+      name,
+      title: title ?? card.title,
+      company: company ?? card.company,
+      email: email ?? card.email,
+      phone: phone ?? card.phone,
+      profileImage: profileImage ?? card.profileImage,
+      updatedAt: new Date(),
+    },
+  };
+}
 
 /** Trim + collapse to nil-if-blank. Mirrors Swift `nilIfBlank()`. */
 function nilIfBlank(s: string | null | undefined): string | undefined {
@@ -131,7 +147,6 @@ interface DeviceContactDetails {
   readonly phones?: readonly { readonly number?: string }[];
   readonly company?: string | null;
   readonly jobTitle?: string;
-  readonly image?: string | null;
 }
 
 function deviceContactToContact(c: DeviceContactDetails): Contact | undefined {
@@ -188,63 +203,6 @@ function deviceContactToContact(c: DeviceContactDetails): Contact | undefined {
 }
 
 /**
- * Pull from the OS Contacts app (with permission prompt).
- * Returns the granted flag and the count of contacts inserted/refreshed.
- *
- * Dedupe is deterministic — calling this twice yields the same IDs, so the
- * repository upsert path replaces rather than appends.
- */
-export async function importFromDevice(): Promise<{
-  readonly granted: boolean;
-  readonly count: number;
-}> {
-  const { status } = await Contacts.requestPermissionsAsync();
-  const granted = status === Contacts.PermissionStatus.GRANTED;
-  if (!granted) return { granted: false, count: 0 };
-
-  // v56 class API. We request only the fields we map; everything else is
-  // wasted work + a privacy footgun on iOS limited-access mode.
-  const details = (await Contacts.Contact.getAllDetails([
-    Contacts.ContactField.FULL_NAME,
-    Contacts.ContactField.GIVEN_NAME,
-    Contacts.ContactField.FAMILY_NAME,
-    Contacts.ContactField.EMAILS,
-    Contacts.ContactField.PHONES,
-    Contacts.ContactField.COMPANY,
-    Contacts.ContactField.JOB_TITLE,
-    Contacts.ContactField.IMAGE,
-  ])) as readonly DeviceContactDetails[];
-
-  const upsert = useContactStore.getState().upsert;
-  const seen = new Set<string>();
-  let inserted = 0;
-  for (const raw of details) {
-    const c = deviceContactToContact(raw);
-    if (!c) continue;
-    if (seen.has(c.id)) continue;
-    seen.add(c.id);
-    await upsert(c);
-    inserted += 1;
-  }
-  return { granted: true, count: inserted };
-}
-
-/**
- * In-app multi-select picker payload — what the picker UI lists. Mirrors the
- * fields we render in the row + the raw bag we need to re-map at import time
- * so the picker doesn't fetch the address book twice.
- */
-export interface DeviceContactPickerRow {
-  /** Local picker key — stable across the session, not the OS id. */
-  readonly key: string;
-  readonly name: string;
-  readonly subtitle: string | undefined;
-  readonly email: string | undefined;
-  readonly phone: string | undefined;
-  readonly raw: DeviceContactDetails;
-}
-
-/**
  * Tier of Contacts access the OS granted.
  *   - `'all'`     — full access; `getAllDetails()` returns the whole book.
  *   - `'limited'` — iOS 18+ partial access; only the contacts the user
@@ -255,24 +213,15 @@ export interface DeviceContactPickerRow {
 export type ContactAccess = 'all' | 'limited' | 'none';
 
 /**
- * Permission-gated read of every visible device contact. Returns rows ready
- * to render in the picker plus the access tier. No repository writes — callers
- * decide which rows to upsert via `importDeviceContacts(...)`.
- *
- * `accessPrivileges === 'limited'` (iOS 18+) still reports `granted` and yields
- * only the user-selected subset; callers surface a "select more" affordance so
- * the user isn't trapped with whatever they shared first. It's `undefined` on
- * Android / pre-iOS-18, which we treat as full access.
+ * Asks for access and reads every contact the phone shares. iOS 18 can grant
+ * only a hand-picked subset (`limited`), and asking again does nothing.
  */
 export async function loadDeviceContacts(): Promise<{
   readonly access: ContactAccess;
-  readonly rows: readonly DeviceContactPickerRow[];
+  readonly contacts: readonly Contact[];
 }> {
-  const perm = await Contacts.requestPermissionsAsync();
-  const granted = perm.status === Contacts.PermissionStatus.GRANTED;
-  if (!granted) return { access: 'none', rows: [] };
-  const access: ContactAccess = perm.accessPrivileges === 'limited' ? 'limited' : 'all';
-
+  const permission = await Contacts.requestPermissionsAsync();
+  if (permission.status !== Contacts.PermissionStatus.GRANTED) return { access: 'none', contacts: [] };
   const details = (await Contacts.Contact.getAllDetails([
     Contacts.ContactField.FULL_NAME,
     Contacts.ContactField.GIVEN_NAME,
@@ -281,40 +230,12 @@ export async function loadDeviceContacts(): Promise<{
     Contacts.ContactField.PHONES,
     Contacts.ContactField.COMPANY,
     Contacts.ContactField.JOB_TITLE,
-    Contacts.ContactField.IMAGE,
   ])) as readonly DeviceContactDetails[];
-
-  const rows: DeviceContactPickerRow[] = [];
-  const seen = new Set<string>();
-  for (const [index, raw] of details.entries()) {
-    const row = deviceContactPickerRow(raw, index, seen);
-    if (row) rows.push(row);
-  }
-  rows.sort((a, b) => a.name.localeCompare(b.name));
-  return { access, rows };
-}
-
-function deviceContactPickerRow(
-  raw: DeviceContactDetails,
-  index: number,
-  seen: Set<string>
-): DeviceContactPickerRow | undefined {
-  const composed = nilIfBlank(raw.fullName ?? undefined);
-  const fallback = nilIfBlank(`${raw.givenName ?? ''} ${raw.familyName ?? ''}`.trim());
-  const name = composed ?? fallback;
-  if (!name) return undefined;
-
-  const email = nilIfBlank(raw.emails?.[0]?.address);
-  const phone = nilIfBlank(raw.phones?.[0]?.number);
-  const company = nilIfBlank(raw.company ?? undefined);
-  const title = nilIfBlank(raw.jobTitle);
-  const orgLine = [company, title].filter(Boolean).join(' · ');
-  const subtitle = email ?? phone ?? (orgLine.length > 0 ? orgLine : undefined);
-  const key = raw.id && raw.id.length > 0 ? `cn:${raw.id}` : `idx:${String(index)}`;
-  if (seen.has(key)) return undefined;
-
-  seen.add(key);
-  return { key, name, subtitle, email, phone, raw };
+  const contacts = details.map(deviceContactToContact).filter((contact) => contact !== undefined);
+  return {
+    access: permission.accessPrivileges === 'limited' ? 'limited' : 'all',
+    contacts: [...uniqueById(contacts)].sort((x, y) => x.businessCard.name.localeCompare(y.businessCard.name)),
+  };
 }
 
 /**
@@ -328,26 +249,4 @@ function deviceContactPickerRow(
 export async function presentContactAccessPicker(): Promise<number> {
   const granted = await Contacts.Contact.presentAccessPicker();
   return granted.length;
-}
-
-/**
- * Upsert the rows the user picked. Dedupe is deterministic so re-importing
- * the same contact does not create a second row.
- */
-export async function importDeviceContacts(
-  rows: readonly DeviceContactPickerRow[]
-): Promise<number> {
-  if (rows.length === 0) return 0;
-  const upsert = useContactStore.getState().upsert;
-  const seen = new Set<string>();
-  let inserted = 0;
-  for (const row of rows) {
-    const c = deviceContactToContact(row.raw);
-    if (!c) continue;
-    if (seen.has(c.id)) continue;
-    seen.add(c.id);
-    await upsert(c);
-    inserted += 1;
-  }
-  return inserted;
 }

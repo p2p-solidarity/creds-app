@@ -1,87 +1,68 @@
-/**
- * VCF import, laid out like the other settings sub-pages.
- * Pick a .vcf file → parse → insert each contact.
- */
+/** Import a vCard file: the system file picker, then the same list as the phone import. */
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { safeBack } from '@/navigation/safeBack';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { importFromVcf } from '@/contacts/importer';
-import { SettingsBlockSection, SettingsScreenTitle } from '@/components/settings/SettingsBlocks';
+import { ImportHeader, ImportPicker } from '@/components/people/ImportPicker';
 import { ThemedButton, ThemedText } from '@/components/themed';
+import { contactsFromVcf } from '@/contacts/importer';
 import { useTranslation } from '@/i18n';
-import { pushToast } from '@/feedback/toast';
+import { safeBack } from '@/navigation/safeBack';
+import type { Contact } from '@solidarity/shared';
 
-export default function ImportVcf() {
+/** `null` = the file held no contact this app could read. */
+type Loaded = readonly Contact[] | null;
+
+/** `undefined` = the user backed out of the file picker. */
+async function pickVcf(): Promise<Loaded | undefined> {
+  const picked = await DocumentPicker.getDocumentAsync({
+    type: ['text/vcard', 'text/x-vcard', 'text/directory', 'public.vcard'],
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+  const file = picked.canceled ? undefined : picked.assets[0];
+  if (file === undefined) return undefined;
+  const contacts = contactsFromVcf(await FileSystem.readAsStringAsync(file.uri, { encoding: FileSystem.EncodingType.UTF8 }));
+  return contacts.length === 0 ? null : contacts;
+}
+
+export default function ImportVcfScreen(): ReactNode {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const [busy, setBusy] = useState(false);
-  const [lastImport, setLastImport] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
+  const picking = useRef(false);
 
-  const onPick = async () => {
-    setBusy(true);
-    try {
-      const res = await DocumentPicker.getDocumentAsync({
-        type: ['text/vcard', 'text/x-vcard', 'text/directory', 'public.vcard'],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (res.canceled) return;
-      const asset = res.assets[0];
-      if (!asset) return;
-      const text = await FileSystem.readAsStringAsync(asset.uri, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-      const inserted = await importFromVcf(text);
-      setLastImport(inserted);
-      pushToast(t('contactVcf.importedToast', { count: inserted }), 'success');
-    } catch (err) {
-      pushToast(t('contactVcf.importFailed', { message: String((err as Error).message) }), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const pick = useCallback(async (): Promise<void> => {
+    if (picking.current) return;
+    picking.current = true;
+    const next = await pickVcf().catch((): Loaded => null);
+    picking.current = false;
+    if (next === undefined) safeBack();
+    else setLoaded(next);
+  }, []);
+  useEffect(() => { void pick(); }, [pick]);
 
   return (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
-      <SettingsScreenTitle
-        title={t('contactVcf.title')}
-        leadingAction={{ accessibilityLabel: t('common.back'), onPress: () => { safeBack(); } }}
-      />
-      <ScrollView contentContainerStyle={{ paddingTop: 24, paddingBottom: 24 + insets.bottom }}>
-        <View className="gap-6">
-          <SettingsBlockSection index={0} title={t('contactVcf.extractHeader')} footer={t('contactVcf.subtitle')}>
-            <View className="px-4 py-3">
-              <ThemedText variant="bodyMedium">
-                {t('contactVcf.extractFullName')}{'\n'}
-                {t('contactVcf.extractEmailPhone')}{'\n'}
-                {t('contactVcf.extractOrgTitle')}{'\n'}
-                {t('contactVcf.extractPhoto')}
-              </ThemedText>
-            </View>
-          </SettingsBlockSection>
-
-          {lastImport !== null ? (
-            <SettingsBlockSection index={1} title={t('contactVcf.lastImportHeader')}>
-              <View className="px-4 py-3">
-                <ThemedText variant="bodyLarge" tabularNums>{t('contactVcf.lastImportCount', { count: lastImport })}</ThemedText>
-              </View>
-            </SettingsBlockSection>
-          ) : null}
-
-          <View className="px-4">
-            <ThemedButton
-              label={busy ? t('contactVcf.importing') : t('contactVcf.pickFile')}
-              fullWidth
-              loading={busy}
-              onPress={() => { void onPick(); }}
-            />
+      {loaded ? (
+        <ImportPicker contacts={loaded} preselectNew />
+      ) : (
+        <>
+          <ImportHeader onCancel={() => { safeBack(); }} />
+          <View className="flex-1 items-center justify-center px-5">
+            {loaded === null ? (
+              <ThemedText variant="titleLarge" accessibilityRole="header" style={{ textAlign: 'center' }}>{t('contactVcf.unreadable')}</ThemedText>
+            ) : <ActivityIndicator />}
           </View>
-        </View>
-      </ScrollView>
+          {loaded === null ? (
+            <View style={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 12 }}>
+              <ThemedButton size="lg" fullWidth label={t('contactVcf.pickAnother')} onPress={() => { void pick(); }} />
+            </View>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

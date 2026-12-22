@@ -2,12 +2,12 @@
  * Contacts importer — VCF parse + device picker → Contact mapping + dedupe.
  *
  * Mirrors solidarity/Services/Contacts/ContactImportService.swift behaviour:
- *   - importFromVCF iterates parsed contacts, skips empty names, upserts via
+ *   - vCard import iterates parsed contacts, skips empty names, upserts via
  *     the local repository.
  *   - importPickedContacts maps OS contacts → Solidarity Contact (source:
  *     'Device', verificationStatus: 'Unverified', tags: []).
  *   - duplicate keys (same id) replace the existing record, not append.
- *   - permission denial returns granted=false and imports zero rows.
+ *   - permission denial reads nothing.
  *
  * `expo-contacts`, `@/storage/mmkv`, and `@/storage/encryptionManager` are all
  * mocked so the test runs as pure TS over an in-memory KV.
@@ -15,14 +15,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 interface ImporterModule {
-  readonly importFromVcf: (text: string) => Promise<number>;
-  readonly importFromDevice: () => Promise<{
-    readonly granted: boolean;
-    readonly count: number;
-  }>;
+  readonly contactsFromVcf: (text: string) => readonly unknown[];
+  readonly importContacts: (contacts: readonly unknown[]) => Promise<number>;
   readonly loadDeviceContacts: () => Promise<{
     readonly access: 'all' | 'limited' | 'none';
-    readonly rows: readonly { readonly key: string; readonly name: string }[];
+    readonly contacts: readonly unknown[];
   }>;
 }
 
@@ -243,9 +240,15 @@ const SIMPLE_VCF = [
   'END:VCARD',
 ].join('\r\n');
 
-describe('importFromVcf', () => {
+const importVcf = (text: string): Promise<number> => importer.importContacts(importer.contactsFromVcf(text));
+const importDevice = async (): Promise<{ readonly access: string; readonly count: number }> => {
+  const { access, contacts } = await importer.loadDeviceContacts();
+  return { access, count: await importer.importContacts(contacts) };
+};
+
+describe('vCard import', () => {
   it('parses a single vCard and inserts one contact', async () => {
-    const count = await importer.importFromVcf(SIMPLE_VCF);
+    const count = await importVcf(SIMPLE_VCF);
     expect(count).toBe(1);
     const all = Array.from(repository.useContactStore.getState().details.values());
     expect(all.length).toBe(1);
@@ -254,25 +257,25 @@ describe('importFromVcf', () => {
   it('parses a bundle of cards and inserts each', async () => {
     const bundle = [SIMPLE_VCF, SIMPLE_VCF.replace('Ada Lovelace', 'Grace Hopper')]
       .join('\r\n');
-    const count = await importer.importFromVcf(bundle);
+    const count = await importVcf(bundle);
     expect(count).toBe(2);
   });
 });
 
-describe('importFromDevice — permission flow', () => {
+describe('phone import — permission flow', () => {
   it('returns granted=false and count=0 when permission is denied', async () => {
     mockPermission = 'denied';
     mockContacts = [
       { id: 'cn-1', givenName: 'Ada', familyName: 'Lovelace' },
     ];
-    const result = await importer.importFromDevice();
-    expect(result.granted).toBe(false);
+    const result = await importDevice();
+    expect(result.access).toBe('none');
     expect(result.count).toBe(0);
     expect(repository.useContactStore.getState().details.size).toBe(0);
   });
 });
 
-describe('importFromDevice — VCF parse → Contact mapping', () => {
+describe('phone import — VCF parse → Contact mapping', () => {
   it('maps OS contact → Solidarity Contact with source=Manual, status=Unverified, tags=[]', async () => {
     mockContacts = [
       {
@@ -287,8 +290,8 @@ describe('importFromDevice — VCF parse → Contact mapping', () => {
       },
     ];
 
-    const result = await importer.importFromDevice();
-    expect(result.granted).toBe(true);
+    const result = await importDevice();
+    expect(result.access).toBe('all');
     expect(result.count).toBe(1);
 
     const list = Array.from(
@@ -322,7 +325,7 @@ describe('importFromDevice — VCF parse → Contact mapping', () => {
       { id: 'cn-1', givenName: '', familyName: '', fullName: '' },
       { id: 'cn-2', givenName: 'Grace', familyName: 'Hopper' },
     ];
-    const result = await importer.importFromDevice();
+    const result = await importDevice();
     expect(result.count).toBe(1);
     expect(repository.useContactStore.getState().details.size).toBe(1);
   });
@@ -331,7 +334,7 @@ describe('importFromDevice — VCF parse → Contact mapping', () => {
     mockContacts = [
       { id: 'cn-1', givenName: 'Ada', familyName: 'Lovelace' },
     ];
-    const result = await importer.importFromDevice();
+    const result = await importDevice();
     expect(result.count).toBe(1);
     const c = Array.from(
       repository.useContactStore.getState().details.values()
@@ -347,7 +350,7 @@ describe('loadDeviceContacts — iOS 18+ limited access', () => {
     mockContacts = [{ id: 'cn-1', givenName: 'Ada', familyName: 'Lovelace' }];
     const result = await importer.loadDeviceContacts();
     expect(result.access).toBe('all');
-    expect(result.rows.length).toBe(1);
+    expect(result.contacts.length).toBe(1);
   });
 
   it("reports access 'limited' when the user shared only selected contacts", async () => {
@@ -357,7 +360,7 @@ describe('loadDeviceContacts — iOS 18+ limited access', () => {
     const result = await importer.loadDeviceContacts();
     expect(result.access).toBe('limited');
     // Limited still surfaces the shared subset so the picker can list them.
-    expect(result.rows.length).toBe(1);
+    expect(result.contacts.length).toBe(1);
   });
 
   it("reports access 'none' and no rows when permission is denied", async () => {
@@ -366,11 +369,11 @@ describe('loadDeviceContacts — iOS 18+ limited access', () => {
     mockContacts = [{ id: 'cn-1', givenName: 'Ada', familyName: 'Lovelace' }];
     const result = await importer.loadDeviceContacts();
     expect(result.access).toBe('none');
-    expect(result.rows.length).toBe(0);
+    expect(result.contacts.length).toBe(0);
   });
 });
 
-describe('importFromDevice — dedupe on re-import', () => {
+describe('phone import — dedupe on re-import', () => {
   it('does not double-insert the same OS contact on a second import', async () => {
     mockContacts = [
       {
@@ -380,20 +383,38 @@ describe('importFromDevice — dedupe on re-import', () => {
         emails: [{ address: 'ada@solidarity.gg' }],
       },
     ];
-    await importer.importFromDevice();
+    await importDevice();
     const sizeAfterFirst = repository.useContactStore.getState().details.size;
     expect(sizeAfterFirst).toBe(1);
 
     // Second import of the same OS contact should not create a duplicate.
-    await importer.importFromDevice();
+    await importDevice();
     const sizeAfterSecond = repository.useContactStore.getState().details.size;
     expect(sizeAfterSecond).toBe(1);
   });
 });
 
+describe('importing someone already saved', () => {
+  it('refreshes their details and keeps the tags the user added', async () => {
+    await importVcf(SIMPLE_VCF);
+    const store = repository.useContactStore.getState() as unknown as {
+      readonly details: ReadonlyMap<string, { readonly tags: readonly string[]; readonly businessCard: { readonly title?: string } }>;
+      readonly upsert: (contact: unknown) => Promise<void>;
+    };
+    const saved = [...store.details.values()][0]!;
+    await store.upsert({ ...saved, tags: ['client'] });
+
+    await importVcf(SIMPLE_VCF.replace('TITLE:Founder', 'TITLE:Chair'));
+    const all = [...repository.useContactStore.getState().details.values()] as unknown as (typeof saved)[];
+    expect(all).toHaveLength(1);
+    expect(all[0]!.tags).toEqual(['client']);
+    expect(all[0]!.businessCard.title).toBe('Chair');
+  });
+});
+
 describe('contact repository mutation ordering', () => {
   it('does not resurrect a contact deleted while bulk hydration is decrypting it', async () => {
-    await importer.importFromVcf(SIMPLE_VCF);
+    await importVcf(SIMPLE_VCF);
     const id = repository.useContactStore.getState().details.keys().next().value as string;
 
     let releaseDecrypt!: () => void;
