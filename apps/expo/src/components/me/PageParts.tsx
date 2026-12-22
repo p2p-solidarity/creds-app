@@ -1,13 +1,14 @@
 /**
- * The pieces a Page is drawn from (HANDOFF 2026-12 §2): cover, header, account
- * rows, proofs. The owner's view, the editor and a saved person's Page all use
- * them, so the three cannot drift apart.
+ * The pieces a Page is drawn from (HANDOFF 2026-12 §2): cover, header, main
+ * button, account rows, proofs. The owner's view, the editor and a saved
+ * person's Page all use them, so the three cannot drift apart.
  *
- * Colours come from the Page's own template, never the reader's app theme —
+ * Colours come from the Page's own palette, never the reader's app theme —
  * `PageThemeProvider` resolves them once per Page.
  */
+import { Image } from 'expo-image';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { CredsMark } from '@/components/brand/CredsMark';
 import { VerifiedArcs } from '@/components/brand/VerifiedArcs';
@@ -15,16 +16,25 @@ import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { BrandIcon } from '@/components/icons/BrandIcon';
 import { ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
+import { BrandColors, Colors } from '@/constants/Colors';
 import { Radius } from '@/constants/radius';
 import { translate, useTranslation } from '@/i18n';
-import { markerFor } from '@/page/marker';
+import type { BrandIconName } from '@/components/icons/brandGlyphs';
 import type { PageAppearance } from '@/page/pageDesign';
+import { faceHasWeights } from '@/page/pageFonts';
 import { brandIconForHost, hostnameOf, linkDisplay } from '@/profile/linkPresentation';
 import { linkPresetForHostname } from '@/profile/linkUrl';
-import type { ProfileLink } from '@solidarity/shared';
+import { isRenderableLinkUrl, resolvePageFace, type PageCoverArt, type ProfileLink } from '@solidarity/shared';
 
-import { fontFor, paletteFor } from './pagePreviewTheme';
+import { paletteFor, usePageFont } from './pagePreviewTheme';
+
+/** Built-in covers (creds-design uiux-2026-12 L03, X03, X18, L06) and where each is anchored. */
+export const COVER_ART: Readonly<Record<PageCoverArt, { readonly source: number; readonly position: { readonly left: string; readonly top: string } }>> = {
+  platform: { source: require('../../../assets/covers/platform.jpg') as number, position: { left: '100%', top: '100%' } },
+  ridge: { source: require('../../../assets/covers/ridge.jpg') as number, position: { left: '100%', top: '60%' } },
+  garden: { source: require('../../../assets/covers/garden.jpg') as number, position: { left: '100%', top: '60%' } },
+  island: { source: require('../../../assets/covers/island.jpg') as number, position: { left: '50%', top: '100%' } },
+};
 
 export const PAGE_GUTTER = 20;
 /** iPad: the Page is a column, its ground runs to the edges. */
@@ -41,20 +51,30 @@ interface PageTheme {
   readonly onDark: boolean;
   /** `undefined` keeps each text variant's own family. */
   readonly fontFamily: string | undefined;
+  /** Huninn, Iansui and Cactus have one weight: never fake bold on them. */
+  readonly boldable: boolean;
+  readonly button: string;
+  readonly buttonText: string;
+  readonly appearance: PageAppearance;
 }
 
 const PageThemeContext = createContext<PageTheme | null>(null);
 
-export function pageThemeOf(appearance: PageAppearance): PageTheme {
+/** `fontFamily` comes from `usePageFont`; without it the Page shows the system font. */
+export function pageThemeOf(appearance: PageAppearance, fontFamily?: string): PageTheme {
   const palette = paletteFor(appearance);
   return {
     ground: palette.stops.length > 1 ? 'transparent' : palette.stops[0] ?? palette.cardBg,
     ink: palette.text,
     subtle: palette.subtle,
     line: palette.cardBorder,
-    marker: markerFor(appearance.template),
+    marker: palette.marker,
     onDark: palette.onDark,
-    fontFamily: fontFor(appearance.font),
+    fontFamily,
+    boldable: fontFamily === undefined || faceHasWeights(resolvePageFace(appearance.font)),
+    button: palette.button,
+    buttonText: palette.buttonText,
+    appearance,
   };
 }
 
@@ -65,7 +85,8 @@ export function PageThemeProvider({
   readonly appearance: PageAppearance;
   readonly children: ReactNode;
 }): ReactNode {
-  const theme = useMemo(() => pageThemeOf(appearance), [appearance]);
+  const fontFamily = usePageFont(appearance);
+  const theme = useMemo(() => pageThemeOf(appearance, fontFamily), [appearance, fontFamily]);
   return <PageThemeContext.Provider value={theme}>{children}</PageThemeContext.Provider>;
 }
 
@@ -75,10 +96,46 @@ export function usePageTheme(): PageTheme {
   return theme;
 }
 
-/** Until the signed Page can carry a cover image, every cover is the marker colour. */
+/** A built-in illustration, or the plain marker colour. */
 export function PageCover({ height = COVER_HEIGHT, children }: { readonly height?: number; readonly children?: ReactNode }): ReactNode {
-  const { marker } = usePageTheme();
-  return <View style={{ height, backgroundColor: marker }}>{children}</View>;
+  const { marker, appearance } = usePageTheme();
+  const art = appearance.cover === undefined ? null : COVER_ART[appearance.cover.art];
+  return (
+    <View style={{ height, backgroundColor: marker, overflow: 'hidden' }}>
+      {art !== null ? (
+        <Image source={art.source} contentFit="cover" contentPosition={art.position} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+/** The Page's photo corner: round, or square with image corners. */
+export function avatarRadius(appearance: Pick<PageAppearance, 'avatarShape'>): number {
+  return appearance.avatarShape === 'square' ? Radius.xs : Radius.pill;
+}
+
+/** The optional main button under the bio. */
+export function PageMainButton({ onPress }: { readonly onPress?: () => void }): ReactNode {
+  const theme = usePageTheme();
+  const button = theme.appearance.button;
+  if (button === undefined) return null;
+  const open = onPress ?? (() => { if (isRenderableLinkUrl(button.url)) void Linking.openURL(button.url); });
+  return (
+    <PressableScale
+      haptic="tap"
+      onPress={open}
+      accessibilityRole="link"
+      accessibilityLabel={button.title}
+      style={{ minHeight: 48, borderRadius: Radius.button, backgroundColor: theme.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
+      <ThemedText
+        variant="titleMedium"
+        numberOfLines={1}
+        style={{ color: theme.buttonText, ...(theme.fontFamily === undefined ? {} : { fontFamily: theme.fontFamily, fontWeight: theme.boldable ? '600' : 'normal' }) }}>
+        {button.title}
+      </ThemedText>
+    </PressableScale>
+  );
 }
 
 /** Avatar over the cover's edge, address and its actions, name on the marker, bio. */
@@ -100,14 +157,15 @@ export function PageIdentity({
 }): ReactNode {
   const { t } = useTranslation();
   const theme = usePageTheme();
-  const font = theme.fontFamily === undefined ? {} : { fontFamily: theme.fontFamily };
+  const font = theme.fontFamily === undefined ? {} : { fontFamily: theme.fontFamily, ...(theme.boldable ? {} : { fontWeight: 'normal' as const }) };
+  const square = theme.appearance.avatarShape === 'square';
   return (
     <View style={{ marginTop: -AVATAR / 2, gap: 12 }}>
       <View className="flex-row items-end justify-between" style={{ gap: 12 }}>
         <View
           style={{
             marginLeft: -4,
-            borderRadius: Radius.pill,
+            borderRadius: square ? Radius.button : Radius.pill,
             borderWidth: 4,
             borderColor: theme.ground,
           }}>
@@ -154,7 +212,7 @@ export function PageSectionHeading({
       <ThemedText
         variant="titleLarge"
         accessibilityRole="header"
-        style={{ color: theme.ink, ...(theme.fontFamily === undefined ? {} : { fontFamily: theme.fontFamily }) }}>
+        style={{ color: theme.ink, ...(theme.fontFamily === undefined ? {} : { fontFamily: theme.fontFamily, ...(theme.boldable ? {} : { fontWeight: 'normal' as const }) }) }}>
         {title}
       </ThemedText>
       {verified > 0 ? (
@@ -192,7 +250,8 @@ export function linkRowText(link: ProfileLink): LinkRowText {
 /** 40pt slot: the platform glyph, on a marker disc inside two arcs once verified. */
 export function PageLinkMark({ link, verified, size = 40 }: { readonly link: ProfileLink; readonly verified: boolean; readonly size?: number }): ReactNode {
   const theme = usePageTheme();
-  const glyph = <BrandIcon name={brandIconForHost(link.url)} size={size * 0.45} color={verified ? Colors.markerInk : theme.ink} />;
+  const name = brandIconForHost(link.url);
+  const glyph = <BrandIcon name={name} size={size * 0.45} color={pageIconColor(name, theme, verified)} />;
   if (!verified) return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>{glyph}</View>;
   return (
     <VerifiedArcs size={size} ink={theme.ink} accent={theme.onDark ? Colors.logoAccentDark : Colors.primaryMauve}>
@@ -209,6 +268,20 @@ export function PageLinkMark({ link, verified, size = 40 }: { readonly link: Pro
       </View>
     </VerifiedArcs>
   );
+}
+
+const NEAR_BLACK: ReadonlySet<string> = new Set([BrandColors.x.bg, BrandColors.github.bg]);
+
+/**
+ * One setting for the whole Page (`icons`): brand colours by default, or the
+ * Page's ink. A near-black mark keeps the ink where black would vanish.
+ */
+export function pageIconColor(name: BrandIconName, theme: Pick<PageTheme, 'ink' | 'onDark' | 'appearance'>, verified: boolean): string {
+  const ink = verified ? Colors.markerInk : theme.ink;
+  if (theme.appearance.icons === 'mono' || !(name in BrandColors)) return ink;
+  const brand = BrandColors[name as keyof typeof BrandColors];
+  if (typeof brand === 'string') return ink;
+  return NEAR_BLACK.has(brand.bg) && theme.onDark && !verified ? ink : brand.bg;
 }
 
 export function PageLinkText({ row }: { readonly row: LinkRowText }): ReactNode {

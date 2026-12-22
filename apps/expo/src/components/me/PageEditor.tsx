@@ -26,7 +26,8 @@ import { PageAddSheet } from './PageAddSheet';
 import { PageAppearanceSheet } from './PageAppearanceSheet';
 import { PageBasicsSheet } from './PageBasicsSheet';
 import { PageGround } from './PageLivePreview';
-import { PageCover, PageIdentity, PageSectionHeading, PageThemeProvider, pageColumn, usePageTheme } from './PageParts';
+import { PageCoverSheet } from './PageCoverSheet';
+import { PageCover, PageIdentity, PageMainButton, PageSectionHeading, PageThemeProvider, pageColumn, usePageTheme } from './PageParts';
 import { PageStateLine, type PageState } from './PageStateLine';
 import { ProfileBadgeChips } from './ProfileBadgeChips';
 import { ProfileLinksList } from './ProfileLinksList';
@@ -37,7 +38,7 @@ import type { OwnPage } from './useOwnPage';
 import { usePagePublish, type PagePublish } from './usePagePublish';
 import { useProfileShareSelection } from './useProfileShareSelection';
 
-type OpenSheet = 'basics' | 'style' | 'add' | null;
+type OpenSheet = 'basics' | 'style' | 'add' | 'cover' | null;
 
 export function PageEditor({
   page,
@@ -83,12 +84,16 @@ export function PageEditor({
           <PageGround appearance={appearance} fill>
             {/* Room for the half-height style sheet, so the Page can scroll above it. */}
             <ScrollView contentContainerStyle={{ paddingBottom: sheet === 'style' ? 420 : 40 }}>
-              <PageCover />
+              <PageCover>
+                <View style={{ position: 'absolute', right: 16, bottom: 56 }}>
+                  <ThemedButton label={t('pageCover.change')} icon="photo" variant="secondary" size="sm" onPress={() => { setSheet('cover'); }} />
+                </View>
+              </PageCover>
               <View style={pageColumn}>
                 <PageIdentity
                   avatar={(
                     <PressableScale haptic="tap" onPress={onEditPhoto} accessibilityRole="button" accessibilityLabel={t('meHome.editPhoto')}>
-                      <OwnAvatar avatar={page.record.avatar} displayName={page.record.displayName} size={92} />
+                      <OwnAvatar avatar={page.record.avatar} displayName={page.record.displayName} size={92} square={appearance.avatarShape === 'square'} />
                       <View
                         style={{
                           position: 'absolute',
@@ -112,6 +117,7 @@ export function PageEditor({
                   address={displayAddress}
                   nameAction={<EditIcon label={t('pageBasics.edit')} onPress={() => { setSheet('basics'); }} />}
                 />
+                <PageMainButton onPress={() => { setSheet('basics'); }} />
                 <ProfileLinksList
                   links={page.record.links}
                   linkVisibility={page.linkVisibility}
@@ -152,6 +158,7 @@ export function PageEditor({
         onEditPhoto={onEditPhoto}
         onClose={close}
       />
+      <PageCoverSheet visible={sheet === 'cover'} onClose={close} />
       <LinkEditSheet edited={editedLink} onClose={() => { setEditedLink(null); }} />
       <PageAppearanceSheet visible={sheet === 'style'} displayName={page.record.displayName} onClose={close} />
       <PageAddSheet

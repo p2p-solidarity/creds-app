@@ -31,10 +31,13 @@ export function OwnAvatar({
   avatar,
   displayName,
   size,
+  square = false,
 }: {
   readonly avatar: string | null;
   readonly displayName: string;
   readonly size: number;
+  /** The Page's square photo (`avatarShape`). */
+  readonly square?: boolean;
 }): ReactNode {
   const marker = useMarker();
   const url = useOwnAvatarUrl(avatar);
@@ -45,7 +48,7 @@ export function OwnAvatar({
       style={{
         width: size,
         height: size,
-        borderRadius: Radius.pill,
+        borderRadius: square ? Radius.xs : Radius.pill,
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',

@@ -51,7 +51,7 @@ import {
 import {
   PREVIEW_METRICS,
   blockItems,
-  fontFor,
+  usePageFont,
   paletteFor,
   type PageLivePreviewVariant,
   type PreviewItem,
@@ -108,7 +108,7 @@ export function PageLivePreview({
   const { t } = useTranslation();
   const drag = useRowDragController();
   const palette = paletteFor(appearance);
-  const fontFamily = fontFor(appearance.font);
+  const fontFamily = usePageFont(appearance);
   const metrics = PREVIEW_METRICS[variant];
   const chrome = { palette, metrics, fontFamily, variant };
   const renderedBlocks = blocks.filter(
@@ -227,7 +227,7 @@ export function PageBlockPreview({
   readonly emptyHint?: string;
 }): ReactNode {
   const palette = paletteFor(appearance);
-  const fontFamily = fontFor(appearance.font);
+  const fontFamily = usePageFont(appearance);
   const metrics = PREVIEW_METRICS.public;
   const items = blockItems(block, record);
   return (
@@ -263,6 +263,7 @@ export function PageItemsPreview({
   readonly appearance: PageAppearance;
 }): ReactNode {
   const palette = paletteFor(appearance);
+  const fontFamily = usePageFont(appearance);
   const metrics = PREVIEW_METRICS.public;
   return (
     <PageGround appearance={appearance}>
@@ -273,7 +274,7 @@ export function PageItemsPreview({
           palette={palette}
           metrics={metrics}
           textColor={palette.text}
-          fontFamily={fontFor(appearance.font)}
+          fontFamily={fontFamily}
           variant="public"
         />
       </View>
@@ -281,8 +282,7 @@ export function PageItemsPreview({
   );
 }
 
-/** The ground is the web palette's: one stop is flat; the gradient template
- *  runs 165° and sun 180°, as `GRADIENT_GROUND` / `SUN_GROUND` do. */
+/** The palette's ground: one stop is flat, Sky runs top to bottom as on creds.id. */
 export function PageGround({
   appearance,
   fill = false,
@@ -299,13 +299,9 @@ export function PageGround({
   if (second === undefined) {
     return <View style={[frame, { backgroundColor: first }]}>{children}</View>;
   }
-  const diagonal = appearance.template === 'gradient';
+  const [l0 = 0, l1 = 1, ...lRest] = palette.locations;
   return (
-    <LinearGradient
-      colors={[first, second, ...rest]}
-      start={diagonal ? { x: 0.37, y: 0 } : { x: 0.5, y: 0 }}
-      end={diagonal ? { x: 0.63, y: 1 } : { x: 0.5, y: 1 }}
-      style={frame}>
+    <LinearGradient colors={[first, second, ...rest]} locations={[l0, l1, ...lRest]} style={frame}>
       {children}
     </LinearGradient>
   );

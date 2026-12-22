@@ -3,9 +3,15 @@
  * and the per-template colours of the creds.id web viewer, kept out of the
  * components so the editor sample and the visitor page can never drift apart.
  */
-import { PageBackgroundGrounds, PagePalettes } from '@/constants/Colors';
-import type { PageAppearance, PageBlock, PageBlockItem, PageTemplateId } from '@/page/pageDesign';
-import type { ProfileRecord } from '@solidarity/shared';
+import { PagePalettes } from '@/constants/Colors';
+import type { PageAppearance, PageBlock, PageBlockItem } from '@/page/pageDesign';
+import { usePageFontFamily } from '@/page/pageFonts';
+import {
+  resolvePageFace,
+  resolvePagePalette,
+  type PagePalette as PagePaletteId,
+  type ProfileRecord,
+} from '@solidarity/shared';
 import type { ViewStyle } from 'react-native';
 
 export type PageLivePreviewVariant = 'editor' | 'public';
@@ -63,18 +69,19 @@ export const PREVIEW_METRICS: Readonly<Record<PageLivePreviewVariant, PreviewMet
 };
 
 /**
- * One appearance resolved to surfaces — airmeishi-web `paletteFor`
- * (`src/page/pageAppearance.ts`) over `PagePalettes`, so the preview paints
- * the same ground, cards and inks a visitor gets on creds.id. The legacy
- * field names (`text`, `subtle`, `iconBg` …) are kept for the row pieces.
+ * One appearance resolved to surfaces: the Page's palette (shared
+ * `resolvePagePalette`, which maps old templates the same way creds.id does)
+ * over `PagePalettes`. The legacy field names (`text`, `subtle`, `iconBg` …)
+ * are kept for the row pieces.
  */
 export interface PagePalette {
-  /** Opaque ground stop(s); two or more draw a gradient. */
+  /** Opaque ground stop(s); two or more draw a top-to-bottom gradient. */
   readonly stops: readonly string[];
+  readonly locations: readonly number[];
   readonly text: string;
   readonly subtle: string;
   readonly subtleOpacity: number;
-  /** `--color-text3` — the footer's quiet ink. */
+  /** The footer's quiet ink. */
   readonly quiet: string;
   readonly accent: string;
   readonly cardBg: string;
@@ -83,83 +90,42 @@ export interface PagePalette {
   readonly iconBg: string;
   readonly iconTint: string;
   readonly placeholder: string;
+  readonly marker: string;
+  readonly button: string;
+  readonly buttonText: string;
   readonly onDark: boolean;
 }
 
-type TemplatePalette = (typeof PagePalettes)[PageTemplateId];
-
-/** The background each template already stands on — a `background` equal to
- *  it is the default, not an override (web `TEMPLATE_NATIVE_BACKGROUND`). */
-export const TEMPLATE_NATIVE_BACKGROUND: Readonly<Record<PageTemplateId, PageAppearance['background']>> = {
-  cream: 'cream',
-  ink: 'ink',
-  journal: 'cream',
-  gradient: 'cream',
-  night: 'ink',
-  mint: 'mint',
-  sun: 'cream',
-  minimal: 'white',
-};
-
-function toPalette(base: TemplatePalette, overrides: Partial<PagePalette> = {}): PagePalette {
+export function paletteOf(id: PagePaletteId): PagePalette {
+  const base = PagePalettes[id];
   return {
     stops: base.stops,
+    locations: base.locations,
     text: base.text1,
     subtle: base.text2,
     subtleOpacity: 1,
-    quiet: base.text3,
+    quiet: base.text2,
     accent: base.accent,
     cardBg: base.card,
-    cardBorder: base.border,
+    cardBorder: base.line,
     cardRadius: base.cardRadius,
     iconBg: base.iconWell,
     iconTint: base.accent,
     placeholder: base.iconWell,
+    marker: base.marker,
+    button: base.button,
+    buttonText: base.buttonText,
     onDark: base.onDark,
-    ...overrides,
   };
 }
 
-/** Web `readableTextOn` — light ink once relative luminance is ≤ 0.4. Not the
- *  app's contrast helper: the viewer's threshold decides what visitors see. */
-function groundIsDark(hex: string): boolean {
-  const value = hex.replace('#', '');
-  if (!/^[0-9a-f]{6}$/iu.test(value)) return false;
-  const [r = 0, g = 0, b = 0] = [0, 2, 4]
-    .map((i) => Number.parseInt(value.slice(i, i + 2), 16) / 255)
-    .map((ch) => (ch <= 0.03928 ? ch / 12.92 : ((ch + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.4;
-}
-
-/**
- * Lightness follows the ground (web CREDS.md §4 ruling 3): an overriding
- * `background` / `customBackground` that flips polarity flips the inks with
- * it, keeping only the template's card radius.
- */
 export function paletteFor(appearance: PageAppearance): PagePalette {
-  const base = PagePalettes[appearance.template];
-  const override = appearance.customBackground
-    ?? (appearance.background === TEMPLATE_NATIVE_BACKGROUND[appearance.template]
-      ? null
-      : PageBackgroundGrounds[appearance.background]);
-  if (override === null) return toPalette(base);
-
-  const onDark = groundIsDark(override);
-  if (onDark === base.onDark) {
-    return toPalette(base, { stops: [override], quiet: base.text2 });
-  }
-  const flipped = onDark ? PagePalettes.ink : PagePalettes.cream;
-  return toPalette(flipped, { stops: [override], quiet: flipped.text2, cardRadius: base.cardRadius });
+  return paletteOf(resolvePagePalette(appearance));
 }
 
-export function fontFor(font: PageAppearance['font']): string | undefined {
-  switch (font) {
-    case 'serif': return 'Georgia';
-    case 'rounded': return 'Arial Rounded MT Bold';
-    case 'mincho': return 'Hiragino Mincho ProN';
-    case 'mono': return 'Courier';
-    default: return undefined;
-  }
+/** The Page's font family once downloaded; the system font until then. */
+export function usePageFont(appearance: Pick<PageAppearance, 'font'>): string | undefined {
+  return usePageFontFamily(resolvePageFace(appearance.font));
 }
 
 /** `.link-card` / `.fe-card` / `.shop` share one bordered surface. */

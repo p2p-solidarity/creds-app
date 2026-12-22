@@ -12,6 +12,7 @@ import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { Radius } from '@/constants/radius';
 import { markerForName } from '@/page/marker';
 import { publicHttpsUrl } from '@/profile/httpsOwnership';
 
@@ -20,20 +21,23 @@ export function PageAvatar({
   displayName,
   size,
   tint,
+  square = false,
 }: {
   readonly avatar: string | null;
   readonly displayName: string;
   readonly size: number;
   /** The disc behind the initial; default a steady colour from the name. */
   readonly tint?: string;
+  /** The Page's square photo (`avatarShape`). */
+  readonly square?: boolean;
 }): ReactNode {
   const [failed, setFailed] = useState(false);
   const url = avatar === null || failed ? null : publicHttpsUrl(avatar);
 
   return (
     <View
-      className="items-center justify-center overflow-hidden rounded-full"
-      style={{ width: size, height: size, backgroundColor: tint ?? markerForName(displayName) }}>
+      className="items-center justify-center overflow-hidden"
+      style={{ width: size, height: size, borderRadius: square ? Radius.xs : Radius.pill, backgroundColor: tint ?? markerForName(displayName) }}>
       {url !== null ? (
         <Image
           source={{ uri: url.toString() }}

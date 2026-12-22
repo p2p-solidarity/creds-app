@@ -50,6 +50,7 @@ export * from './nostr';
 export * from './nip05';
 export * from './pro';
 export * from './profile';
+export * from './pageStyle';
 export * from './publicDisclosure';
 export * from './qr';
 export * from './rootVault';

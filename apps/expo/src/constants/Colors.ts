@@ -334,50 +334,30 @@ export const BrandColors = {
 } as const;
 
 /**
- * The visitor page's per-template surfaces — airmeishi-web
- * `src/page/pageAppearance.ts` `TEMPLATE_PALETTE` / `BACKGROUND_GROUND`,
- * transcribed 1:1 so the app preview paints what creds.id paints. Change both
- * together. Like `PageTemplateColors` these never follow `Appearance`.
+ * The six Page palettes (creds-design uiux-2026-12 `build.py` `T`; names decided
+ * 2026-12-23, `docs/ref/18`). airmeishi-web `src/page/pageAppearance.ts`
+ * `PAGE_STYLE` carries the same values: change both together. Like
+ * `PageTemplateColors` these never follow `Appearance`.
  */
-export const PagePalettes = {
-  cream: {
-    stops: ['#FBF9F2'], card: '#FFFFFF', iconWell: '#EEEEEE', border: '#D1D1D1',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6E6B7B', accent: '#83537D', cardRadius: 12, onDark: false,
-  },
-  ink: {
-    stops: ['#26221C'], card: '#322D26', iconWell: '#3C362E', border: '#453F35',
-    text1: '#F5F0E4', text2: '#A79F8F', text3: '#A79F8F', accent: '#BF80A7', cardRadius: 12, onDark: true,
-  },
-  journal: {
-    stops: ['#F3EDDD'], card: '#FFFFFF', iconWell: '#EEEEEE', border: '#D1D1D1',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6B6877', accent: '#83537D', cardRadius: 12, onDark: false,
-  },
-  gradient: {
-    stops: ['#6E3D5F', '#B4628F', '#E7A17A'],
-    card: 'rgba(46,25,40,0.55)', iconWell: 'rgba(46,25,40,0.40)', border: 'rgba(255,255,255,0.24)',
-    text1: '#FFFFFF', text2: 'rgba(255,255,255,0.78)', text3: '#43414B', accent: '#FFFFFF', cardRadius: 20, onDark: true,
-  },
-  night: {
-    stops: ['#0F1420'], card: '#171D2E', iconWell: '#1E2740', border: '#252D42',
-    text1: '#E8EAF2', text2: '#7B85A3', text3: '#7B85A3', accent: '#4C7BF0', cardRadius: 16, onDark: true,
-  },
-  mint: {
-    stops: ['#E9F6EF'], card: '#FFFFFF', iconWell: '#E3F1E9', border: '#CBE7D8',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6E6B7B', accent: '#83537D', cardRadius: 22, onDark: false,
-  },
-  sun: {
-    stops: ['#FFE9C7', '#FFD3A0'], card: '#FFFDF8', iconWell: '#FDEFD8', border: '#F0C48C',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#605D6B', accent: '#83537D', cardRadius: 22, onDark: false,
-  },
-  minimal: {
-    stops: ['#FFFFFF'], card: '#FFFFFF', iconWell: '#F2F2F2', border: '#E6E6E6',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6E6B7B', accent: '#83537D', cardRadius: 8, onDark: false,
-  },
+const LIGHT_PAGE = {
+  text1: '#2F2F30', text2: '#6B6967', line: '#E3DCCB', accent: '#83537D', card: '#FFFFFF', iconWell: '#F1EADB',
+  button: '#2F2F30', buttonText: '#FCF8F0', cardRadius: 6, onDark: false,
 } as const;
 
-/** `BACKGROUND_GROUND` — the signed `background` field as grounds. */
-export const PageBackgroundGrounds = {
-  cream: '#F3EBDD', white: '#FFFFFF', mint: '#E9F6EF', rose: '#F6EAEA', ink: '#26221C',
+export const PagePalettes = {
+  pink: { ...LIGHT_PAGE, stops: ['#FCF8F0'], locations: [0], marker: '#F4CCE2' },
+  blue: { ...LIGHT_PAGE, stops: ['#FCF8F0'], locations: [0], marker: '#CCD3F4' },
+  butter: { ...LIGHT_PAGE, stops: ['#FCF8F0'], locations: [0], marker: '#F2E1A6' },
+  sky: {
+    ...LIGHT_PAGE, stops: ['#FFF8E6', '#FFEADB', '#E3D3EF'], locations: [0, 0.45, 1], marker: '#F4CCE2',
+    line: '#DDC9D6', text2: '#5F5C69',
+  },
+  night: {
+    ...LIGHT_PAGE, stops: ['#131222'], locations: [0], marker: '#F2E1A6', text1: '#FCF8F0', text2: '#B4B0C2',
+    line: '#34324A', accent: '#BF80A7', card: '#1E1C31', iconWell: '#24223A', button: '#FCF8F0', buttonText: '#2F2F30',
+    onDark: true,
+  },
+  white: { ...LIGHT_PAGE, stops: ['#FFFFFF'], locations: [0], marker: '#E0E0E0', line: '#E6E6E6', iconWell: '#F2F2F2' },
 } as const;
 
 /** `.pub-avatar` ground (`--color-warm-cream` → `--color-gradient-cream`) and

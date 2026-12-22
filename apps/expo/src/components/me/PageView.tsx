@@ -17,6 +17,7 @@ import {
   PageCover,
   PageIdentity,
   PageLinkRow,
+  PageMainButton,
   PageSectionHeading,
   pageColumn,
   usePageTheme,
@@ -63,6 +64,7 @@ export function PageView({
           address={address}
           addressActions={addressActions}
         />
+        <PageMainButton />
         {links.length > 0 ? (
           <View style={{ gap: 10 }}>
             <PageSectionHeading title={t('mePage.accounts')} verified={links.filter(isVerified).length} />

@@ -1,37 +1,39 @@
 /**
  * PageAppearanceSheet — the editor's Style sheet: half height over the real
- * Page, which stays undimmed so every tap shows at once. Colours, background,
- * font and footer, top to bottom.
+ * Page, which stays undimmed so every tap shows at once. Palette, font, icon
+ * colour and footer, top to bottom (HANDOFF 2026-12 §5, docs/ref/18).
  *
- * The options are still the signed format's eight templates and five fonts; the
- * redesign's six palettes and six fonts need a new Page format that creds.id
- * and older apps can read first (HANDOFF 2026-12, build order 1).
- *
- * Fonts past the first two, the custom colour and the footer are Pro
- * controls: a locked one is a doorway to the plan, and never rewrites an
- * appearance a subscriber already applied.
+ * Bold serif, Classic and the footer are Pro controls: a locked one is a
+ * doorway to the plan, and never rewrites an appearance a subscriber already
+ * applied, so a lapsed plan leaves a published Page as it is.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
+import { MarkerSegment } from '@/components/common/MarkerSegment';
 import { PressableScale } from '@/components/common/PressableScale';
-import { ThemedChoiceChip, ThemedSwitch, ThemedText, ThemedTextInput } from '@/components/themed';
+import { ThemedSwitch, ThemedText, ThemedTextInput } from '@/components/themed';
 import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
-import { markerFor } from '@/page/marker';
-import {
-  PAGE_BACKGROUND_IDS,
-  PAGE_FONT_IDS,
-  PAGE_TEMPLATE_IDS,
-  type PageTemplateId,
-} from '@/page/pageDesign';
+import { faceHasWeights, usePageFontFamily } from '@/page/pageFonts';
 import { usePageDesignStore } from '@/page/pageDesignStore';
 import { useProGate } from '@/pro/useProGate';
+import {
+  PAGE_FACES,
+  PAGE_PALETTES,
+  PRO_PAGE_FACES,
+  resolvePageFace,
+  resolvePagePalette,
+  withPageFace,
+  withPagePalette,
+  type PageFace,
+  type PagePalette as PagePaletteId,
+} from '@solidarity/shared';
 
-import { TEMPLATE_NATIVE_BACKGROUND, fontFor, paletteFor } from './pagePreviewTheme';
+import { paletteOf } from './pagePreviewTheme';
 
 const ignoreChange = (): void => undefined;
 
@@ -48,9 +50,10 @@ export function PageAppearanceSheet({
   const { t } = useTranslation();
   return (
     <BottomSheet visible={visible} title={t('pageDesign.style.sheet')} onClose={onClose} maxHeight={0.56} dim={false}>
-      <StyleGroup label={t('pageDesign.colors')}><ThemeControls /></StyleGroup>
-      <StyleGroup label={t('pageDesign.tab.wallpaper')}><WallpaperControls /></StyleGroup>
-      <StyleGroup label={t('pageDesign.fonts')}><TextControls displayName={displayName} /></StyleGroup>
+      <StyleGroup label={t('pageDesign.colors')}><PaletteControls /></StyleGroup>
+      <StyleGroup label={t('pageDesign.fonts')}><FontControls displayName={displayName} faces={PAGE_FACES.filter((face) => !PRO_PAGE_FACES.includes(face))} /></StyleGroup>
+      <StyleGroup label={t('pageDesign.moreFonts')}><FontControls displayName={displayName} faces={PRO_PAGE_FACES} /></StyleGroup>
+      <StyleGroup label={t('pageDesign.icons')}><IconControls /></StyleGroup>
       <StyleGroup label={t('pageDesign.tab.footer')}><FooterControls /></StyleGroup>
     </BottomSheet>
   );
@@ -65,27 +68,22 @@ function StyleGroup({ label, children }: { readonly label: string; readonly chil
   );
 }
 
-function ThemeControls(): ReactNode {
+function PaletteControls(): ReactNode {
   const { t } = useTranslation();
   const appearance = usePageDesignStore((state) => state.design.appearance);
-  const setAppearance = usePageDesignStore((state) => state.setAppearance);
+  const replaceAppearance = usePageDesignStore((state) => state.replaceAppearance);
+  const current = resolvePagePalette(appearance);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-      {PAGE_TEMPLATE_IDS.map((template) => (
-        <TemplateSwatch
-          key={template}
-          template={template}
-          label={t(`pageDesign.template.${template}`)}
-          selected={appearance.template === template}
+      {PAGE_PALETTES.map((palette) => (
+        <PaletteSwatch
+          key={palette}
+          palette={palette}
+          label={t(`pageDesign.palette.${palette}`)}
+          selected={current === palette}
           onPress={() => {
-            // The template's own ground, so creds.id paints the template
-            // rather than flattening it to an override.
-            setAppearance({
-              template,
-              background: TEMPLATE_NATIVE_BACKGROUND[template],
-              customBackground: null,
-              ...(template === 'journal' ? { font: 'serif' as const } : {}),
-            });
+            // The whole appearance: `palette` may have to go away.
+            replaceAppearance(withPagePalette(appearance, palette));
           }}
         />
       ))}
@@ -93,79 +91,99 @@ function ThemeControls(): ReactNode {
   );
 }
 
-function WallpaperControls(): ReactNode {
+function FontControls({ displayName, faces }: { readonly displayName: string; readonly faces: readonly PageFace[] }): ReactNode {
   const { t } = useTranslation();
   const { designUnlocked, openUpgrade } = useProGate();
   const appearance = usePageDesignStore((state) => state.design.appearance);
-  const setAppearance = usePageDesignStore((state) => state.setAppearance);
-  return (
-    <>
-      <View className="flex-row flex-wrap gap-2">
-        {PAGE_BACKGROUND_IDS.map((background) => (
-          <ThemedChoiceChip
-            key={background}
-            label={t(`pageDesign.background.${background}`)}
-            selected={appearance.background === background && appearance.customBackground === null}
-            onPress={() => { setAppearance({ background, customBackground: null }); }}
-          />
-        ))}
-      </View>
-      <CustomColorInput
-        appearance={appearance}
-        locked={!designUnlocked}
-        onOpenPro={openUpgrade}
-        onChange={(customBackground) => { setAppearance({ customBackground }); }}
-      />
-    </>
-  );
-}
-
-function TextControls({ displayName }: { readonly displayName: string }): ReactNode {
-  const { t } = useTranslation();
-  const c = useThemeColors();
-  const { designUnlocked, openUpgrade } = useProGate();
-  const font = usePageDesignStore((state) => state.design.appearance.font);
-  const setAppearance = usePageDesignStore((state) => state.setAppearance);
+  const current = resolvePageFace(appearance.font);
   const sample = displayName.trim().length > 0 ? displayName.trim() : 'creds.id';
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      {PAGE_FONT_IDS.map((option, index) => {
-        const locked = index > 1 && !designUnlocked;
-        const selected = option === font;
-        const label = t(`pageDesign.font.${option}`);
-        const family = fontFor(option);
+      {faces.map((face) => {
+        const locked = PRO_PAGE_FACES.includes(face) && !designUnlocked;
         return (
-          <PressableScale
-            key={option}
-            haptic="selection"
+          <FontOption
+            key={face}
+            face={face}
+            sample={sample}
+            label={t(`pageDesign.face.${face}`)}
+            locked={locked}
+            selected={face === current}
             onPress={() => {
               if (locked) openUpgrade();
-              else setAppearance({ font: option });
+              else usePageDesignStore.getState().replaceAppearance(withPageFace(appearance, face));
             }}
-            accessibilityRole="button"
-            accessibilityLabel={locked ? `${label}, Pro` : label}
-            accessibilityState={{ selected }}
-            style={{ width: 104, gap: 6 }}>
-            <View
-              style={{
-                height: 60,
-                paddingHorizontal: 8,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: Radius.field,
-                borderWidth: selected ? 2 : 1,
-                borderColor: selected ? c.primaryBlue : c.divider,
-                backgroundColor: c.cardBg,
-              }}>
-              <ThemedText variant="titleMedium" numberOfLines={1} style={family === undefined ? undefined : { fontFamily: family }}>
-                {sample}
-              </ThemedText>
-            </View>
-            <ThemedText variant="bodySmall" numberOfLines={1}>{locked ? `${label} · Pro` : label}</ThemedText>
-          </PressableScale>
+          />
         );
       })}
     </ScrollView>
+  );
+}
+
+function FontOption({
+  face,
+  sample,
+  label,
+  locked,
+  selected,
+  onPress,
+}: {
+  readonly face: PageFace;
+  readonly sample: string;
+  readonly label: string;
+  readonly locked: boolean;
+  readonly selected: boolean;
+  readonly onPress: () => void;
+}): ReactNode {
+  const c = useThemeColors();
+  const family = usePageFontFamily(face);
+  return (
+    <PressableScale
+      haptic="selection"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={locked ? `${label}, Pro` : label}
+      accessibilityState={{ selected }}
+      style={{ width: 104, gap: 6 }}>
+      <View
+        style={{
+          height: 60,
+          paddingHorizontal: 8,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: Radius.field,
+          borderWidth: selected ? 2 : 1,
+          borderColor: selected ? c.primaryBlue : c.divider,
+          backgroundColor: c.cardBg,
+        }}>
+        <ThemedText
+          variant="titleMedium"
+          numberOfLines={1}
+          style={family === undefined ? undefined : { fontFamily: family, ...(faceHasWeights(face) ? {} : { fontWeight: 'normal' as const }) }}>
+          {sample}
+        </ThemedText>
+      </View>
+      <ThemedText variant="bodySmall" numberOfLines={1}>{locked ? `${label} · Pro` : label}</ThemedText>
+    </PressableScale>
+  );
+}
+
+function IconControls(): ReactNode {
+  const { t } = useTranslation();
+  const icons = usePageDesignStore((state) => state.design.appearance.icons);
+  const replaceAppearance = usePageDesignStore((state) => state.replaceAppearance);
+  return (
+    <MarkerSegment
+      options={[
+        { value: 'brand', label: t('pageDesign.icons.brand') },
+        { value: 'mono', label: t('pageDesign.icons.mono') },
+      ]}
+      value={icons === 'mono' ? 'mono' : 'brand'}
+      onChange={(next) => {
+        const { icons: _dropped, ...rest } = usePageDesignStore.getState().design.appearance;
+        replaceAppearance(next === 'mono' ? { ...rest, icons: 'mono' } : rest);
+      }}
+    />
   );
 }
 
@@ -201,32 +219,6 @@ function FooterControls(): ReactNode {
         onChangeText={(footerText) => { setAppearance({ footerText }); }}
       />
     </>
-  );
-}
-
-function CustomColorInput({
-  appearance,
-  locked,
-  onOpenPro,
-  onChange,
-}: {
-  readonly appearance: ReturnType<typeof usePageDesignStore.getState>['design']['appearance'];
-  readonly locked: boolean;
-  readonly onOpenPro: () => void;
-  readonly onChange: (value: string | null) => void;
-}): ReactNode {
-  const { t } = useTranslation();
-  return (
-    <ProTextField
-      label={t('pageDesign.customColor')}
-      value={appearance.customBackground ?? ''}
-      placeholder={t('pageDesign.colorPlaceholder')}
-      maxLength={7}
-      hint={t('pageDesign.proControl')}
-      locked={locked}
-      onOpenPro={onOpenPro}
-      onChangeText={(next) => { onChange(next.length > 0 ? next : null); }}
-    />
   );
 }
 
@@ -283,27 +275,20 @@ function ProTextField({
   );
 }
 
-/** A template as its ground with its marker stroke on it. */
-function TemplateSwatch({
-  template,
+/** A palette as its ground with its marker stroke on it. */
+function PaletteSwatch({
+  palette: id,
   label,
   selected,
   onPress,
 }: {
-  readonly template: PageTemplateId;
+  readonly palette: PagePaletteId;
   readonly label: string;
   readonly selected: boolean;
   readonly onPress: () => void;
 }): ReactNode {
   const c = useThemeColors();
-  const palette = paletteFor({
-    template,
-    font: 'sans',
-    background: TEMPLATE_NATIVE_BACKGROUND[template],
-    customBackground: null,
-    showBrand: true,
-    footerText: '',
-  });
+  const palette = paletteOf(id);
   const [first = palette.cardBg, second = first, ...rest] = palette.stops;
   return (
     <PressableScale
@@ -323,7 +308,7 @@ function TemplateSwatch({
           borderColor: selected ? c.primaryBlue : c.divider,
         }}>
         <LinearGradient colors={[first, second, ...rest]} style={{ flex: 1, borderRadius: Radius.field, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 28, height: 15, backgroundColor: markerFor(template) }} />
+          <View style={{ width: 28, height: 15, backgroundColor: palette.marker }} />
         </LinearGradient>
       </View>
       <ThemedText variant="bodySmall" numberOfLines={1}>{label}</ThemedText>

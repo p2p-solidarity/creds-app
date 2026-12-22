@@ -76,7 +76,7 @@ export function PageHome({ page, addressLive }: { readonly page: OwnPage; readon
             blocks={design.blocks}
             appearance={design.appearance}
             address={displayAddress}
-            avatar={<OwnAvatar avatar={page.record.avatar} displayName={page.record.displayName} size={92} />}
+            avatar={<OwnAvatar avatar={page.record.avatar} displayName={page.record.displayName} size={92} square={design.appearance.avatarShape === 'square'} />}
             addressActions={address === null ? null : (
               <AddressActions url={address.url} page={page} addressLive={addressLive} />
             )}

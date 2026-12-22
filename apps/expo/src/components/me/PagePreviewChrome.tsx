@@ -71,7 +71,7 @@ export function PagePreviewHeader({
             borderWidth: 3,
             borderColor: palette.cardBg,
           }}>
-          <ThemedText variant={headline} style={{ color: PagePalettes.cream.accent, fontFamily }}>
+          <ThemedText variant={headline} style={{ color: PagePalettes.butter.accent, fontFamily }}>
             {(record.displayName.trim().charAt(0) || '?').toUpperCase()}
           </ThemedText>
           {avatarUrl ? (

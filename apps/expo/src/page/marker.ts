@@ -1,28 +1,17 @@
 /**
  * The owner's marker colour (HANDOFF 2026-12): one per screen, behind the name,
- * the current tab or a selected option. The signed Page still carries one of the
- * eight old templates, so the colour is read off the template with the design's
- * suggested old-to-new mapping; the Page itself is not rewritten.
+ * the current tab or a selected option. It is the Page palette's marker; old
+ * Pages get theirs through shared `resolvePagePalette` (docs/ref/18).
  */
-import { Colors } from '@/constants/Colors';
-import type { PageTemplateId } from '@/page/pageDesign';
+import { Colors, PagePalettes } from '@/constants/Colors';
+import type { PageAppearance } from '@/page/pageDesign';
 import { usePageDesignStore } from '@/page/pageDesignStore';
+import { resolvePagePalette } from '@solidarity/shared';
 
-type MarkerToken = 'markerPink' | 'markerBlue' | 'markerButter' | 'markerGray';
+type PaletteKeys = Pick<PageAppearance, 'template' | 'background' | 'customBackground' | 'palette'>;
 
-const TEMPLATE_MARKER: Readonly<Record<PageTemplateId, MarkerToken>> = {
-  cream: 'markerButter',
-  journal: 'markerButter',
-  sun: 'markerButter',
-  ink: 'markerButter',
-  night: 'markerButter',
-  gradient: 'markerPink',
-  mint: 'markerBlue',
-  minimal: 'markerGray',
-};
-
-export function markerFor(template: PageTemplateId): string {
-  return Colors[TEMPLATE_MARKER[template]];
+export function markerFor(appearance: PaletteKeys): string {
+  return PagePalettes[resolvePagePalette(appearance)].marker;
 }
 
 /** An initial's disc has to stand off a cover painted in the same marker. */
@@ -39,5 +28,5 @@ export function markerForName(name: string): string {
 
 /** The owner's marker, for the app's own chrome. */
 export function useMarker(): string {
-  return markerFor(usePageDesignStore((state) => state.design.appearance.template));
+  return markerFor(usePageDesignStore((state) => state.design.appearance));
 }

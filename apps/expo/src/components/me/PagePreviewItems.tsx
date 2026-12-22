@@ -29,7 +29,7 @@ import { linkDisplay } from '@/profile/linkPresentation';
 import { isRenderableLinkUrl } from '@solidarity/shared';
 
 import {
-  paletteFor,
+  paletteOf,
   previewCardStyle,
   type PageLivePreviewVariant,
   type PagePalette,
@@ -37,15 +37,8 @@ import {
   type PreviewMetrics,
 } from './pagePreviewTheme';
 
-/** A facade drawn outside a Page (the add sheet) wears the default template. */
-const DEFAULT_FACADE_PALETTE = paletteFor({
-  template: 'cream',
-  font: 'sans',
-  background: 'cream',
-  customBackground: null,
-  showBrand: true,
-  footerText: '',
-});
+/** A facade drawn outside a Page (the add sheet) wears the default palette. */
+const DEFAULT_FACADE_PALETTE = paletteOf('butter');
 
 export interface BlockRenderProps {
   readonly palette: PagePalette;
