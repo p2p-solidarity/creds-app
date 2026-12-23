@@ -19,6 +19,8 @@ export type DeepLinkRoute =
   | { readonly kind: 'webSign'; readonly request: string }
   /** A website's verification request (handoff §16): the `req` value, parsed and checked by the screen. */
   | { readonly kind: 'siteVerify'; readonly request: string }
+  /** A proof someone shows in person (handoff §14): `<statement>.<signature>`, checked by the screen. */
+  | { readonly kind: 'shownProof'; readonly code: string }
   | { readonly kind: 'unknown'; readonly raw: string };
 
 /** Cheap structural gate for the `#nostr:<npub>` short-pointer form — the
@@ -78,6 +80,7 @@ function parseVerifiedDomainRoute(url: URL, devProductHosts: boolean): DeepLinkR
   }
   // `https://creds.id/verify#req=<X>` — a website asking a yes/no question (handoff §16).
   if (productHost && segments.length === 1 && segments[0] === 'verify') {
+    if (url.hash.startsWith('#show=') && url.hash.length > 6) return { kind: 'shownProof', code: url.hash.slice('#show='.length) };
     return url.hash.startsWith('#req=') && url.hash.length > 5 ? { kind: 'siteVerify', request: url.hash.slice('#req='.length) } : null;
   }
   const handle = handleFromProductUrl(url, devProductHosts);

@@ -14,7 +14,7 @@ import {
   SettingsBlockDangerRow,
   SettingsBlockSection,
 } from '@/components/settings/SettingsBlocks';
-import { appAlert, showError } from '@/feedback/appAlert';
+import { showError } from '@/feedback/appAlert';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -54,10 +54,17 @@ export function SettingsResetSection({ index }: { readonly index: number }) {
 
   const onResetPassport = async () => {
     if (busy) return;
+    const ok = await confirmDialog({
+      title: t('passportHub.removeTitle'),
+      message: t('passportHub.removeMessage'),
+      confirmLabel: t('passportHub.remove'),
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await removeSavedPassport();
-      appAlert({ title: t('advanced.settingsTitle'), message: t('advanced.resetPassport.done') });
+      pushToast(t('advanced.resetPassport.done'), 'success');
     } catch (err) {
       showError({
         context: 'Settings › Delete Passport Attestations',

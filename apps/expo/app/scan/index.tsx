@@ -12,6 +12,7 @@
  *     diagnostic view is available only in Developer Mode.
  */
 import { Redirect, router } from 'expo-router';
+import { isShownProofUrl } from '@solidarity/shared';
 import type { TFunction } from 'i18next';
 import { PRIMARY_TAB_HREFS } from '@/navigation/primaryTabs';
 import { safeBack } from '@/navigation/safeBack';
@@ -147,6 +148,12 @@ function ScanScreen() {
     const credentialOfferRoute = credentialOfferRouteFromScan(payload);
     if (credentialOfferRoute !== null) {
       router.push(credentialOfferRoute);
+      return;
+    }
+
+    // A proof shown in person (handoff §14): its own result screen, in place of the camera.
+    if (isShownProofUrl(payload)) {
+      router.replace({ pathname: '/scan/proof', params: { code: payload.slice(payload.indexOf('#show=') + '#show='.length) } });
       return;
     }
 

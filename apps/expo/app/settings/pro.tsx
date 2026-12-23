@@ -1,24 +1,18 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 
 import { CredsMark } from '@/components/brand/CredsMark';
 import { PressableScale } from '@/components/common/PressableScale';
-import { SfIcon } from '@/components/icons/SfIcon';
-import {
-  SettingsEnter,
-  SettingsScreenTitle,
-} from '@/components/settings/SettingsBlocks';
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
+import { PageStateLine } from '@/components/me/PageStateLine';
+import { SettingsEnter } from '@/components/settings/SettingsBlocks';
+import { SettingsPage } from '@/components/settings/SettingsPage';
+import { ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
-import { Radius } from '@/constants/radius';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { capabilities } from '@/platform/distribution';
-import { safeBack } from '@/navigation/safeBack';
 import { useProEntitlementStore, useProStatus } from '@/pro/entitlementStore';
 import {
   loadProYearlyProduct,
@@ -43,6 +37,7 @@ const FREE_FEATURE_KEYS = [
   'pro.free.monitoring',
   'pro.free.exchange',
   'pro.free.theme',
+  'pro.free.passport',
   'pro.free.domainIdentity',
 ] as const;
 
@@ -64,7 +59,6 @@ export default function ProSettingsScreen() {
 }
 
 function ProPaywall() {
-  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const status = useProStatus();
   const record = useProEntitlementStore((state) => state.record);
@@ -145,79 +139,50 @@ function ProPaywall() {
       : null;
 
   return (
-    <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
-      <SettingsScreenTitle
-        title={t('pro.title')}
-        leadingAction={{ accessibilityLabel: t('common.back'), onPress: () => { safeBack('/settings'); } }}
-      />
+    <SettingsPage title={t('pro.title')}>
+      <View style={{ paddingHorizontal: 20, gap: 28 }}>
+        <SettingsEnter index={0} style={{ gap: 6 }}>
+          <View className="flex-row items-center justify-between gap-3">
+            <ThemedText variant="headlineMedium" style={{ flex: 1 }}>
+              {isPro ? t('pro.active') : t('pro.planName')}
+            </ThemedText>
+            <CredsMark size={28} />
+          </View>
+          {/* Apple requires the amount actually billed to be the most
+              prominent price on the screen — no per-month breakdown
+              competes with it here. */}
+          {renewalLine ? (
+            <ThemedText variant="titleMedium" tone="secondary">
+              {renewalLine}
+            </ThemedText>
+          ) : displayPrice ? (
+            <ThemedText variant="titleMedium" tone="secondary">
+              {t('pro.pricePerYear', { price: displayPrice })}
+            </ThemedText>
+          ) : price.kind === 'loading' ? (
+            <ActivityIndicator size="small" color={Colors.text3} style={{ alignSelf: 'flex-start' }} />
+          ) : (
+            <ThemedText variant="bodySmall" tone="secondary">
+              {t('pro.priceUnavailable')}
+            </ThemedText>
+          )}
+          <ThemedText variant="bodyMedium" tone="secondary" style={{ paddingTop: 6 }}>
+            {t('pro.promise')}
+          </ThemedText>
+        </SettingsEnter>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 40 }}>
-        <View className="gap-4">
-          <SettingsEnter index={0}>
-            <LinearGradient
-              colors={[Colors.heroGradientStart, Colors.heroGradientEnd]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{ borderRadius: Radius.card, overflow: 'hidden', padding: 18 }}>
-              <View className="flex-row items-center justify-between gap-3">
-                <View className="gap-1">
-                  <ThemedText variant="titleLarge">
-                    {isPro ? t('pro.active') : t('pro.planName')}
-                  </ThemedText>
-                  {/* Apple requires the amount actually billed to be the most
-                      prominent price on the screen — no per-month breakdown
-                      competes with it here. */}
-                  {renewalLine ? (
-                    <ThemedText variant="titleMedium" tone="secondary">
-                      {renewalLine}
-                    </ThemedText>
-                  ) : displayPrice ? (
-                    <ThemedText variant="titleMedium" tone="secondary">
-                      {t('pro.pricePerYear', { price: displayPrice })}
-                    </ThemedText>
-                  ) : price.kind === 'loading' ? (
-                    <ActivityIndicator size="small" color={Colors.text3} style={{ alignSelf: 'flex-start' }} />
-                  ) : (
-                    <ThemedText variant="bodySmall" tone="secondary">
-                      {t('pro.priceUnavailable')}
-                    </ThemedText>
-                  )}
-                </View>
-                <View
-                  className="items-center justify-center rounded-pill"
-                  style={{ width: 44, height: 44, backgroundColor: Colors.cardSurface }}>
-                  <CredsMark size={26} />
-                </View>
-              </View>
-              <ThemedText variant="bodySmall" tone="secondary" className="pt-4">
-                {t('pro.promise')}
-              </ThemedText>
-            </LinearGradient>
-          </SettingsEnter>
+        {status === 'grace' ? (
+          <PageStateLine floating state={{ tone: 'unfinished', text: t('pro.graceNotice') }} />
+        ) : null}
 
-          {status === 'grace' ? (
-            <ThemedSurface variant="inset" className="flex-row items-start gap-2.5 rounded-card px-4 py-3">
-              <SfIcon name="wifi.slash" size={14} color={Colors.text3} />
-              <ThemedText variant="caption" tone="secondary" style={{ flex: 1 }}>
-                {t('pro.graceNotice')}
-              </ThemedText>
-            </ThemedSurface>
-          ) : null}
+        <SettingsEnter index={1}>
+          <FeatureList title="Pro" featureKeys={PRO_FEATURE_KEYS} />
+        </SettingsEnter>
+        <SettingsEnter index={2}>
+          <FeatureList title={t('pro.free')} featureKeys={FREE_FEATURE_KEYS} />
+        </SettingsEnter>
 
-          <SettingsEnter index={1}>
-            <PlanCard title={t('pro.free')} featureKeys={FREE_FEATURE_KEYS} />
-          </SettingsEnter>
-          <SettingsEnter index={2}>
-            <PlanCard
-              title={t('pro.planName')}
-              price={displayPrice ? t('pro.pricePerYear', { price: displayPrice }) : null}
-              featureKeys={PRO_FEATURE_KEYS}
-              featured
-            />
-          </SettingsEnter>
-
+        <View style={{ gap: 12 }}>
           {isPro ? (
             <ThemedButton
               label={t('pro.manage')}
@@ -256,21 +221,20 @@ function ProPaywall() {
           {/* The renewal terms need the real billed amount, so they appear once
               the store has told us what it is — which is also the only state in
               which Subscribe can be pressed. App Store auto-renew disclosure:
-              shortened in the declutter pass, but it stays ON SCREEN next to
-              the button — never behind an ⓘ. */}
+              it stays ON SCREEN next to the button — never behind an ⓘ. */}
           {displayPrice ? (
             <ThemedText variant="caption" tone="tertiary" style={{ textAlign: 'center' }}>
               {t('pro.autoRenew', { price: displayPrice })}
             </ThemedText>
           ) : null}
 
-          <View className="flex-row items-center justify-center gap-6 pt-1">
+          <View className="flex-row items-center justify-center gap-6">
             <LegalLink label={t('pro.terms')} onPress={() => { router.push('/legal/terms'); }} />
             <LegalLink label={t('pro.privacy')} onPress={() => { router.push('/legal/privacy'); }} />
           </View>
         </View>
-      </ScrollView>
-    </View>
+      </View>
+    </SettingsPage>
   );
 }
 
@@ -295,41 +259,20 @@ function LegalLink({
   );
 }
 
-function PlanCard({
-  title,
-  price,
-  featureKeys,
-  featured = false,
-}: {
-  readonly title: string;
-  readonly price?: string | null;
-  readonly featureKeys: readonly string[];
-  readonly featured?: boolean;
-}) {
+/** A heading over plain lines with 1 px dividers (HANDOFF: lists, not cards). */
+function FeatureList({ title, featureKeys }: { readonly title: string; readonly featureKeys: readonly string[] }) {
   const { t } = useTranslation();
   return (
-    <ThemedSurface
-      variant={featured ? 'outlined' : 'card'}
-      className="gap-3 rounded-card p-4"
-      style={featured ? { borderColor: Colors.primaryMauve, borderWidth: 1.5 } : undefined}>
-      <View className="flex-row items-baseline justify-between gap-3">
-        <ThemedText variant="titleMedium">{title}</ThemedText>
-        {price ? (
-          <ThemedText variant="label" tone={featured ? 'accent' : 'secondary'}>
-            {price}
-          </ThemedText>
-        ) : null}
-      </View>
-      <View className="gap-2.5">
-        {featureKeys.map((key) => (
-          <View key={key} className="flex-row items-start gap-2.5">
-            <SfIcon name="checkmark" size={12} color={Colors.terminalGreen} />
-            <ThemedText variant="bodySmall" tone="secondary" style={{ flex: 1 }}>
-              {t(key)}
-            </ThemedText>
-          </View>
-        ))}
-      </View>
-    </ThemedSurface>
+    <View>
+      <ThemedText variant="titleLarge" accessibilityRole="header" style={{ paddingBottom: 10 }}>
+        {title}
+      </ThemedText>
+      {featureKeys.map((key) => (
+        <View key={key} className="border-t border-divider" style={{ minHeight: 48, justifyContent: 'center', paddingVertical: 12 }}>
+          <ThemedText variant="bodyMedium">{t(key)}</ThemedText>
+        </View>
+      ))}
+      <View className="border-t border-divider" />
+    </View>
   );
 }

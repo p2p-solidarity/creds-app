@@ -62,4 +62,5 @@ export * from './vcf';
 export * from './webSign';
 export * from './selfCheck';
 export * from './siteVerify';
+export * from './shownProof';
 export * from './socialProof';
