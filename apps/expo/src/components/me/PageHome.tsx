@@ -34,7 +34,7 @@ import { OwnAvatar } from './OwnAvatar';
 import { PageAddSheet } from './PageAddSheet';
 import { PageHeaderAction } from './PageHeaderAction';
 import { PageGround } from './PageLivePreview';
-import { PageSectionHeading, PageThemeProvider, linkRowText, pageStatusBarStyle, pageThemeOf, usePageTheme } from './PageParts';
+import { PageSectionHeading, PageThemeProvider, linkRowText, pageFontStyle, pageStatusBarStyle, pageThemeOf, usePageTheme } from './PageParts';
 import { PageStateLine, type PageState } from './PageStateLine';
 import { PageView } from './PageView';
 import { ProfileShareSurface } from './ProfileShareSurface';
@@ -196,7 +196,7 @@ function OwnProofs(): ReactNode {
             <View style={{ width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.marker }}>
               <ProofGlyph kind={kind} />
             </View>
-            <ThemedText variant="bodySmall" style={{ color: theme.ink }}>{t(`proofKind.${kind}`)}</ThemedText>
+            <ThemedText variant="bodySmall" style={{ color: theme.ink, ...pageFontStyle(theme) }}>{t(`proofKind.${kind}`)}</ThemedText>
           </View>
         ))}
       </View>
