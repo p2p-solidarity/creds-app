@@ -31,7 +31,7 @@ import { startLinkCheck } from '@/socialProof/checkJobs';
 import type { ProfileLink } from '@solidarity/shared';
 
 import { LinkVerificationSheet, useOpenLink } from './LinkSheet';
-import { displayProfileShareUrl, pageAddressLine } from './meProfileModel';
+import { displayProfileShareUrl, pageAddressCopyUrl, pageAddressLine } from './meProfileModel';
 import { OwnAvatar } from './OwnAvatar';
 import { PageAddSheet } from './PageAddSheet';
 import { PageHeaderAction } from './PageHeaderAction';
@@ -63,8 +63,11 @@ export function PageHome({ page, addressLive }: { readonly page: OwnPage; readon
   const state = usePageHomeState(page, addressLive, displayAddress, verification.of, verification.targetFor);
   const chosenName = usePreferences((s) => s.publicPageUsername);
   const addressLine = pageAddressLine(chosenName, address);
-  // Copy hands over what opens today: the offline link until the Page is out.
-  const copyUrl = selection.kind === 'ready' ? selection.selected.url : selection.kind === 'unpublished' ? selection.offline.url : null;
+  const copyUrl = pageAddressCopyUrl(
+    chosenName,
+    selection.kind === 'ready' ? selection.selected.url : null,
+    selection.kind === 'unpublished' ? selection.offline.url : null,
+  );
 
   const edit = () => { router.push('/me/page'); };
   // Nothing at all to show, card-only links included: those need the editor.

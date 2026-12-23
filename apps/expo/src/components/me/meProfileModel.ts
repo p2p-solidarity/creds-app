@@ -134,6 +134,17 @@ export function pageAddressLine(chosenName: string, shared: ProfileShareUrlCandi
   return shared === null ? null : displayProfileShareUrl(shared);
 }
 
+/**
+ * What the copy button beside that line puts on the clipboard: the address
+ * shown. Before the Page is out that is the name URL it will open at; the
+ * offline link is only for an owner with no name.
+ */
+export function pageAddressCopyUrl(chosenName: string, live: string | null, offline: string | null): string | null {
+  if (live !== null) return live;
+  if (validatePublicPageUsername(chosenName).kind === 'valid') return publicNameUrl(chosenName);
+  return offline;
+}
+
 export function displayProfileShareUrl(candidate: ProfileShareUrlCandidate): string {
   const url = candidate.kind === 'username' ? candidate.displayUrl : candidate.url;
   try {

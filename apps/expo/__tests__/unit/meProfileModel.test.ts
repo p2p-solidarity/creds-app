@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   buildProfileShareModel,
   handleShareCandidates,
+  pageAddressCopyUrl,
   pageAddressLine,
   preferredVerifiedHandleShareCandidate,
   verifiedHandleShareCandidates,
@@ -188,6 +189,13 @@ describe('page address line', () => {
 
   it('keeps the published name over a rename still on its way', () => {
     expect(pageAddressLine('alice2', published)).toBe('creds.id/alice');
+  });
+
+  it('copies the address it shows: the name URL before publishing, the offline link only without a name', () => {
+    expect(pageAddressCopyUrl('miralin', 'https://creds.id/alice', 'https://creds.id/#x')).toBe('https://creds.id/alice');
+    expect(pageAddressCopyUrl('miralin', null, 'https://creds.id/#x')).toBe('https://creds.id/miralin');
+    expect(pageAddressCopyUrl('', null, 'https://creds.id/#x')).toBe('https://creds.id/#x');
+    expect(pageAddressCopyUrl('', null, null)).toBeNull();
   });
 
   it('falls back to the shared address, or nothing, without a valid name', () => {
