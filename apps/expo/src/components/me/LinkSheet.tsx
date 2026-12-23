@@ -115,6 +115,7 @@ function LinkEditor({
           />
           <ThemedTextInput
             kind={input.handle ? 'handle' : 'url'}
+            mono={false}
             label={t(input.handle ? 'linkSheet.account' : 'linkSheet.address')}
             inlinePrefix={input.prefix}
             value={draft.input}

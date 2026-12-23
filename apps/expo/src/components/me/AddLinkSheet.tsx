@@ -325,6 +325,7 @@ export function AddLinkFlow({
             ) : null}
             <ThemedTextInput
               kind={inputModel.handle ? 'handle' : 'url'}
+              mono={false}
               label={t(inputModel.handle ? 'meEdit.linkSheet.handleLabel' : 'meEdit.linkSheet.urlLabel')}
               value={draft.input}
               onChangeText={(input) => {

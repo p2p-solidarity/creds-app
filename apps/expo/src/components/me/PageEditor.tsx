@@ -173,7 +173,6 @@ export function PageEditor({
         visible={sheet === 'basics'}
         displayName={page.record.displayName}
         bio={page.record.bio}
-        onEditPhoto={onEditPhoto}
         onClose={close}
       />
       <PageCoverSheet visible={sheet === 'cover'} onClose={close} />

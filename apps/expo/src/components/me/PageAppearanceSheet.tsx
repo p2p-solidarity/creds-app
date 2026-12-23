@@ -106,7 +106,7 @@ function FontControls({
   const { designUnlocked, openUpgrade } = useProGate();
   const appearance = usePageDesignStore((state) => state.design.appearance);
   const current = resolvePageFace(appearance.font);
-  const sample = displayName.trim().length > 0 ? displayName.trim() : 'creds.id';
+  const sample = fontSample(displayName);
   return (
     <View className="flex-row" style={{ gap: 8 }}>
       {faces.map((face) => {
@@ -129,6 +129,22 @@ function FontControls({
       {Array.from({ length: Math.max(0, columns - faces.length) }, (_, index) => <View key={`spare-${String(index)}`} style={{ flex: 1 }} />)}
     </View>
   );
+}
+
+/** Up to three CJK characters, so a long sample never shrinks too far. */
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/u;
+const CJK_SAMPLE_LENGTH = 3;
+
+/**
+ * The owner's name, short enough to show each face at a readable size: the
+ * first word ("Mira Lin" → "Mira"), and at most three characters of a CJK
+ * name ("林米拉").
+ */
+function fontSample(displayName: string): string {
+  const first = displayName.trim().split(/\s+/u)[0] ?? '';
+  if (first.length === 0) return 'creds.id';
+  const chars = Array.from(first);
+  return CJK.test(first) && chars.length > CJK_SAMPLE_LENGTH ? chars.slice(0, CJK_SAMPLE_LENGTH).join('') : first;
 }
 
 function FontOption({
@@ -168,12 +184,12 @@ function FontOption({
           borderColor: selected ? c.primaryBlue : c.divider,
           backgroundColor: c.cardBg,
         }}>
-        {/* The whole name, smaller if it must: a cut-off name is not a preview. */}
+        {/* A short sample at a size that shows the face; fontSample keeps it short. */}
         <ThemedText
           variant="titleMedium"
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.5}
+          minimumFontScale={0.7}
           style={family === undefined ? undefined : { fontFamily: family, ...(faceHasWeights(face) ? {} : { fontWeight: 'normal' as const }) }}>
           {sample}
         </ThemedText>
@@ -328,7 +344,20 @@ function PaletteSwatch({
           <View style={{ width: 28, height: 15, backgroundColor: palette.marker }} />
         </LinearGradient>
       </View>
-      <ThemedText variant="bodySmall" numberOfLines={1}>{label}</ThemedText>
+      {/* A word per line, each shrunk to fit if it must: "Night Voyage" never ends in "…". */}
+      <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+        {label.split(' ').map((word, index) => (
+          <ThemedText
+            key={`${word}-${String(index)}`}
+            variant="bodySmall"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ textAlign: 'center', alignSelf: 'stretch' }}>
+            {word}
+          </ThemedText>
+        ))}
+      </View>
     </PressableScale>
   );
 }

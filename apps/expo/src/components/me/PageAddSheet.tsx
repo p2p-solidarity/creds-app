@@ -183,6 +183,7 @@ function MenuBody({
           value={input}
           onChangeText={setInput}
           kind="url"
+          mono={false}
           label={t('pageAdd.tile.link')}
           placeholder="https://"
           showPaste
