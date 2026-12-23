@@ -71,6 +71,9 @@ export function handleDeepLink(raw: string): DeepLinkRoute {
     case 'siteVerify':
       router.push({ pathname: '/site-verify', params: { req: route.request } });
       break;
+    case 'shownProof':
+      router.push({ pathname: '/scan/proof', params: { code: route.code } });
+      break;
     case 'webSign':
       // App↔Web per-action signing (research §4, G3). Stage the request (or an
       // honest decode error) and open the consent review screen. The review

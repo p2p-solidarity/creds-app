@@ -34,8 +34,8 @@ export function siteAnswerFor(request: SiteRequest, nowSeconds: number, claims =
   return { kind: 'ready', answer: claims.nationality === country ? 'yes' : 'no' };
 }
 
-function chipFor(claims: PassportPrivateClaims | null): SiteAnswer['chip'] {
-  if (claims === null) return 'none';
+/** What a signed statement may say about the chip: passive authentication only with a known expiry. */
+export function presentableChip(claims: PassportPrivateClaims): PassportPrivateClaims['chip'] {
   // L3 needs a known expiry (audit 2026-12-10 C5), as for private answers.
   return claims.chip === 'passiveAuth' && privateClaimsExpiry(claims) === null ? 'unverified' : claims.chip;
 }
@@ -56,7 +56,7 @@ export async function sendSiteAnswer(request: SiteRequest, decision: 'approve' |
     answer = state.answer;
   }
   const key = bytesToHex(randomBytes(32));
-  const statement = buildSiteAnswer(request, { answer, chip: decision === 'approve' ? chipFor(claims) : 'none', key, signedAt: now() });
+  const statement = buildSiteAnswer(request, { answer, chip: decision === 'approve' && claims !== null ? presentableChip(claims) : 'none', key, signedAt: now() });
   if (!statement.ok) return err('notAnswerable');
   // A decline carries no claim, so it needs no device proof.
   let device: DeviceProof | null = null;

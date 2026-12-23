@@ -38,6 +38,12 @@ renews; the scanner shows each result, source, signer and time, never more than 
 of 1–4 combined results in one still code at level M, and whether the reader needs a connection (it should not).
 Sex is read from the chip but dropped today (`src/passport/privateClaims.ts:63`); it is added only to this format.
 
+**Built 2026-12-23** (`docs/e2e/2026-12-23-shown-proof/result.md`), not yet run between two real phones. Phase 0
+answer: the attestation alone is 7.2 kB, so the code carries statement + signature (about 500 characters for four
+results) and the reader fetches the holder's device key record once (nostr kind 30078, `d=creds.devicekey`), then
+reads that phone with no connection. Open: `creds.id/verify#show=*` in the web AASA, country names, `creds.id/name`
+for "shown by".
+
 ## C. §17 Invitation codes (L, money)
 
 Defaults from the handoff, confirmed by the owner: three codes per user; accepting gives both sides one month of Pro; the

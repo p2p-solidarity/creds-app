@@ -11,12 +11,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useNetworkState } from 'expo-network';
-import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Share, useWindowDimensions, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ProfileRecord } from '@solidarity/shared';
+import type { ProfileRecord, ShownClaims, ShownProofKind } from '@solidarity/shared';
 
 import { generateQrPng } from '@/cards/qrCodeManager';
 import { MeProfileGate } from '@/components/me/MeProfileGate';
@@ -33,6 +33,7 @@ import { useProfileShareSelection } from '@/components/me/useProfileShareSelecti
 import { SfIcon } from '@/components/icons/SfIcon';
 import { CardFaceBackground, finishPalette } from '@/components/present/cardFinish';
 import { PresentMoreSheet } from '@/components/present/PresentMoreSheet';
+import { ProofRow } from '@/components/shownProof/ProofRow';
 import { ON_DARK, ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { TAB_BAR_CLEARANCE } from '@/constants/layout';
@@ -43,6 +44,7 @@ import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { validatePublicPageUsername } from '@/onboarding/publicPageUsername';
+import { isAdultAt, readPassportPrivateClaims, type PassportPrivateClaims } from '@/passport/privateClaims';
 import { useMarker } from '@/page/marker';
 import { capabilities } from '@/platform/distribution';
 import type { PresentBackground } from '@/present/presentModel';
@@ -50,6 +52,9 @@ import { linkDisplay } from '@/profile/linkPresentation';
 import { useProfileStore } from '@/profile/store';
 import { usePageAddressLive } from '@/profile/usePageAddressLive';
 import { usePreferences } from '@/settings/preferences';
+import { shownResultLabels } from '@/shownProof/labels';
+import { shownProofsAvailable, unlockShownProofs } from '@/shownProof/showProof';
+import { SHOWN_PROOF_SHOW_SECONDS, useShownProofCode, type ShownProofCodeState } from '@/shownProof/useShownProofCode';
 
 export function PresentScreen(): ReactNode {
   const insets = useSafeAreaInsets();
@@ -109,6 +114,33 @@ function PresentPage({
   const [offlineChosen, setOfflineChosen] = useState(false);
   const deviceOffline = useDeviceOffline();
   const registeredName = useRegisteredName();
+  const developerMode = usePreferences((state) => state.developerMode);
+
+  // Proofs from the saved passport (handoff §14). Leaving the tab goes back to
+  // the Page, so nothing is signed out of sight and coming back asks again.
+  const passport = useSavedPassportClaims();
+  const [chosen, setChosen] = useState<readonly ShownProofKind[]>([]);
+  const focused = useIsFocused();
+  useEffect(() => { if (!focused) setChosen([]); }, [focused]);
+  const available = passport === null ? NO_PROOFS : shownProofsAvailable(passport, Math.floor(Date.now() / 1000));
+  const proof = useShownProofCode(chosen, developerMode);
+  const showingProof = chosen.length > 0 && passport !== null;
+  const toggleProof = (kind: ShownProofKind) => {
+    if (!available.has(kind)) {
+      pushToast(t('shownProof.rescan'), 'warning');
+      return;
+    }
+    if (chosen.includes(kind)) {
+      setChosen(chosen.filter((k) => k !== kind));
+      return;
+    }
+    if (chosen.length > 0) {
+      setChosen([...chosen, kind]);
+      return;
+    }
+    void unlockShownProofs().then((unlocked) => { if (unlocked) setChosen([kind]); });
+  };
+  const results = showingProof ? shownResultLabels(pickedClaims(passport, chosen), t) : [];
 
   const selection = useProfileShareSelection(shareRecord, shareJws, nostrShortUrlReady, 0, publicPage);
   const candidates = selection.kind === 'error' ? [] : selection.candidates;
@@ -152,13 +184,13 @@ function PresentPage({
   };
 
   // Header row, name block, button and tab bar all stay on screen on a small phone.
-  const plate = Math.min(326, width - 64, height - insets.top - TAB_BAR_CLEARANCE - 260);
+  const plate = Math.min(326, width - 64, height - insets.top - TAB_BAR_CLEARANCE - 260 - (passport === null ? 0 : PROOF_ROW_HEIGHT));
 
   return (
     <PresentGround background={background}>
       <View className="flex-row" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 8 }}>
         <PageHeaderAction icon="ellipsis" label={t('present.more')} onPress={() => { setMoreOpen(true); }} />
-        <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} onPress={share} />
+        {showingProof ? null : <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} onPress={share} />}
         <View style={{ flex: 1 }} />
         {capabilities.qrScanner ? (
           <PageHeaderAction icon="qrcode.viewfinder" label={t('present.scan')} text onPress={() => { router.push('/scan'); }} />
@@ -166,27 +198,48 @@ function PresentPage({
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', paddingTop: 20, gap: 20, paddingHorizontal: 20 }}>
-        <View style={{ alignItems: 'center', gap: 2 }}>
-          <ThemedText
-            variant="headlineLarge"
-            accessibilityRole="header"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
-            {ownerName.length > 0 ? ownerName : t('mePage.unnamed')}
-          </ThemedText>
-          <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle" style={{ color: ink }}>{line}</ThemedText>
-        </View>
-        <QrPlate
-          key={showOnline ? 'online' : 'offline'}
-          value={active === null ? null : profileShareQrUrl(active)}
-          size={plate}
-          avatar={showOnline ? { url: avatar, name: ownerName } : null}
-        />
+        {showingProof ? (
+          <>
+            <View style={{ alignItems: 'center', gap: 2 }}>
+              <ThemedText
+                variant="headlineLarge"
+                accessibilityRole="header"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
+                {results.map((r) => r.label).join(' · ')}
+              </ThemedText>
+              <ThemedText variant="bodyMedium" numberOfLines={1} style={{ color: ink }}>
+                {results.length > 1 ? t('shownProof.count', { count: results.length }) : ' '}
+              </ThemedText>
+            </View>
+            <ProofCode state={proof.state} remaining={proof.remaining} size={plate} ink={ink} />
+          </>
+        ) : (
+          <>
+            <View style={{ alignItems: 'center', gap: 2 }}>
+              <ThemedText
+                variant="headlineLarge"
+                accessibilityRole="header"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
+                {ownerName.length > 0 ? ownerName : t('mePage.unnamed')}
+              </ThemedText>
+              <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle" style={{ color: ink }}>{line}</ThemedText>
+            </View>
+            <QrPlate
+              key={showOnline ? 'online' : 'offline'}
+              value={active === null ? null : profileShareQrUrl(active)}
+              size={plate}
+              avatar={showOnline ? { url: avatar, name: ownerName } : null}
+            />
+          </>
+        )}
       </View>
 
-      {online === null || finishName ? (
-        <View style={{ width: '100%', maxWidth: 366, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: TAB_BAR_CLEARANCE - 6 }}>
+      {!showingProof && (online === null || finishName) ? (
+        <View style={{ width: '100%', maxWidth: 366, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: passport === null ? TAB_BAR_CLEARANCE - 6 : 12 }}>
           <ThemedButton
             label={t(finishName ? 'present.finishName' : 'present.publishPage')}
             size="lg"
@@ -196,6 +249,20 @@ function PresentPage({
           />
         </View>
       ) : null}
+
+      {passport === null ? null : (
+        <View style={{ paddingBottom: TAB_BAR_CLEARANCE - 6 }}>
+          <ProofRow
+            avatar={avatar}
+            ownerName={ownerName}
+            chosen={showingProof ? chosen : []}
+            available={available}
+            ink={ink}
+            onPage={() => { setChosen([]); }}
+            onToggle={toggleProof}
+          />
+        </View>
+      )}
 
       <PresentMoreSheet
         visible={moreOpen}
@@ -209,6 +276,74 @@ function PresentPage({
     </PresentGround>
   );
 }
+
+const NO_PROOFS: ReadonlySet<ShownProofKind> = new Set();
+/** The row's discs and labels, with the gap above them. */
+const PROOF_ROW_HEIGHT = 92;
+
+/** Read again on every visit: a scan or a removal elsewhere changes the row. */
+function useSavedPassportClaims(): PassportPrivateClaims | null {
+  const [claims, setClaims] = useState(readPassportPrivateClaims);
+  useFocusEffect(useCallback(() => { setClaims(readPassportPrivateClaims()); }, []));
+  return claims;
+}
+
+/** What the picked proofs will say, for the line above the code. The signed statement is built separately. */
+function pickedClaims(passport: PassportPrivateClaims, chosen: readonly ShownProofKind[]): ShownClaims {
+  const adult = isAdultAt(passport, Math.floor(Date.now() / 1000));
+  return {
+    ...(chosen.includes('human') ? { human: true as const } : {}),
+    ...(chosen.includes('over18') && adult !== null ? { over18: adult } : {}),
+    ...(chosen.includes('nationality') && passport.nationality !== undefined ? { nationality: passport.nationality } : {}),
+    ...(chosen.includes('sex') && passport.sex !== undefined ? { sex: passport.sex } : {}),
+    ...(chosen.includes('name') && passport.name !== undefined ? { name: passport.name } : {}),
+  };
+}
+
+/** The proof code with the time it has left. It is replaced before the line runs out. */
+function ProofCode({
+  state,
+  remaining,
+  size,
+  ink,
+}: {
+  readonly state: ShownProofCodeState;
+  readonly remaining: number;
+  readonly size: number;
+  readonly ink: string;
+}): ReactNode {
+  const { t } = useTranslation();
+  if (state.kind === 'error') {
+    return (
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
+        <ThemedText variant="bodyLarge" style={{ color: ink, textAlign: 'center' }}>{t(PROOF_ERROR[state.reason])}</ThemedText>
+      </View>
+    );
+  }
+  return (
+    <View style={{ alignItems: 'center', gap: 14 }}>
+      <QrPlate key={state.kind === 'ready' ? state.url : 'signing'} value={state.kind === 'ready' ? state.url : undefined} size={size} avatar={null} label={t('shownProof.qrLabel')} />
+      <View style={{ width: size, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: state.kind === 'ready' ? 1 : 0 }}>
+        <View style={{ flex: 1, height: 2 }}>
+          <View style={{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: ink, opacity: 0.25 }} />
+          <View style={{ width: `${(remaining / SHOWN_PROOF_SHOW_SECONDS) * 100}%`, height: 2, backgroundColor: ink }} />
+        </View>
+        <ThemedText variant="bodyMedium" style={{ color: ink, fontVariant: ['tabular-nums'] }}>{`0:${String(remaining).padStart(2, '0')}`}</ThemedText>
+      </View>
+      {state.kind === 'ready' && !state.signed ? (
+        <ThemedText variant="bodySmall" style={{ color: ink }}>{t('shownProof.unsignedNote')}</ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+const PROOF_ERROR = {
+  noPassport: 'shownProof.rescan',
+  needsRescan: 'shownProof.rescan',
+  noAccount: 'shownProof.error.sign',
+  deviceSignFailed: 'shownProof.error.sign',
+  cannotAttest: 'shownProof.error.cannotAttest',
+} as const;
 
 /** Dark ink on a marker colour, the finish's own lettering colour on metal. */
 function backgroundInk(background: PresentBackground): string {
@@ -257,9 +392,12 @@ function QrPlate({
   value,
   size,
   avatar,
+  label,
 }: {
-  readonly value: string | null;
+  /** `undefined` while the value is still being made. */
+  readonly value: string | null | undefined;
   readonly size: number;
+  readonly label?: string;
   /** Drawn in the middle of the short online code only: that one is encoded at
    *  level H, the long offline code has no error correction to spare. */
   readonly avatar: { readonly url: string | null; readonly name: string } | null;
@@ -269,6 +407,10 @@ function QrPlate({
   const level = avatar === null ? 'M' : 'H';
   const code = size - 28;
   useEffect(() => {
+    if (value === undefined) {
+      setQr({ kind: 'loading' });
+      return;
+    }
     if (value === null) {
       setQr({ kind: 'error' });
       return;
@@ -301,7 +443,7 @@ function QrPlate({
           <Image
             source={{ uri: qr.uri }}
             contentFit="contain"
-            accessibilityLabel={t('present.qrLabel')}
+            accessibilityLabel={label ?? t('present.qrLabel')}
             style={{ width: code, height: code }}
           />
           {avatar !== null ? (
