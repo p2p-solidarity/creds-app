@@ -111,7 +111,7 @@ function PresentPage({
   readonly publicPage: PublicPageShareSource | null;
   readonly nostrShortUrlReady: boolean;
 }): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const appearance = usePageDesignStore((state) => state.design.appearance);
@@ -156,7 +156,7 @@ function PresentPage({
     }
     void unlockShownProofs().then((unlocked) => { if (unlocked) setChosen([kind]); });
   };
-  const results = showingProof ? shownResultLabels(pickedClaims(passport, chosen), t) : [];
+  const results = showingProof ? shownResultLabels(pickedClaims(passport, chosen), t, i18n.language) : [];
 
   const selection = useProfileShareSelection(shareRecord, shareJws, nostrShortUrlReady, 0, publicPage);
   const candidates = selection.kind === 'error' ? [] : selection.candidates;

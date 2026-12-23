@@ -23,6 +23,7 @@ import { DEFAULT_RELAYS, publishToRelays } from '@/nostr/publish';
 import { getNostrPubkey, signNostrEvent } from '@/nostr/userKey';
 import { isAdultAt, privateClaimsExpiry, readPassportPrivateClaims, type PassportPrivateClaims } from '@/passport/privateClaims';
 import { presentableChip } from '@/siteVerify/answerSiteRequest';
+import { usePreferences } from '@/settings/preferences';
 import { getMmkv } from '@/storage/mmkv';
 import { deviceAttestSupported, signWithDeviceKey } from '@/witness/deviceKey';
 
@@ -67,6 +68,7 @@ export async function signShownProof(
   if (!me.ok) return err('noAccount');
   const statement = buildShownProof({
     holderHex: me.value,
+    page: usePreferences.getState().publicPageRegisteredUsername,
     known: {
       ...(adult === null ? {} : { over18: adult }),
       ...(claims.nationality === undefined ? {} : { nationality: claims.nationality }),

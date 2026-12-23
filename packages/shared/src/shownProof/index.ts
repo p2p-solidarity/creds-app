@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { base64Encode, base64UrlDecode, base64UrlEncode, bytesToUtf8, utf8ToBytes } from '../crypto/base64';
 import type { deviceProofSchema} from '../deviceproof/witness';
 import { verifyDeviceProof, type DeviceProof, type DeviceProofTrust } from '../deviceproof/witness';
+import { CREDS_NAME_RE } from '../handles/credsPath';
 import { err, ok, type Result } from '../types/result';
 
 export const SHOWN_PROOF_URL = 'https://creds.id/verify';
@@ -57,6 +58,8 @@ const statementSchema = z
     v: z.literal(1),
     typ: z.literal(SHOWN_PROOF_TYP),
     holder: z.string().regex(HEX64),
+    /** The holder's creds.id name, as the holder says: a reader confirms it with creds.id before showing it. */
+    page: z.string().regex(CREDS_NAME_RE).optional(),
     claims: claimsSchema,
     chip: z.enum(['passiveAuth', 'simulated', 'unverified']),
     signedAt: z.number().int().positive(),
@@ -67,6 +70,8 @@ type ShownStatement = z.infer<typeof statementSchema>;
 /** The statement's exact bytes; the device signs this string. */
 export function buildShownProof(args: {
   readonly holderHex: string;
+  /** The holder's creds.id name, if they have one. Left out when it is not a valid name. */
+  readonly page?: string | null;
   /** What this phone holds from the chip. `human` needs nothing but a saved passport. */
   readonly known: Omit<ShownClaims, 'human'>;
   /** What the holder picked on the Present screen. */
@@ -83,7 +88,8 @@ export function buildShownProof(args: {
     if (value === undefined) return err('claimUnavailable');
     claims[kind] = value;
   }
-  const statement = { v: 1, typ: SHOWN_PROOF_TYP, holder: args.holderHex.toLowerCase(), claims, chip: args.chip, signedAt: args.signedAt };
+  const page = typeof args.page === 'string' && CREDS_NAME_RE.test(args.page) ? { page: args.page } : {};
+  const statement = { v: 1, typ: SHOWN_PROOF_TYP, holder: args.holderHex.toLowerCase(), ...page, claims, chip: args.chip, signedAt: args.signedAt };
   return statementSchema.safeParse(statement).success ? ok(JSON.stringify(statement)) : err('invalid');
 }
 
@@ -147,6 +153,8 @@ export type ShownProofRejection = 'malformed' | 'unsigned' | 'noDeviceKey' | 'ex
 
 export interface VerifiedShownProof {
   readonly holderHex: string;
+  /** The creds.id name the holder gave, unconfirmed: show it only after creds.id says it is this account's. */
+  readonly claimedPage: string | null;
   readonly claims: ShownClaims;
   /** Signed by an attested creds app on a real phone, from a passport chip that passed passive authentication. */
   readonly verified: boolean;
@@ -190,6 +198,7 @@ export function verifyShownProofWith(verifyDevice: DeviceVerifier) {
     if (!checked.ok) return err('deviceRejected');
     return ok({
       holderHex: statement.holder,
+      claimedPage: statement.page ?? null,
       claims: statement.claims,
       verified: statement.chip === 'passiveAuth',
       signedAt: statement.signedAt,

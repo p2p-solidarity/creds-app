@@ -53,6 +53,15 @@ describe('building', () => {
     expect(text).not.toContain('LIN');
     expect(text).not.toContain('TWN');
   });
+  test('a creds.id name rides along; anything that is not a name is left out', () => {
+    const named = buildShownProof({ holderHex: HOLDER, page: 'meiling', known: KNOWN, chosen: ['human'], chip: 'passiveAuth', signedAt: NOW });
+    const odd = buildShownProof({ holderHex: HOLDER, page: 'Mei Ling/..', known: KNOWN, chosen: ['human'], chip: 'passiveAuth', signedAt: NOW });
+    if (!named.ok || !odd.ok) throw new Error('build');
+    expect(JSON.parse(named.value).page).toBe('meiling');
+    expect('page' in JSON.parse(odd.value)).toBe(false);
+    expect(verifyFor(named.value)(code(named.value), RECORD, NOW, CREDS_DEVICE_TRUST)).toMatchObject({ ok: true, value: { claimedPage: 'meiling' } });
+  });
+
   test('nothing chosen, or a claim this phone does not hold, builds nothing', () => {
     expect(buildShownProof({ holderHex: HOLDER, known: KNOWN, chosen: [], chip: 'passiveAuth', signedAt: NOW })).toEqual(err('nothingChosen'));
     expect(buildShownProof({ holderHex: HOLDER, known: {}, chosen: ['sex'], chip: 'passiveAuth', signedAt: NOW })).toEqual(err('claimUnavailable'));
@@ -86,7 +95,7 @@ describe('checking', () => {
   test('a fresh code from an attested phone and a passive-auth chip is verified', () => {
     const text = statement(['human', 'over18', 'nationality']);
     expect(verifyFor(text)(code(text), RECORD, NOW + 30, CREDS_DEVICE_TRUST)).toEqual(
-      ok({ holderHex: HOLDER, claims: { human: true, over18: true, nationality: 'TWN' }, verified: true, signedAt: NOW }),
+      ok({ holderHex: HOLDER, claimedPage: null, claims: { human: true, over18: true, nationality: 'TWN' }, verified: true, signedAt: NOW }),
     );
   });
   test('a chip that did not pass passive authentication is not verified', () => {

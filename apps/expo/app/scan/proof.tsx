@@ -21,8 +21,10 @@ import { haptic } from '@/feedback/haptics';
 import { useTranslation } from '@/i18n';
 import { safeBack } from '@/navigation/safeBack';
 import { resolveProfileByNpub } from '@/nostr/resolveProfile';
+import { linkDisplay } from '@/profile/linkPresentation';
 import { shortNpub } from '@/scan/pageAddress';
 import { resolveVerifiedPage } from '@/scan/verifiedPageResult';
+import { confirmHolderPage, keptHolderPage } from '@/shownProof/holderPage';
 import { shownResultLabels } from '@/shownProof/labels';
 import { readShownProof, type ShownProofReadFailure } from '@/shownProof/readShownProof';
 
@@ -89,10 +91,17 @@ function Checked({ code, onClose, onRescan }: { readonly code: ShownProofCode; r
 }
 
 function Results({ proof, checkedAt, onClose }: { readonly proof: VerifiedShownProof; readonly checkedAt: Date; readonly onClose: () => void }): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const c = useThemeColors();
-  const results = shownResultLabels(proof.claims, t);
+  const results = shownResultLabels(proof.claims, t, i18n.language);
+  // The holder's name is their word until creds.id confirms it; until then the account's own id shows.
+  const [page, setPage] = useState(() => keptHolderPage(proof.holderHex, proof.claimedPage));
+  useEffect(() => {
+    let live = true;
+    void confirmHolderPage(proof.holderHex, proof.claimedPage).then((name) => { if (live && name !== null) setPage(name); });
+    return () => { live = false; };
+  }, [proof.holderHex, proof.claimedPage]);
   const npub = hexToNpub(proof.holderHex);
   const openPage = () => {
     if (!npub.ok) return;
@@ -122,7 +131,7 @@ function Results({ proof, checkedAt, onClose }: { readonly proof: VerifiedShownP
         <View style={{ flex: 1 }} />
         <View style={{ borderTopWidth: 1, borderTopColor: c.divider }}>
           <PressableScale onPress={openPage} accessibilityRole="button" accessibilityLabel={t('shownProof.shownBy')}>
-            <Row label={t('shownProof.shownBy')} value={npub.ok ? shortNpub(npub.value) : ''} line={c.divider} />
+            <Row label={t('shownProof.shownBy')} value={page !== null ? linkDisplay('', `https://creds.id/${page}`).text : npub.ok ? shortNpub(npub.value) : ''} line={c.divider} />
           </PressableScale>
           <Row label={t('shownProof.source')} value={t(proof.verified ? 'shownProof.source.chip' : 'shownProof.source.unverified')} line={c.divider} />
           <Row label={t('shownProof.checkedAt')} value={stamp(checkedAt)} line={c.divider} />
