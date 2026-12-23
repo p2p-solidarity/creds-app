@@ -60,8 +60,8 @@ export function ProofRow({
           dimmed={!available.has(kind)}
           ink={ink}
           onPress={() => { onToggle(kind); }}>
-          <View style={{ width: DISC, height: DISC, borderRadius: Radius.pill, backgroundColor: c.pageBg, alignItems: 'center', justifyContent: 'center' }}>
-            <ProofGlyph kind={kind} size={18} color={Colors.markerInk} />
+          <View style={{ width: DISC, height: DISC, borderRadius: Radius.pill, backgroundColor: c.pageBg, borderWidth: 1, borderColor: c.divider, alignItems: 'center', justifyContent: 'center' }}>
+            <ProofGlyph kind={kind} size={24} color={Colors.markerInk} />
           </View>
         </Item>
       ))}

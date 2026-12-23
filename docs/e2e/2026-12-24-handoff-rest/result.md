@@ -31,3 +31,13 @@ Branch `2.0.4`. iOS simulator iPhone 18 Pro, zh-Hant, QA test Page with a simula
 - iPhone orientations are portrait and upside down only. `ModalSheet.tsx:66` picks the sheet style from
   `Platform.isPad`, which an open Duo does not match.
 - No half-open layout: React Native gives no hinge or posture value to lay out against.
+
+## Proof icons (same day)
+
+Five proof marks (Human, Age, Nationality, Sex, Name) drawn in the block icons' set; the Page keeps its avatar. Discs
+got a hairline edge so they read on a Page-coloured ground.
+
+- Present, cover background, saved passport (`proof-icons-present.png`), iOS simulator, zh-Hant: PASS, all five draw,
+  unavailable ones dimmed.
+- Not run: the marks at 28pt on the reader's result screen (needs a verified code), a selected proof disc (passcode
+  not entered), metal and dark grounds, Android.
