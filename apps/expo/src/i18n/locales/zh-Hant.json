@@ -1183,6 +1183,7 @@
   "credentialDetail.passportRescanAction": "重新掃描護照",
   "meEdit.linkSheet.addedTitle": "已加上",
   "meEdit.linkSheet.addedBody": "已經在你的頁面上了。",
+  "meEdit.linkSheet.addedBodyDraft": "已存在這支手機，發布後才會公開。",
   "meEdit.linkSheet.saving": "加上中…",
   "meEdit.linkSheet.useClipboard": "貼上 {{url}}",
   "meEdit.linkSheet.checkPrompt": "加上綠勾：證明這個 {{platform}} 帳號是你的，只要在簡介貼一次。",

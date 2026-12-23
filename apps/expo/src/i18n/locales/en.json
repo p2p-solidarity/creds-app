@@ -1183,6 +1183,7 @@
   "credentialDetail.passportRescanAction": "Scan passport again",
   "meEdit.linkSheet.addedTitle": "Added",
   "meEdit.linkSheet.addedBody": "On your Page now.",
+  "meEdit.linkSheet.addedBodyDraft": "Saved on this phone. Publish to show it.",
   "meEdit.linkSheet.saving": "Adding…",
   "meEdit.linkSheet.useClipboard": "Paste {{url}}",
   "meEdit.linkSheet.checkPrompt": "Add a green check: show that this {{platform}} account is yours. Takes one paste in your bio.",
