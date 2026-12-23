@@ -275,8 +275,8 @@ function EmptyPage({
           </View>
         </View>
         <View style={{ gap: 10 }}>
-          <ThemedButton label={t('mePage.addLink')} size="lg" arrow fullWidth onPress={() => { setAdding(true); }} />
-          <ThemedButton label={t('mePage.importLinktree')} variant="secondary" size="lg" fullWidth onPress={importLinks} />
+          <ThemedButton label={t('mePage.addLink')} size="lg" arrow fullWidth scheme="light" onPress={() => { setAdding(true); }} />
+          <ThemedButton label={t('mePage.importLinktree')} variant="secondary" size="lg" fullWidth scheme="light" onPress={importLinks} />
         </View>
       </View>
       <PageAddSheet

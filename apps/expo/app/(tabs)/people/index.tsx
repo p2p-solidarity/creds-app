@@ -46,6 +46,7 @@ import { ContentWidth, TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
+import { useTabSurface } from '@/navigation/tabSurface';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { useContactStore } from '@/contacts/repository';
 import { shareContactVCard } from '@/contacts/shareContactVCard';
@@ -290,6 +291,8 @@ export default function PeopleTab() {
   });
 
   const empty = !error && !loading && people.length === 0;
+  // The empty scene is a daylight drawing in either theme; the tab bar over it follows.
+  useTabSurface('people/index', empty ? 'light' : null);
   const body = (
     <View className="flex-1">
       {empty ? <EmptyScene refreshControl={pullRefresh}
@@ -739,8 +742,8 @@ function EmptyScene({
         <View style={{ width: '100%', maxWidth: ContentWidth.form, alignSelf: 'center', gap: 26 }}>
           <MarkerText marker={marker} variant="headlineLarge" header style={{ fontSize: 30 }}>{t('peopleList.emptyTitle')}</MarkerText>
           <View style={{ gap: 10 }}>
-            {onScan ? <ThemedButton fullWidth size="lg" label={t('peopleList.scanQr')} onPress={onScan} /> : null}
-            <ThemedButton fullWidth size="lg" variant="secondary" label={t('peopleList.importFromPhone')} onPress={onImportPhone} />
+            {onScan ? <ThemedButton fullWidth size="lg" scheme="light" label={t('peopleList.scanQr')} onPress={onScan} /> : null}
+            <ThemedButton fullWidth size="lg" variant="secondary" scheme="light" label={t('peopleList.importFromPhone')} onPress={onImportPhone} />
           </View>
           {activity}
         </View>

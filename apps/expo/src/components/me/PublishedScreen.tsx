@@ -60,12 +60,13 @@ export function PublishedScreen({
               size="lg"
               arrow
               fullWidth
+              scheme="light"
               onPress={() => {
                 void Share.share(Platform.OS === 'ios' ? { url } : { message: url }).catch(() => { haptic('error'); });
               }}
             />
           ) : null}
-          <ThemedButton label={t('common.done')} variant="secondary" size="lg" fullWidth onPress={onDone} />
+          <ThemedButton label={t('common.done')} variant="secondary" size="lg" fullWidth scheme="light" onPress={onDone} />
         </View>
       </LinearGradient>
     </Modal>
