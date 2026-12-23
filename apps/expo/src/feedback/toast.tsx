@@ -13,12 +13,10 @@
  * stacking a second copy. Prevents the "press a stub button twice and
  * suddenly two toasts look like text inputs" UX bug.
  *
- * Visual:
- *   • cardBg surface, 16-pt corner radius, soft elevation shadow
- *   • leading tone-coloured circle icon (success: terminalGreen ✓,
- *     error: destructive ✕, warning: warning ⚠, info: text2 i)
- *   • first line bold (title), remaining lines tone="secondary" (body)
- *   • trailing close button (xmark) — taps pop the toast early
+ * Visual (HANDOFF 2026-12 §6, the Page's state line): one flat line with
+ * button corners and no shadow. Pink = something failed, butter = heads-up,
+ * ink = done / plain news. First line is the message, any further lines the
+ * detail; the trailing x closes it early.
  */
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
@@ -37,7 +35,11 @@ import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { ContentWidth } from '@/constants/layout';
+import { Radius } from '@/constants/radius';
+import { useThemeColors, type ThemeColors } from '@/constants/useThemeColors';
 import { DURATION, SCALE, TIMING } from '@/feedback/motion';
+import { useTranslation } from '@/i18n';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -80,20 +82,22 @@ export function pushToast(
 }
 
 interface ToneStyle {
-  readonly iconName: 'checkmark.circle.fill' | 'xmark.circle.fill' | 'exclamationmark.triangle.fill' | 'info.circle';
-  readonly iconColor: string;
+  /** Only "done" carries a mark; pink and butter already say what kind of news it is. */
+  readonly icon: 'checkmark' | null;
+  readonly ground: string;
+  readonly ink: string;
 }
 
-function toneStyle(tone: ToastTone): ToneStyle {
+function toneStyle(tone: ToastTone, c: ThemeColors): ToneStyle {
   switch (tone) {
     case 'success':
-      return { iconName: 'checkmark.circle.fill', iconColor: Colors.terminalGreen };
+      return { icon: 'checkmark', ground: c.invertedButtonBg, ink: c.invertedButtonText };
     case 'error':
-      return { iconName: 'xmark.circle.fill', iconColor: Colors.destructive };
+      return { icon: null, ground: Colors.markerPink, ink: Colors.markerInk };
     case 'warning':
-      return { iconName: 'exclamationmark.triangle.fill', iconColor: Colors.warning };
+      return { icon: null, ground: Colors.markerButter, ink: Colors.markerInk };
     default:
-      return { iconName: 'info.circle', iconColor: Colors.text2 };
+      return { icon: null, ground: c.invertedButtonBg, ink: c.invertedButtonText };
   }
 }
 
@@ -111,11 +115,13 @@ const TOAST_TRAVEL_PX = 12;
 
 function ToastItem({ toast }: { readonly toast: Toast }): ReactNode {
   const pop = useToastStore((s) => s.pop);
+  const { t } = useTranslation();
+  const c = useThemeColors();
   const reduceMotion = useReducedMotion();
   const travel = reduceMotion ? 0 : -TOAST_TRAVEL_PX;
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(travel);
-  const style = toneStyle(toast.tone);
+  const style = toneStyle(toast.tone, c);
   const { title, body } = splitTitleBody(toast.message);
 
   useEffect(() => {
@@ -142,35 +148,28 @@ function ToastItem({ toast }: { readonly toast: Toast }): ReactNode {
 
   return (
     <Animated.View
-      style={[animStyle, styles.card]}
-      className="bg-cardBg mx-4 mt-2 rounded-card"
-    >
-      <View style={styles.row}>
-        <View style={styles.iconWrap}>
-          <SfIcon name={style.iconName} size={22} color={style.iconColor} />
-        </View>
-        <View style={styles.content}>
-          <ThemedText variant="bodyMedium" style={styles.title}>
-            {title}
+      accessibilityLiveRegion="polite"
+      style={[animStyle, styles.line, { backgroundColor: style.ground }]}>
+      {style.icon ? <SfIcon name={style.icon} size={13} weight="semibold" color={style.ink} fixedColor /> : null}
+      <View style={styles.content}>
+        <ThemedText variant="bodyMedium" style={{ color: style.ink, fontWeight: '500' }}>
+          {title}
+        </ThemedText>
+        {body ? (
+          <ThemedText variant="caption" style={{ color: style.ink }}>
+            {body}
           </ThemedText>
-          {body ? (
-            <ThemedText variant="caption" tone="secondary" style={styles.body}>
-              {body}
-            </ThemedText>
-          ) : null}
-        </View>
-        <PressableScale
-          onPress={handleClose}
-          haptic={false}
-          scaleTo={SCALE.icon}
-          accessibilityRole="button"
-          accessibilityLabel="Dismiss"
-          hitSlop={10}
-          style={styles.close}
-        >
-          <SfIcon name="xmark" size={14} color={Colors.text3} />
-        </PressableScale>
+        ) : null}
       </View>
+      <PressableScale
+        onPress={handleClose}
+        haptic={false}
+        scaleTo={SCALE.icon}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.close')}
+        style={styles.close}>
+        <SfIcon name="xmark" size={13} color={style.ink} fixedColor />
+      </PressableScale>
     </Animated.View>
   );
 }
@@ -203,41 +202,29 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
+    paddingHorizontal: 20,
+    gap: 8,
   },
-  card: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  row: {
+  line: {
+    width: '100%',
+    maxWidth: ContentWidth.form,
+    alignSelf: 'center',
+    minHeight: 52,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  iconWrap: {
-    width: 24,
-    height: 24,
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
+    gap: 10,
+    paddingLeft: 16,
+    paddingRight: 4,
+    borderRadius: Radius.button,
   },
   content: {
     flex: 1,
     gap: 2,
-  },
-  title: {
-    fontWeight: '600',
-  },
-  body: {
-    lineHeight: 18,
+    paddingVertical: 8,
   },
   close: {
-    width: 24,
-    height: 24,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
