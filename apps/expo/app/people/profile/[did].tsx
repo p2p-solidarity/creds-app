@@ -16,6 +16,7 @@ import { BottomSheet } from '@/components/common/BottomSheet';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { PageHeaderAction } from '@/components/me/PageHeaderAction';
+import { DeletePersonSheet } from '@/components/people/DeletePersonSheet';
 import { EditContactSheet } from '@/components/people/EditContactSheet';
 import { PersonMergeSheet, confirmUnmerge } from '@/components/people/PersonMergeSheet';
 import { PersonMoreSheet, type PersonMoreAction } from '@/components/people/PersonMoreSheet';
@@ -28,7 +29,6 @@ import { Colors } from '@/constants/Colors';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useContact, useContactStore } from '@/contacts/repository';
 import { shareContactVCard } from '@/contacts/shareContactVCard';
-import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -37,7 +37,7 @@ import { publicPagePath } from '@/onboarding/publicPageUsername';
 import { useProfileSnapshot, useProfileSnapshotStore, type VerifiedSnapshot } from '@/people/profileSnapshots';
 import type { Contact } from '@solidarity/shared';
 
-type Panel = 'more' | 'note' | 'pageNote' | 'share' | 'request' | 'merge' | 'edit';
+type Panel = 'more' | 'note' | 'pageNote' | 'share' | 'request' | 'merge' | 'edit' | 'delete';
 
 export default function VerifiedProfileDetailScreen(): ReactNode {
   const { t } = useTranslation();
@@ -80,13 +80,6 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
 
   const onDelete = (): void => {
     void (async () => {
-      const ok = await confirmDialog({
-        title: t('peopleList.deleteNameTitle', { name: record.displayName }),
-        message: linkedManifest ? t('peopleList.deleteMergedMessage') : t('peopleList.deleteOnePageMessage'),
-        confirmLabel: t('peopleList.delete'),
-        destructive: true,
-      });
-      if (!ok) return;
       try {
         if (!removePage(snapshot)) throw new Error('page delete refused');
         if (linkedManifest) await removeContact(linkedManifest.id);
@@ -133,7 +126,8 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
         footer={<NoteBar note={noteFieldsOf(target).note} onPress={() => { setPanel('note'); }} />}
       />
 
-      <PersonMoreSheet visible={panel === 'more'} actions={actions} onDelete={onDelete} onClose={() => { setPanel((now) => (now === 'more' ? null : now)); }} />
+      <PersonMoreSheet visible={panel === 'more'} actions={actions} onDelete={() => { setPanel('delete'); }} onClose={() => { setPanel((now) => (now === 'more' ? null : now)); }} />
+      {panel === 'delete' ? <DeletePersonSheet name={record.displayName} onDelete={onDelete} onClose={close} /> : null}
       {panel === 'note' ? <PersonNoteSheet target={target} onClose={close} /> : null}
       {panel === 'pageNote' ? <PersonNoteSheet target={pageNote} onClose={close} /> : null}
       <BottomSheet visible={panel === 'share'} title={t('personDetail.shareMine')} actionLabel={t('common.close')} onClose={close}>

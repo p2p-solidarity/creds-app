@@ -1,10 +1,12 @@
-/** New-tag field over the tags on offer; the picked ones sit on the marker. */
+/** The tags on offer, the picked ones on the marker, and ＋ for a new one. */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
-import { ThemedTextInput } from '@/components/themed';
+import { SfIcon } from '@/components/icons/SfIcon';
+import { ThemedText, ThemedTextInput } from '@/components/themed';
+import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
 import { useMarker } from '@/page/marker';
 import { parseTags } from '@/people/tagPeople';
@@ -35,22 +37,26 @@ export function useTagDraft(initial: readonly string[]): TagDraft {
   };
 }
 
-export function TagEditor({ tags, known }: { readonly tags: TagDraft; readonly known: readonly string[] }): ReactNode {
+export function TagEditor({
+  tags,
+  known,
+  label,
+}: {
+  readonly tags: TagDraft;
+  readonly known: readonly string[];
+  /** A field heading, for a sheet whose title is not already 標籤. */
+  readonly label?: string;
+}): ReactNode {
   const { t } = useTranslation();
+  const c = useThemeColors();
   const marker = useMarker();
   const options = [...new Set([...known, ...tags.picked])];
+  const [adding, setAdding] = useState(options.length === 0);
   return (
-    <View style={{ gap: 6 }}>
-      <ThemedTextInput
-        value={tags.draft}
-        onChangeText={tags.setDraft}
-        label={t('peopleList.tags')}
-        placeholder={t('peopleList.newTag')}
-        returnKeyType="done"
-        onSubmitEditing={() => { tags.commit(); }}
-      />
-      {options.length > 0 ? (
-        <View className="flex-row flex-wrap" style={{ gap: 12 }}>
+    <View style={{ gap: 8 }}>
+      {label ? <ThemedText variant="label">{label}</ThemedText> : null}
+      {options.length > 0 || !adding ? (
+        <View className="flex-row flex-wrap items-center" style={{ columnGap: 12 }}>
           {options.map((tag) => {
             const selected = tags.picked.includes(tag);
             return (
@@ -66,7 +72,27 @@ export function TagEditor({ tags, known }: { readonly tags: TagDraft; readonly k
               </PressableScale>
             );
           })}
+          {adding ? null : (
+            <PressableScale
+              haptic="tap"
+              onPress={() => { setAdding(true); }}
+              accessibilityRole="button"
+              accessibilityLabel={t('peopleList.newTag')}
+              style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <SfIcon name="plus" size={17} color={c.primaryBlue} />
+            </PressableScale>
+          )}
         </View>
+      ) : null}
+      {adding ? (
+        <ThemedTextInput
+          value={tags.draft}
+          onChangeText={tags.setDraft}
+          placeholder={t('peopleList.newTag')}
+          autoFocus={options.length > 0}
+          returnKeyType="done"
+          onSubmitEditing={() => { tags.commit(); }}
+        />
       ) : null}
     </View>
   );

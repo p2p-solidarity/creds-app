@@ -13,6 +13,7 @@ import { SfIcon } from '@/components/icons/SfIcon';
 import { AccountSheet } from '@/components/people/AccountSheet';
 import { ContactActions } from '@/components/people/ContactActions';
 import { contactSourceDescription } from '@/components/people/contactSource';
+import { DeletePersonSheet } from '@/components/people/DeletePersonSheet';
 import { EditContactSheet } from '@/components/people/EditContactSheet';
 import { FactRow } from '@/components/people/FactRow';
 import { PersonHeader, PersonIdentity, PersonLinkRows, PersonSection, PersonTopBar } from '@/components/people/PersonLayout';
@@ -27,7 +28,6 @@ import { useThemeColors } from '@/constants/useThemeColors';
 import { useContact, useContactStore } from '@/contacts/repository';
 import { shareContactVCard } from '@/contacts/shareContactVCard';
 import { showError } from '@/feedback/appAlert';
-import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -38,7 +38,7 @@ import type { Contact } from '@solidarity/shared';
 import { formatDate } from '@/i18n/dateFormat';
 import { formatPhone } from '@/people/formatPhone';
 
-type Panel = 'more' | 'note' | 'edit' | 'merge' | 'account' | 'tags';
+type Panel = 'more' | 'note' | 'edit' | 'merge' | 'account' | 'tags' | 'delete';
 
 const INVITE_URL = 'https://creds.id';
 
@@ -101,13 +101,6 @@ function ContactDetail({
 
   const onDelete = (): void => {
     void (async () => {
-      const ok = await confirmDialog({
-        title: t('peopleList.deleteNameTitle', { name: card.name }),
-        message: t('peopleList.deleteOneMessage'),
-        confirmLabel: t('peopleList.delete'),
-        destructive: true,
-      });
-      if (!ok) return;
       try {
         await useContactStore.getState().remove(contact.id);
         haptic('success');
@@ -198,7 +191,8 @@ function ContactDetail({
         </PersonHeader>
       </ScrollView>
 
-      <PersonMoreSheet visible={panel === 'more'} actions={actions} onDelete={onDelete} onClose={close} />
+      <PersonMoreSheet visible={panel === 'more'} actions={actions} onDelete={() => { setPanel('delete'); }} onClose={close} />
+      {panel === 'delete' ? <DeletePersonSheet name={card.name} onDelete={onDelete} onClose={close} /> : null}
       {panel === 'note' ? <PersonNoteSheet target={{ kind: 'contact', contact }} onClose={close} /> : null}
       {panel === 'account' ? <AccountSheet contact={contact} onClose={close} /> : null}
       {panel === 'tags' ? <TagPeopleSheet known={known} initial={contact.tags} onClose={close} onSave={onTags} /> : null}
