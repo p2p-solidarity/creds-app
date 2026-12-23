@@ -50,6 +50,7 @@ import {
 } from '@/profile/linkUrl';
 import { brandIconForLink, linkDisplay } from '@/profile/linkPresentation';
 import type { LinkVisibility } from '@/profile/projection';
+import { usePreferences } from '@/settings/preferences';
 import { deviceAttestSupported } from '@/witness/deviceKey';
 import { socialTargetForLink, type SocialTarget } from '@solidarity/shared';
 
@@ -324,6 +325,7 @@ export function AddLinkFlow({
             ) : null}
             <ThemedTextInput
               kind={inputModel.handle ? 'handle' : 'url'}
+              mono={false}
               label={t(inputModel.handle ? 'meEdit.linkSheet.handleLabel' : 'meEdit.linkSheet.urlLabel')}
               value={draft.input}
               onChangeText={(input) => {
@@ -489,6 +491,7 @@ function AddedStep({
 }): ReactNode {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
+  const autoRepublish = usePreferences((state) => state.nostrAutoRepublish);
   const target = checkTargetFor(link.url);
   const [checking, setChecking] = useState(false);
   const [avatar, setAvatar] = useState<{ readonly url: string; readonly state: 'offered' | 'saving' | 'used' } | null>(
@@ -502,7 +505,7 @@ function AddedStep({
       </Animated.View>
       <Animated.View entering={fadeUpIn(1, reduceMotion)} className="flex-row items-center" style={{ gap: 8 }}>
         <SfIcon name="checkmark.circle.fill" size={18} color={Colors.terminalGreen} />
-        <ThemedText variant="bodyMedium">{t('meEdit.linkSheet.addedBody')}</ThemedText>
+        <ThemedText variant="bodyMedium">{t(autoRepublish ? 'meEdit.linkSheet.addedBody' : 'meEdit.linkSheet.addedBodyDraft')}</ThemedText>
       </Animated.View>
 
       {avatar !== null ? (

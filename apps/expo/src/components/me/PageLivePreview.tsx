@@ -210,45 +210,6 @@ export function PageLivePreview({
   return <PageGround appearance={appearance}>{content}</PageGround>;
 }
 
-/**
- * One block exactly as the Page paints it, on the Page's own ground — the
- * block editor's live card, so a title, item or style change shows at once.
- */
-export function PageBlockPreview({
-  block,
-  record,
-  appearance,
-  emptyHint,
-}: {
-  readonly block: PageBlock;
-  readonly record: ProfileRecord;
-  readonly appearance: PageAppearance;
-  /** Shown in the block's own shape while it has no items yet. */
-  readonly emptyHint?: string;
-}): ReactNode {
-  const palette = paletteFor(appearance);
-  const fontFamily = usePageFont(appearance);
-  const metrics = PREVIEW_METRICS.public;
-  const items = blockItems(block, record);
-  return (
-    <PageGround appearance={appearance}>
-      <View style={{ padding: metrics.padX, gap: 4 }}>
-        {block.type === 'text' ? null : <PagePreviewSectionTitle title={block.title} palette={palette} fontFamily={fontFamily} />}
-        <PreviewBlockItems
-          block={block}
-          items={items}
-          palette={palette}
-          metrics={metrics}
-          textColor={palette.text}
-          fontFamily={fontFamily}
-          variant="public"
-          emptyHint={emptyHint}
-        />
-      </View>
-    </PageGround>
-  );
-}
-
 /** The palette's ground: one stop is flat, Sky runs top to bottom as on creds.id. */
 export function PageGround({
   appearance,

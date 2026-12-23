@@ -44,7 +44,7 @@ import {
   type ProfileRecord,
 } from '@solidarity/shared';
 
-import { usePageTheme } from './PageParts';
+import { pageFontStyle, usePageTheme } from './PageParts';
 import { ICON_TILE_GLYPH, fieldRowStyle, iconTileStyle } from './pageRowStyles';
 
 export interface ProfileBadgeChipsProps {
@@ -224,7 +224,7 @@ export function ProfileBadgeChips({
               <SfIcon name={presentation.icon} size={ICON_TILE_GLYPH} color={Colors.primaryBlue} />
             </View>
             <View className="flex-1" style={{ gap: 1 }}>
-              <ThemedText variant="bodyMedium" numberOfLines={1}>
+              <ThemedText variant="bodyMedium" numberOfLines={1} style={pageFontStyle(theme)}>
                 {presentation.label}
               </ThemedText>
               <ThemedText variant="caption" tone="tertiary" numberOfLines={1}>

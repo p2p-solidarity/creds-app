@@ -51,6 +51,9 @@ export interface PassportChipSnapshot {
 
 export interface ValidationError {
   readonly kind: 'validation';
+  /** Which check failed; the screen words it in the user's language. */
+  readonly code: 'numberShort' | 'nationality' | 'expired';
+  /** English, for logs and tests. */
   readonly message: string;
 }
 
@@ -65,13 +68,13 @@ export function validateMrzDraft(
   const passport = draft.passportNumber.trim();
   const nationality = draft.nationalityCode.trim();
   if (passport.length < 6) {
-    return { kind: 'validation', message: 'Passport number is too short.' };
+    return { kind: 'validation', code: 'numberShort', message: 'Passport number is too short.' };
   }
   if (nationality.length !== 3) {
-    return { kind: 'validation', message: 'Nationality code must be 3 letters.' };
+    return { kind: 'validation', code: 'nationality', message: 'Nationality code must be 3 letters.' };
   }
   if (isExpired(draft.expiryDate, now)) {
-    return { kind: 'validation', message: 'Passport appears to be expired.' };
+    return { kind: 'validation', code: 'expired', message: 'Passport appears to be expired.' };
   }
   return null;
 }

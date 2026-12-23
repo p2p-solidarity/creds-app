@@ -1,10 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, View } from 'react-native';
 
-import { ModalSheet, sheetTopInset } from '@/components/common/ModalSheet';
+import { BottomSheet } from '@/components/common/BottomSheet';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedButton, ThemedChoiceChip, ThemedSurface, ThemedText, ThemedTextInput } from '@/components/themed';
@@ -30,8 +28,7 @@ import { preparePageDesign, usePageDesignStore } from '@/page/pageDesignStore';
 import { useProGate } from '@/pro/useProGate';
 
 import { CardSizePicker } from './CardSizePicker';
-import { PageBlockPreview, PageLivePreview, type PreviewBlockEditing } from './PageLivePreview';
-import { useProfileStore } from '@/profile/store';
+import { PageLivePreview, type PreviewBlockEditing } from './PageLivePreview';
 import { isRenderableLinkUrl, uuid, type ProfileRecord } from '@solidarity/shared';
 
 /** Blocks whose items show an image (`MediaTile` / thumbnails) — matches web `MEDIA_BLOCK_TYPES`. */
@@ -80,7 +77,6 @@ export function ProfileSectionsList({
     onRemove: (block) => {
       void confirmDialog({
         title: t('pageDesign.removeSectionConfirmTitle', { title: block.title }),
-        message: t('pageDesign.removeSectionConfirmBody'),
         confirmLabel: t('pageDesign.removeShort'),
         destructive: true,
       }).then((ok) => {
@@ -123,7 +119,7 @@ export function ProfileSectionsList({
         </>
       )}
 
-      <PageBlockEditorSheet block={editing} onClose={() => { setEditing(null); }} />
+      <PageBlockEditorSheet block={editing} onClose={() => { setEditing(null); }} onRemove={blockEditing.onRemove} />
     </View>
   );
 }
@@ -132,23 +128,28 @@ function openProSettings(): void {
   router.push('/settings/pro');
 }
 
-function PageBlockEditorSheet({ block, onClose }: { readonly block: PageBlock | null; readonly onClose: () => void }): ReactNode {
-  if (block === null) return null;
-  return <PageBlockEditorContent key={block.id} block={block} onClose={onClose} />;
+interface BlockEditorProps {
+  readonly onClose: () => void;
+  /** Asks, then removes; runs once the sheet has left. */
+  readonly onRemove: (block: PageBlock) => void;
 }
 
-function PageBlockEditorContent({ block, onClose }: { readonly block: PageBlock; readonly onClose: () => void }): ReactNode {
+function PageBlockEditorSheet({ block, ...props }: BlockEditorProps & { readonly block: PageBlock | null }): ReactNode {
+  if (block === null) return null;
+  return <PageBlockEditorContent key={block.id} block={block} {...props} />;
+}
+
+/** One block as a bottom sheet over the Page (HANDOFF §3, Block): its name
+ *  and 完成 on top, its fields, and 移除 at the end. */
+function PageBlockEditorContent({ block, onClose, onRemove }: BlockEditorProps & { readonly block: PageBlock }): ReactNode {
   const { t } = useTranslation();
   const c = useThemeColors();
-  const insets = useSafeAreaInsets();
   const updateBlock = usePageDesignStore((state) => state.updateBlock);
   const setBlockVisible = usePageDesignStore((state) => state.setBlockVisible);
-  const appearance = usePageDesignStore((state) => state.design.appearance);
   // Visibility applies at once, so it reads the live store, not the snapshot
   // the sheet opened with. Hiding is gone from the editor; this only lets a
   // section hidden by an older version come back.
   const visible = usePageDesignStore((state) => state.design.blocks.find((candidate) => candidate.id === block.id)?.visible ?? block.visible);
-  const record = useProfileStore((state) => state.record);
   const [title, setTitle] = useState(block.title);
   const [style, setStyle] = useState(block.style);
   const [size, setSize] = useState(cardSizeOf(block));
@@ -162,6 +163,8 @@ function PageBlockEditorContent({ block, onClose }: { readonly block: PageBlock;
   const textError = textLines.length > MAX_PAGE_ITEMS_PER_BLOCK || textLines.some((line) => line.length > MAX_PAGE_ITEM_TITLE_LENGTH)
     ? t('pageDesign.textTooLong', { lines: MAX_PAGE_ITEMS_PER_BLOCK, chars: MAX_PAGE_ITEM_TITLE_LENGTH })
     : null;
+  // Set by 完成 or 移除, so closing the sheet afterwards does not save again.
+  const settled = useRef(false);
   const catalog = PAGE_BLOCK_CATALOG.find((entry) => entry.type === block.type);
   if (!catalog) return null;
   // A bare `instagram.com/x` becomes https:// like the link sheet does; what
@@ -200,61 +203,34 @@ function PageBlockEditorContent({ block, onClose }: { readonly block: PageBlock;
   const savedTitle = isText
     ? (textLines[0]?.slice(0, MAX_PAGE_BLOCK_TITLE_LENGTH) ?? block.title)
     : title;
-  // The card at the top is this draft painted exactly as the Page will.
-  const draft: PageBlock = { ...block, title: savedTitle.trim() || block.title, style, size, items: cleanedItems };
   const canSave = savedTitle.trim().length > 0 && itemsValid;
   const dirty = (!isText && title !== block.title) || style !== block.style || size !== cardSizeOf(block)
     || (isText
       ? text !== block.items.map((item) => item.title).join('\n')
       : JSON.stringify(items) !== JSON.stringify(block.items));
   const save = () => {
-    if (!canSave) return;
     updateBlock(block.id, { title: savedTitle, style, items: cleanedItems });
     setBlockSize(block.id, size);
-    onClose();
-  };
-  const cancel = () => {
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    void confirmDialog({
-      title: t('meEdit.discardTitle'),
-      message: t('meEdit.discardMessage'),
-      confirmLabel: t('meEdit.discardAction'),
-      cancelLabel: t('meEdit.keepEditing'),
-      destructive: true,
-    }).then((discard) => { if (discard) onClose(); });
   };
   return (
-    <ModalSheet visible onRequestClose={cancel}>
-      <View className="flex-1 bg-pageBg" style={{ paddingTop: sheetTopInset(insets.top) }}>
-        {/* Cancel / title / Save, like iOS edit sheets: no stack of buttons. */}
-        <View className="min-h-14 flex-row items-center justify-between border-b border-divider px-2">
-          <SheetTextButton label={t('common.cancel')} onPress={cancel} />
-          <ThemedText variant="titleMedium">{t('pageDesign.editSectionTitle')}</ThemedText>
-          <SheetTextButton label={t('common.save')} strong disabled={!canSave} onPress={save} />
-        </View>
-        {/* The draft painted exactly as the Page will, pinned above the
-            fields so every keystroke shows while the form scrolls. */}
-        {record !== null ? (
-          <View className="border-b border-divider" style={{ maxHeight: 280 }}>
-            <ScrollView contentContainerStyle={{ padding: 12 }} showsVerticalScrollIndicator={false}>
-              <View style={{ opacity: visible ? 1 : 0.45 }}>
-                <PageBlockPreview
-                  block={draft}
-                  record={record}
-                  appearance={appearance}
-                  emptyHint={t('pageDesign.previewEmptyHint')}
-                />
-              </View>
-            </ScrollView>
-          </View>
-        ) : null}
-        <KeyboardAwareScrollView
-          keyboardShouldPersistTaps="handled"
-          bottomOffset={16}
-          contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 18 }}>
+    <BottomSheet
+      visible
+      title={isText ? t('pageDesign.block.text') : block.title}
+      actionDisabled={!canSave}
+      onAction={(close) => {
+        if (!canSave) return;
+        settled.current = true;
+        save();
+        close();
+      }}
+      onClose={() => {
+        // Swiped or tapped away: keep what is valid, like 完成; the Page is a
+        // draft until Publish either way.
+        if (!settled.current && dirty && canSave) save();
+        onClose();
+      }}>
+      {(close) => (
+        <>
           {visible ? null : (
             <ThemedButton
               label={t('pageDesign.showSection', { title: block.title })}
@@ -374,32 +350,18 @@ function PageBlockEditorContent({ block, onClose }: { readonly block: PageBlock;
             ) : null}
           </View>
           )}
-        </KeyboardAwareScrollView>
-      </View>
-    </ModalSheet>
-  );
-}
-
-function SheetTextButton({
-  label,
-  strong = false,
-  disabled = false,
-  onPress,
-}: {
-  readonly label: string;
-  readonly strong?: boolean;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}): ReactNode {
-  return (
-    <PressableScale
-      haptic="tap"
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      style={{ minWidth: 64, height: 44, paddingHorizontal: 8, justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}>
-      <ThemedText variant={strong ? 'titleMedium' : 'bodyLarge'} style={{ textAlign: 'center' }}>{label}</ThemedText>
-    </PressableScale>
+          <PressableScale
+            haptic="tap"
+            onPress={() => {
+              settled.current = true;
+              close(() => { onRemove(block); });
+            }}
+            accessibilityRole="button"
+            style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+            <ThemedText variant="bodyLarge" style={{ color: c.destructive, fontWeight: '600' }}>{t('pageDesign.removeShort')}</ThemedText>
+          </PressableScale>
+        </>
+      )}
+    </BottomSheet>
   );
 }

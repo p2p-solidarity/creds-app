@@ -22,8 +22,8 @@ const FAMILY: Readonly<Record<Exclude<PageFace, 'sans'>, string>> = {
   classic: 'CredsClassic',
 };
 
-/** Bump when creds.id's files change, so a phone drops the copy it kept. 2: even line boxes. */
-const FONT_VERSION = 2;
+/** Bump when creds.id's files change, so a phone drops the copy it kept. 2: even line boxes. 3: Classic's Latin is EB Garamond. */
+const FONT_VERSION = 3;
 const cacheName = (face: PageFace): string => `${face}.v${FONT_VERSION}.ttf`;
 
 /** Fonts are public static files; a dev build may point at a local creds.id. */

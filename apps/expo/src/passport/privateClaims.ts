@@ -5,6 +5,8 @@
  */
 import type { PassportChipState } from '@solidarity/shared';
 
+import { create } from 'zustand';
+
 import { getMmkv } from '@/storage/mmkv';
 
 import { readStoredStatement } from './statementStore';
@@ -19,6 +21,10 @@ import {
 } from './pipeline';
 
 const STORE_KEY = 'passport:private:v1';
+
+/** Counts writes, so a screen showing the record redraws when a scan saves or a removal forgets it. */
+export const usePrivateClaimsRevision = create<{ readonly revision: number }>(() => ({ revision: 0 }));
+const touched = (): void => { usePrivateClaimsRevision.setState((now) => ({ revision: now.revision + 1 })); };
 
 export interface PassportPrivateClaims {
   readonly credentialId: string;
@@ -48,6 +54,7 @@ export function readPassportPrivateClaims(): PassportPrivateClaims | null {
 export function writePassportPrivateClaims(claims: PassportPrivateClaims): void {
   try {
     getMmkv().set(STORE_KEY, JSON.stringify(claims));
+    touched();
   } catch {
     // Not persisted: private presentation stays unavailable until a rescan.
   }
@@ -60,6 +67,7 @@ export function forgetPassportPrivateClaims(credentialId?: string): void {
   if (credentialId !== undefined && stored.credentialId !== credentialId) return;
   try {
     getMmkv().remove(STORE_KEY);
+    touched();
   } catch {
     // MMKV not ready: nothing was readable either.
   }

@@ -39,3 +39,18 @@ Reader codes were made by a script and opened as `solidarity://scan/proof?code=�
 - "Shown by" is the short npub and opens that person's Page; the mock shows `creds.id/name`.
 - No creds mark in the middle of the proof code (it is level M to stay small); the result screen is on the plain
   page ground, not the gradient.
+
+## After merging 2.0.4 (PR #50) — 2026-12-23
+
+`PresentScreen.tsx` conflicted with the PM branch (cover background, surface schemes). Resolved: header
+actions keep `scheme`, the share button still hides while a proof shows, and the proof row and countdown
+use the Page palette's text colour on a cover.
+
+Run on the iOS simulator (iPhone 18 Pro, zh-Hant), merged tree:
+- Present, plain background: Page QR, publish button and the proof row all on screen. PASS
+- Human → passcode sheet → closed with ✕: stays on the Page, no code shown. PASS (cancel path, first run)
+- Reader with an old code: "QR 已過期". PASS
+- `bun run typecheck && bun run lint && bun run test`: exit 0, 1337 unit + 54 parity pass.
+
+Not run after the merge: a proof code on screen (the passcode was not entered this time), the cover and
+metal backgrounds with the proof row, dark, English, Android, two real phones.

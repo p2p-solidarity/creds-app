@@ -1,5 +1,6 @@
 /**
- * The editor's Profile sheet: photo, name and bio in one place, one signature.
+ * The editor's Profile sheet: name and bio in one place, one signature. The
+ * photo changes from the camera button on the avatar.
  * Photo shape and the main button are Page style: they join the draft and go
  * out with the next Publish, like the Style sheet.
  */
@@ -8,7 +9,7 @@ import { View } from 'react-native';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
 import { MarkerSegment } from '@/components/common/MarkerSegment';
-import { ThemedButton, ThemedText, ThemedTextInput } from '@/components/themed';
+import { ThemedText, ThemedTextInput } from '@/components/themed';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -22,13 +23,11 @@ export function PageBasicsSheet({
   visible,
   displayName,
   bio,
-  onEditPhoto,
   onClose,
 }: {
   readonly visible: boolean;
   readonly displayName: string;
   readonly bio: string;
-  readonly onEditPhoto: () => void;
   readonly onClose: () => void;
 }): ReactNode {
   const { t } = useTranslation();
@@ -73,7 +72,7 @@ export function PageBasicsSheet({
           close();
         });
       }}>
-      {(close) => (
+      {() => (
         <>
           <ThemedTextInput label={t('pageBasics.name')} value={name} onChangeText={setName} showClear />
           <ThemedTextInput
@@ -84,7 +83,6 @@ export function PageBasicsSheet({
             maxLength={BIO_MAX}
             multiline
           />
-          <ThemedButton label={t('meHome.editPhoto')} icon="camera" variant="secondary" size="lg" fullWidth onPress={() => { close(onEditPhoto); }} />
           <View style={{ gap: 10 }}>
             <ThemedText variant="bodySmall" tone="secondary" style={{ fontSize: 14 }}>{t('pageBasics.photoShape')}</ThemedText>
             <MarkerSegment

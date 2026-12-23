@@ -8,7 +8,6 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
-import { ContactActions } from '@/components/people/ContactActions';
 import { FactRow } from '@/components/people/FactRow';
 import { TagEditor, useTagDraft } from '@/components/people/TagEditor';
 import { ThemedTextInput } from '@/components/themed';
@@ -20,6 +19,7 @@ import { tagsByUse, usePeople } from '@/people/person';
 import { useProfileSnapshotStore, type VerifiedSnapshot } from '@/people/profileSnapshots';
 import { usePreferences } from '@/settings/preferences';
 import type { Contact } from '@solidarity/shared';
+import { formatDate } from '@/i18n/dateFormat';
 
 export type NoteTarget =
   | { readonly kind: 'page'; readonly page: VerifiedSnapshot }
@@ -107,12 +107,11 @@ export function PersonNoteSheet({ target, onClose }: { readonly target: NoteTarg
         placeholder={t('personDetail.notePlaceholder')}
         multiline
       />
-      <TagEditor tags={tags} known={known} />
+      <TagEditor tags={tags} known={known} label={t('peopleList.tags')} />
       <ThemedTextInput value={phone} onChangeText={setPhone} label={t('personDetail.phone')} keyboardType="phone-pad" />
       <ThemedTextInput value={email} onChangeText={setEmail} label={t('personDetail.email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={isSavableEmail(email) ? null : t('contactForm.emailInvalid')} />
-      <ContactActions phone={saved.phone || null} email={saved.email || null} />
       <View>
-        <FactRow label={t('personDetail.met')} value={new Date(saved.metAt).toLocaleDateString(i18n.language)} />
+        <FactRow label={t('personDetail.met')} value={formatDate(new Date(saved.metAt), i18n.language)} />
         <FactRow label={t('personDetail.storedWhere')} value={t(backupEnabled ? 'personDetail.deviceAndBackup' : 'personDetail.onlyThisDevice')} last />
       </View>
     </BottomSheet>

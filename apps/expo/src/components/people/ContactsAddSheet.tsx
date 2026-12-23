@@ -59,9 +59,9 @@ export function ContactsAddSheet({
               setNameError(null);
             }}
             kind="handle"
+            mono={false}
             label={t('peopleList.pageAddress')}
             inlinePrefix="creds.id/"
-            placeholder={t('peopleList.credsNamePlaceholder')}
             error={nameError}
             showPaste
             showClear

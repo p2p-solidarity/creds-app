@@ -431,7 +431,7 @@ export const CardFinishColors = {
 
 type RawKey = keyof typeof RAW;
 
-type ThemeScheme = 'light' | 'dark';
+export type ThemeScheme = 'light' | 'dark';
 
 const ADAPTIVE_FOREGROUND_KEYS = [
   'text1',
@@ -468,14 +468,22 @@ export function resolveThemeColor(value: string, scheme: ThemeScheme): string {
   return value;
 }
 
+/**
+ * A token for a given scheme rather than the app's. Chrome that floats over a
+ * surface with its own lightness (a Page's palette, a metal Present ground)
+ * takes that surface's scheme, so it cannot read through the `Colors` Proxy.
+ */
+export function colorFor(key: RawKey, scheme: ThemeScheme): string {
+  if (scheme === 'dark') {
+    const darkKey = `${key}Dark`;
+    if (darkKey in RAW) return RAW[darkKey as RawKey];
+  }
+  return RAW[key];
+}
+
 function pick(key: string): string | undefined {
   if (!(key in RAW)) return undefined;
-  const scheme = Appearance.getColorScheme();
-  if (scheme === 'dark') {
-    const darkKey = `${key}Dark` as RawKey;
-    if (darkKey in RAW) return RAW[darkKey];
-  }
-  return RAW[key as RawKey];
+  return colorFor(key as RawKey, Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 }
 
 export const Colors = new Proxy(RAW, {

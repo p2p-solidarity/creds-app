@@ -17,10 +17,11 @@ import Svg, { Path } from 'react-native-svg';
 import { PressableScale } from '@/components/common/PressableScale';
 import { useReduceTransparency } from '@/components/common/useReduceTransparency';
 import { ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
+import { Colors, colorFor, type ThemeScheme } from '@/constants/Colors';
 import { TAB_BAR } from '@/constants/layout';
 import { Radius, shadow } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
+import { tabBarScheme, useTabSurfaceStore } from '@/navigation/tabSurface';
 import { haptic } from '@/feedback/haptics';
 import { DURATION, EASE_OUT, SCALE, SPRING, TIMING } from '@/feedback/motion';
 import { primaryTabForRoute, type PrimaryTabIcon } from '@/navigation/primaryTabs';
@@ -68,9 +69,13 @@ export function FloatingTabBar({
   navigateToTab,
 }: FloatingTabBarProps): ReactNode {
   const insets = useSafeAreaInsets();
-  const c = useThemeColors();
+  const app = useThemeColors().scheme;
   const marker = useMarker();
   const current = state.routes[state.index];
+  // Over a Page or a metal ground the bar takes that surface's lightness, so
+  // it neither glows grey-violet on a cream Page nor vanishes on dark steel.
+  const surface = useTabSurfaceStore((s) => (current === undefined ? undefined : s.byRoute[current.name]));
+  const scheme = tabBarScheme(surface, app);
   if (current && isHidden(descriptors[current.key]?.options.tabBarStyle)) return null;
 
   return (
@@ -89,7 +94,7 @@ export function FloatingTabBar({
       <View
         accessibilityRole="tablist"
         style={{ width: '100%', maxWidth: TAB_BAR.width, height: TAB_BAR.height, borderRadius: Radius.pill, ...shadow('tab') }}>
-        <TabBarMaterial />
+        <TabBarMaterial scheme={scheme} />
         <View style={{ flex: 1, flexDirection: 'row', padding: 4 }}>
           {state.routes.map((route, index) => {
             const isSelected = state.index === index;
@@ -102,7 +107,7 @@ export function FloatingTabBar({
                 icon={tab?.icon}
                 isSelected={isSelected}
                 marker={marker}
-                ink={c.text1}
+                ink={colorFor('text1', scheme)}
                 onPress={() => {
                   if (isSelected) return;
                   haptic('tap');
@@ -124,26 +129,25 @@ function isHidden(style: unknown): boolean {
 
 /** System glass on iOS 26+, a blur under a thin fill on older iOS, and a
  *  near-solid fill on Android or with Reduce Transparency on. */
-function TabBarMaterial(): ReactNode {
-  const c = useThemeColors();
+function TabBarMaterial({ scheme }: { readonly scheme: ThemeScheme }): ReactNode {
   const reduceTransparency = useReduceTransparency();
   const box = [StyleSheet.absoluteFill, { borderRadius: Radius.pill, overflow: 'hidden' as const }];
   if (Platform.OS !== 'ios' || reduceTransparency) {
-    return <View style={[box, { backgroundColor: Colors.tabSolid, borderWidth: 1, borderColor: Colors.tabEdge }]} />;
+    return <View style={[box, { backgroundColor: colorFor('tabSolid', scheme), borderWidth: 1, borderColor: colorFor('tabEdge', scheme) }]} />;
   }
   if (GLASS_AVAILABLE) {
     return (
       <View style={box}>
-        <GlassView glassEffectStyle="regular" colorScheme={c.scheme} style={[StyleSheet.absoluteFill, { borderRadius: Radius.pill }]} />
+        <GlassView glassEffectStyle="regular" colorScheme={scheme} style={[StyleSheet.absoluteFill, { borderRadius: Radius.pill }]} />
         {/* Bare glass takes on a light Page and washes out the white labels. */}
-        {c.scheme === 'dark' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.tabGlassDark }]} /> : null}
+        {scheme === 'dark' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.tabGlassDark }]} /> : null}
       </View>
     );
   }
   return (
-    <View style={[box, { borderWidth: 1, borderColor: Colors.tabEdge }]}>
-      <BlurView intensity={40} tint={c.scheme} style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: Colors.tabGlass }]} />
+    <View style={[box, { borderWidth: 1, borderColor: colorFor('tabEdge', scheme) }]}>
+      <BlurView intensity={40} tint={scheme} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colorFor('tabGlass', scheme) }]} />
     </View>
   );
 }

@@ -20,6 +20,8 @@ import { recipientHexOf } from '@/privateExchange/send';
 import type { ReceivedContactShare } from '@/privateExchange/store';
 
 import { useContactSentAt, useContactShareDraft, useContactShareFrom } from './usePrivateExchange';
+import { formatDate } from '@/i18n/dateFormat';
+import { formatPhone } from '@/people/formatPhone';
 
 export function ContactShareSection({ record, onSent }: { readonly record: ProfileRecord; readonly onSent: () => void }): ReactNode {
   const { t } = useTranslation();
@@ -40,7 +42,7 @@ export function ContactShareSection({ record, onSent }: { readonly record: Profi
 export function contactRows(share: ReceivedContactShare): readonly PersonDetailContactRow[] {
   const rows: PersonDetailContactRow[] = [];
   if (share.phone !== undefined) {
-    rows.push({ id: 'phone', icon: 'phone', labelKey: 'personDetail.phone', value: share.phone, url: `tel:${share.phone}` });
+    rows.push({ id: 'phone', icon: 'phone', labelKey: 'personDetail.phone', value: formatPhone(share.phone), url: `tel:${share.phone}` });
   }
   if (share.email !== undefined) {
     rows.push({ id: 'email', icon: 'envelope', labelKey: 'personDetail.email', value: share.email, url: `mailto:${share.email}` });
@@ -95,7 +97,7 @@ function ReceivedShareCard({ share }: { readonly share: ReceivedContactShare }):
       <ThemedText variant="label" tone="secondary">
         {t('privateExchange.contact.receivedTitle', {
           name: share.senderName,
-          date: new Date(share.sharedAt * 1000).toLocaleDateString(),
+          date: formatDate(new Date(share.sharedAt * 1000)),
         })}
       </ThemedText>
       <SharedFields share={share} />
@@ -142,7 +144,7 @@ function ShareForm({ record, onSent }: { readonly record: ProfileRecord; readonl
       </View>
       {sentAt === undefined ? null : (
         <ThemedText variant="bodySmall" tone="secondary">
-          {t('privateExchange.contact.sentAt', { date: new Date(sentAt * 1000).toLocaleDateString(i18n.language) })}
+          {t('privateExchange.contact.sentAt', { date: formatDate(new Date(sentAt * 1000), i18n.language) })}
         </ThemedText>
       )}
       {failure === null ? null : (

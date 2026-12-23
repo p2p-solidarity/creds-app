@@ -108,10 +108,7 @@ function MergePicker({
           onCancel={onClose}
         />
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}>
-        <ThemedText variant="bodySmall" tone="secondary" style={{ paddingVertical: 12 }}>
-          {t('peopleMerge.pickHint')}
-        </ThemedText>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 24 }}>
         {candidates.length === 0 ? (
           <ThemedText variant="bodyMedium" tone="secondary" style={{ paddingVertical: 24, textAlign: 'center' }}>
             {target.kind === 'page' ? t('peopleMerge.noContacts') : t('peopleMerge.noPages')}

@@ -17,8 +17,8 @@
  *
  * Shape = creds.id's form row (`.land-row`, airmeishi-web global.css): one
  * bordered 48pt row at `--radius-field`, an optional icon well flush left
- * behind a divider (`icon` / `leading`), an inline mono prefix
- * (`creds.id/`, `t.me/`) and the primary border of `.field-input:focus-visible`.
+ * behind a divider (`icon` / `leading`), an inline prefix in the field's
+ * typeface (`creds.id/`, `t.me/`) and the primary border of `.field-input:focus-visible`.
  * Technical text — URLs, handles, keys — is monospace, value and
  * placeholder alike, as on the web.
  *
@@ -291,7 +291,7 @@ export function ThemedTextInput({
             numberOfLines={1}
             style={{
               paddingLeft: well ? 14 : FIELD_PAD_X,
-              fontFamily: MONO,
+              fontFamily,
               fontSize: FIELD_FONT_SIZE,
               color: c.text3,
               flexShrink: 0,
