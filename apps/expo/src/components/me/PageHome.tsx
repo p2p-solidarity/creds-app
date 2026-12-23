@@ -21,15 +21,17 @@ import { Radius } from '@/constants/radius';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { useTabSurface } from '@/navigation/tabSurface';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { useMarker } from '@/page/marker';
 import { usePageDesignStore } from '@/page/pageDesignStore';
 import { usePassportSummary, type PassportProofKind } from '@/passport/usePassportSummary';
+import { usePreferences } from '@/settings/preferences';
 import { startLinkCheck } from '@/socialProof/checkJobs';
 import type { ProfileLink } from '@solidarity/shared';
 
 import { LinkVerificationSheet, useOpenLink } from './LinkSheet';
-import { displayProfileShareUrl } from './meProfileModel';
+import { displayProfileShareUrl, pageAddressLine } from './meProfileModel';
 import { OwnAvatar } from './OwnAvatar';
 import { PageAddSheet } from './PageAddSheet';
 import { PageHeaderAction } from './PageHeaderAction';
@@ -59,14 +61,23 @@ export function PageHome({ page, addressLive }: { readonly page: OwnPage; readon
   const address = selection.kind === 'ready' ? selection.selected : null;
   const displayAddress = address === null ? null : displayProfileShareUrl(address);
   const state = usePageHomeState(page, addressLive, displayAddress, verification.of, verification.targetFor);
+  const chosenName = usePreferences((s) => s.publicPageUsername);
+  const addressLine = pageAddressLine(chosenName, address);
+  // Copy hands over what opens today: the offline link until the Page is out.
+  const copyUrl = selection.kind === 'ready' ? selection.selected.url : selection.kind === 'unpublished' ? selection.offline.url : null;
 
   const edit = () => { router.push('/me/page'); };
   // Nothing at all to show, card-only links included: those need the editor.
-  if (page.record.links.length === 0 && design.blocks.every((block) => block.type === 'links')) {
-    return <EmptyPage name={page.record.displayName} avatar={page.record.avatar} address={displayAddress} onEdit={edit} />;
+  const empty = page.record.links.length === 0 && design.blocks.every((block) => block.type === 'links');
+  const onDark = pageThemeOf(design.appearance).onDark;
+  // The Page keeps its owner's palette in either app theme; the edit button
+  // and the tab bar over it follow the palette. The empty scene is daylight.
+  const surface = empty || !onDark ? 'light' : 'dark';
+  useTabSurface('me/index', surface);
+  if (empty) {
+    return <EmptyPage name={page.record.displayName} avatar={page.record.avatar} address={addressLine} onEdit={edit} />;
   }
 
-  const onDark = pageThemeOf(design.appearance).onDark;
   return (
     <PageThemeProvider appearance={design.appearance}>
       <PageGround appearance={design.appearance} fill>
@@ -75,10 +86,10 @@ export function PageHome({ page, addressLive }: { readonly page: OwnPage; readon
             record={page.publicRecord}
             blocks={design.blocks}
             appearance={design.appearance}
-            address={displayAddress}
+            address={addressLine}
             avatar={<OwnAvatar avatar={page.record.avatar} displayName={page.record.displayName} size={92} square={design.appearance.avatarShape === 'square'} />}
-            addressActions={address === null ? null : (
-              <AddressActions url={address.url} page={page} addressLive={addressLive} />
+            addressActions={addressLine === null || copyUrl === null ? null : (
+              <AddressActions url={copyUrl} page={page} addressLive={addressLive} />
             )}
             isVerified={(link) => verification.of(link)?.state === 'verified'}
             onPressLink={(link) => {
@@ -90,7 +101,7 @@ export function PageHome({ page, addressLive }: { readonly page: OwnPage; readon
           </PageView>
         </ScrollView>
         <View style={{ position: 'absolute', top: insets.top + 8, right: 16 }}>
-          <PageHeaderAction icon="pencil" label={t('mePage.edit')} text onPress={edit} />
+          <PageHeaderAction icon="pencil" label={t('mePage.edit')} text scheme={surface} onPress={edit} />
         </View>
         {state !== null ? (
           <View style={{ position: 'absolute', left: 20, right: 20, bottom: Math.max(TAB_BAR.bottom, insets.bottom - 12) + TAB_BAR.height + 14, alignItems: 'center' }}>
@@ -246,7 +257,7 @@ function EmptyPage({
         accessible={false}
       />
       <View className="flex-row justify-end" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16 }}>
-        <PageHeaderAction icon="pencil" label={t('mePage.edit')} text onPress={onEdit} />
+        <PageHeaderAction icon="pencil" label={t('mePage.edit')} text scheme="light" onPress={onEdit} />
       </View>
       <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', padding: 20, gap: 30 }}>
         <View className="flex-row items-center" style={{ gap: 16 }}>
