@@ -8,17 +8,20 @@
  * applied, so a lapsed plan leaves a published Page as it is.
  */
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
 import { MarkerSegment } from '@/components/common/MarkerSegment';
+import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { ThemedSwitch, ThemedText, ThemedTextInput } from '@/components/themed';
 import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
 import { faceHasWeights, usePageFontFamily } from '@/page/pageFonts';
+import { useMarker } from '@/page/marker';
 import { usePageDesignStore } from '@/page/pageDesignStore';
 import { useProGate } from '@/pro/useProGate';
 import {
@@ -50,19 +53,31 @@ export function PageAppearanceSheet({
   const { t } = useTranslation();
   return (
     <BottomSheet visible={visible} title={t('pageDesign.style.sheet')} onClose={onClose} maxHeight={0.56} dim={false}>
-      <StyleGroup label={t('pageDesign.colors')}><PaletteControls /></StyleGroup>
-      <StyleGroup label={t('pageDesign.fonts')}><FontControls displayName={displayName} faces={PAGE_FACES.filter((face) => !PRO_PAGE_FACES.includes(face))} /></StyleGroup>
-      <StyleGroup label={t('pageDesign.moreFonts')}><FontControls displayName={displayName} faces={PRO_PAGE_FACES} /></StyleGroup>
-      <StyleGroup label={t('pageDesign.icons')}><IconControls /></StyleGroup>
-      <StyleGroup label={t('pageDesign.tab.footer')}><FooterControls /></StyleGroup>
+      {(close) => {
+        // The plan opens once this sheet has left, or it would open behind it.
+        const openPro = (): void => { close(() => { router.push('/settings/pro'); }); };
+        return (
+          <>
+            <StyleGroup label={t('pageDesign.colors')}><PaletteControls /></StyleGroup>
+            <StyleGroup label={t('pageDesign.fonts')}><FontControls displayName={displayName} faces={PAGE_FACES.filter((face) => !PRO_PAGE_FACES.includes(face))} columns={4} openPro={openPro} /></StyleGroup>
+            <StyleGroup label={t('pageDesign.moreFonts')} pro><FontControls displayName={displayName} faces={PRO_PAGE_FACES} columns={3} openPro={openPro} /></StyleGroup>
+            <StyleGroup label={t('pageDesign.icons')}><IconControls /></StyleGroup>
+            <StyleGroup label={t('pageDesign.tab.footer')}><FooterControls openPro={openPro} /></StyleGroup>
+          </>
+        );
+      }}
     </BottomSheet>
   );
 }
 
-function StyleGroup({ label, children }: { readonly label: string; readonly children: ReactNode }): ReactNode {
+function StyleGroup({ label, pro = false, children }: { readonly label: string; readonly pro?: boolean; readonly children: ReactNode }): ReactNode {
+  const marker = useMarker();
   return (
     <View style={{ gap: 10 }}>
-      <ThemedText variant="bodySmall" tone="secondary" style={{ fontSize: 14 }}>{label}</ThemedText>
+      <View className="flex-row items-center" style={{ gap: 8 }}>
+        <ThemedText variant="bodySmall" tone="secondary" style={{ fontSize: 14 }}>{label}</ThemedText>
+        {pro ? <MarkerText marker={marker} variant="caption">Pro</MarkerText> : null}
+      </View>
       {children}
     </View>
   );
@@ -74,7 +89,8 @@ function PaletteControls(): ReactNode {
   const replaceAppearance = usePageDesignStore((state) => state.replaceAppearance);
   const current = resolvePagePalette(appearance);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+    // All six in one row: they share the width, so none hides past the edge.
+    <View className="flex-row" style={{ gap: 8 }}>
       {PAGE_PALETTES.map((palette) => (
         <PaletteSwatch
           key={palette}
@@ -87,18 +103,29 @@ function PaletteControls(): ReactNode {
           }}
         />
       ))}
-    </ScrollView>
+    </View>
   );
 }
 
-function FontControls({ displayName, faces }: { readonly displayName: string; readonly faces: readonly PageFace[] }): ReactNode {
+function FontControls({
+  displayName,
+  faces,
+  columns,
+  openPro,
+}: {
+  readonly displayName: string;
+  readonly faces: readonly PageFace[];
+  /** Cells per row; a short row keeps the same cell width. */
+  readonly columns: number;
+  readonly openPro: () => void;
+}): ReactNode {
   const { t } = useTranslation();
-  const { designUnlocked, openUpgrade } = useProGate();
+  const { designUnlocked } = useProGate();
   const appearance = usePageDesignStore((state) => state.design.appearance);
   const current = resolvePageFace(appearance.font);
-  const sample = displayName.trim().length > 0 ? displayName.trim() : 'creds.id';
+  const sample = fontSample(displayName);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <View className="flex-row" style={{ gap: 8 }}>
       {faces.map((face) => {
         const locked = PRO_PAGE_FACES.includes(face) && !designUnlocked;
         return (
@@ -110,14 +137,33 @@ function FontControls({ displayName, faces }: { readonly displayName: string; re
             locked={locked}
             selected={face === current}
             onPress={() => {
-              if (locked) openUpgrade();
+              if (locked) openPro();
               else usePageDesignStore.getState().replaceAppearance(withPageFace(appearance, face));
             }}
           />
         );
       })}
-    </ScrollView>
+      {Array.from({ length: Math.max(0, columns - faces.length) }, (_, index) => <View key={`spare-${String(index)}`} style={{ flex: 1 }} />)}
+    </View>
   );
+}
+
+/** Up to three CJK characters or five letters, so a long sample never shrinks. */
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/u;
+const CJK_SAMPLE_LENGTH = 3;
+const LATIN_SAMPLE_LENGTH = 5;
+
+/**
+ * The owner's name, short enough to show each face at a readable size: the
+ * first word ("Mira Lin" → "Mira"), its first five letters ("miralinmock" →
+ * "miral"), and at most three characters of a CJK name ("林米拉").
+ */
+function fontSample(displayName: string): string {
+  const first = displayName.trim().split(/\s+/u)[0] ?? '';
+  if (first.length === 0) return 'creds';
+  const chars = Array.from(first);
+  const max = CJK.test(first) ? CJK_SAMPLE_LENGTH : LATIN_SAMPLE_LENGTH;
+  return chars.slice(0, max).join('');
 }
 
 function FontOption({
@@ -144,11 +190,12 @@ function FontOption({
       accessibilityRole="button"
       accessibilityLabel={locked ? `${label}, Pro` : label}
       accessibilityState={{ selected }}
-      style={{ width: 104, gap: 6 }}>
+      fill
+      style={{ gap: 6 }}>
       <View
         style={{
           height: 60,
-          paddingHorizontal: 8,
+          paddingHorizontal: 6,
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: Radius.field,
@@ -156,14 +203,17 @@ function FontOption({
           borderColor: selected ? c.primaryBlue : c.divider,
           backgroundColor: c.cardBg,
         }}>
+        {/* A short sample at a size that shows the face; fontSample keeps it short. */}
         <ThemedText
           variant="titleMedium"
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
           style={family === undefined ? undefined : { fontFamily: family, ...(faceHasWeights(face) ? {} : { fontWeight: 'normal' as const }) }}>
           {sample}
         </ThemedText>
       </View>
-      <ThemedText variant="bodySmall" numberOfLines={1}>{locked ? `${label} · Pro` : label}</ThemedText>
+      <ThemedText variant="bodySmall" numberOfLines={1}>{label}</ThemedText>
     </PressableScale>
   );
 }
@@ -187,9 +237,9 @@ function IconControls(): ReactNode {
   );
 }
 
-function FooterControls(): ReactNode {
+function FooterControls({ openPro }: { readonly openPro: () => void }): ReactNode {
   const { t } = useTranslation();
-  const { designUnlocked, openUpgrade } = useProGate();
+  const { designUnlocked } = useProGate();
   const appearance = usePageDesignStore((state) => state.design.appearance);
   const setAppearance = usePageDesignStore((state) => state.setAppearance);
   return (
@@ -198,8 +248,7 @@ function FooterControls(): ReactNode {
         <ThemedText variant="bodyMedium">{t('pageDesign.showBrand')}</ThemedText>
         <ThemedSwitch
           value={appearance.showBrand}
-          onValueChange={designUnlocked ? (showBrand) => { setAppearance({ showBrand }); } : openUpgrade}
-          accessibilityHint={designUnlocked ? undefined : t('pageDesign.proControl')}
+          onValueChange={designUnlocked ? (showBrand) => { setAppearance({ showBrand }); } : openPro}
         />
       </View>
       <View className="flex-row items-center justify-between">
@@ -213,9 +262,8 @@ function FooterControls(): ReactNode {
         label={t('pageDesign.footerText')}
         value={appearance.footerText}
         maxLength={40}
-        hint={t('pageDesign.proControl')}
         locked={!designUnlocked}
-        onOpenPro={openUpgrade}
+        onOpenPro={openPro}
         onChangeText={(footerText) => { setAppearance({ footerText }); }}
       />
     </>
@@ -227,7 +275,6 @@ function ProTextField({
   value,
   placeholder,
   maxLength,
-  hint,
   locked,
   onOpenPro,
   onChangeText,
@@ -236,7 +283,6 @@ function ProTextField({
   readonly value: string;
   readonly placeholder?: string;
   readonly maxLength?: number;
-  readonly hint: string;
   readonly locked: boolean;
   readonly onOpenPro: () => void;
   readonly onChangeText: (value: string) => void;
@@ -256,8 +302,7 @@ function ProTextField({
     <PressableScale
       onPress={onOpenPro}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
+      accessibilityLabel={`${label}, Pro`}
       containerStyle={{ alignSelf: 'stretch' }}
       style={{ alignSelf: 'stretch' }}>
       <View pointerEvents="none">
@@ -268,7 +313,6 @@ function ProTextField({
           editable={false}
           placeholder={placeholder}
           maxLength={maxLength}
-          hint={hint}
         />
       </View>
     </PressableScale>
@@ -297,11 +341,13 @@ function PaletteSwatch({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      style={{ alignItems: 'center', gap: 6, width: 56 }}>
+      fill
+      style={{ alignItems: 'center', gap: 6 }}>
       <View
         style={{
-          width: 56,
-          height: 56,
+          width: '100%',
+          maxWidth: 56,
+          aspectRatio: 1,
           padding: selected ? 2 : 1,
           borderRadius: Radius.button,
           borderWidth: selected ? 2 : 1,
@@ -311,7 +357,20 @@ function PaletteSwatch({
           <View style={{ width: 28, height: 15, backgroundColor: palette.marker }} />
         </LinearGradient>
       </View>
-      <ThemedText variant="bodySmall" numberOfLines={1}>{label}</ThemedText>
+      {/* A word per line, each shrunk to fit if it must: "Night Voyage" never ends in "…". */}
+      <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+        {label.split(' ').map((word, index) => (
+          <ThemedText
+            key={`${word}-${String(index)}`}
+            variant="bodySmall"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ textAlign: 'center', alignSelf: 'stretch' }}>
+            {word}
+          </ThemedText>
+        ))}
+      </View>
     </PressableScale>
   );
 }

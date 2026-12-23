@@ -30,6 +30,7 @@ import {
 import { getPasskeyRegistry, type PasskeyRow } from '@/identity/passkeyRegistry';
 import { useTranslation } from '@/i18n';
 import { safeBack } from '@/navigation/safeBack';
+import { formatDate } from '@/i18n/dateFormat';
 
 type ListState =
   | { readonly kind: 'loading' }
@@ -98,7 +99,7 @@ export function PasskeysScreen() {
   }, [web.state, web.binding, revision]);
 
   const reload = useCallback(() => { setRevision(value => value + 1); }, []);
-  const dateOf = (seconds: number) => new Date(seconds * 1_000).toLocaleDateString(i18n.language);
+  const dateOf = (seconds: number) => formatDate(new Date(seconds * 1_000), i18n.language);
   const titleOf = (row: IndexedPasskey) => row.meta?.label ?? t('passkeys.unnamed');
   const subtitleOf = (row: IndexedPasskey) => [
     row.meta && (row.provider ?? row.meta.device) !== row.meta.label ? row.provider ?? row.meta.device : null,

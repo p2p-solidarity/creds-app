@@ -1,5 +1,5 @@
 /** The owner's photo (signed URL or device-only library photo), or the initial
- *  on the other marker colour. `size` is the disc's edge. */
+ *  on the marker colour, the same one as the name. `size` is the disc's edge. */
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { Radius } from '@/constants/radius';
 import { counterMarker, useMarker } from '@/page/marker';
+import { usePageDesignStore } from '@/page/pageDesignStore';
 import { resolveProfileAvatarSource } from '@/profile/avatar';
 import { readLocalAvatarUri } from '@/profile/localAvatar';
 import { getMmkv } from '@/storage/mmkv';
@@ -40,6 +41,9 @@ export function OwnAvatar({
   readonly square?: boolean;
 }): ReactNode {
   const marker = useMarker();
+  // A colour-only cover is painted in the marker, so the disc on its edge
+  // takes the other one; over an illustration it matches the name.
+  const colorOnlyCover = usePageDesignStore((state) => state.design.appearance.cover === undefined);
   const url = useOwnAvatarUrl(avatar);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [url]);
@@ -52,7 +56,7 @@ export function OwnAvatar({
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: counterMarker(marker),
+        backgroundColor: colorOnlyCover ? counterMarker(marker) : marker,
       }}>
       <ThemedText variant="headlineLarge" style={{ color: Colors.markerInk, fontSize: size * 0.4, lineHeight: size * 0.56 }}>
         {(Array.from(displayName.trim())[0] ?? '?').toUpperCase()}

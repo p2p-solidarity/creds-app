@@ -1,4 +1,5 @@
 /** Present › More: copy the link, force the offline code, pick the background. */
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -7,16 +8,21 @@ import { ScrollView, View } from 'react-native';
 import { BottomSheet } from '@/components/common/BottomSheet';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
+import { COVER_ART } from '@/components/me/PageParts';
 import { CARD_FINISHES, finishSwatch } from '@/components/present/cardFinish';
 import { ThemedSwitch, ThemedText } from '@/components/themed';
 import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
 import { useMarker } from '@/page/marker';
+import { usePageDesignStore } from '@/page/pageDesignStore';
 import type { PresentBackground } from '@/present/presentModel';
 import { usePreferences } from '@/settings/preferences';
 
-const BACKGROUNDS: readonly PresentBackground[] = ['plain', ...CARD_FINISHES];
+/** Cover only while the Page has an illustration (HANDOFF §13). */
+function backgroundsFor(hasCover: boolean): readonly PresentBackground[] {
+  return hasCover ? ['plain', 'cover', ...CARD_FINISHES] : ['plain', ...CARD_FINISHES];
+}
 
 export function PresentMoreSheet({
   visible,
@@ -39,7 +45,9 @@ export function PresentMoreSheet({
   const { t } = useTranslation();
   const c = useThemeColors();
   const marker = useMarker();
-  const background = usePreferences((state) => state.presentBackground ?? 'plain');
+  const cover = usePageDesignStore((state) => state.design.appearance.cover);
+  const chosen = usePreferences((state) => state.presentBackground ?? 'plain');
+  const background = chosen === 'cover' && cover === undefined ? 'plain' : chosen;
   const setPreference = usePreferences((state) => state.set);
 
   return (
@@ -85,9 +93,9 @@ export function PresentMoreSheet({
           <View style={{ gap: 10 }}>
             <ThemedText variant="bodySmall" tone="secondary" style={{ fontSize: 14 }}>{t('present.background')}</ThemedText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" contentContainerStyle={{ gap: 8 }}>
-              {BACKGROUNDS.map((option) => {
+              {backgroundsFor(cover !== undefined).map((option) => {
                 const selected = option === background;
-                const label = t(option === 'plain' ? 'present.background.plain' : `present.background.${option}`);
+                const label = t(`present.background.${option}`);
                 return (
                   <PressableScale
                     key={option}
@@ -106,12 +114,18 @@ export function PresentMoreSheet({
                         borderWidth: 2,
                         borderColor: selected ? c.primaryBlue : 'transparent',
                       }}>
-                      <LinearGradient
-                        colors={option === 'plain' ? [marker, marker] : finishSwatch(option)}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={{ flex: 1, borderRadius: Radius.button - 3, borderWidth: 1, borderColor: c.divider }}
-                      />
+                      {option === 'cover' && cover !== undefined ? (
+                        <View style={{ flex: 1, borderRadius: Radius.button - 3, borderWidth: 1, borderColor: c.divider, overflow: 'hidden' }}>
+                          <Image source={COVER_ART[cover.art].source} contentFit="cover" contentPosition={COVER_ART[cover.art].position} style={{ flex: 1 }} accessibilityIgnoresInvertColors />
+                        </View>
+                      ) : (
+                        <LinearGradient
+                          colors={option === 'plain' || option === 'cover' ? [marker, marker] : finishSwatch(option)}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={{ flex: 1, borderRadius: Radius.button - 3, borderWidth: 1, borderColor: c.divider }}
+                        />
+                      )}
                     </View>
                     <ThemedText variant="bodySmall" numberOfLines={1}>{label}</ThemedText>
                   </PressableScale>

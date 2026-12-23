@@ -47,6 +47,7 @@ import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { capabilities } from '@/platform/distribution';
 import { usePreferences } from '@/settings/preferences';
+import { formatDateTime } from '@/i18n/dateFormat';
 
 /** No cloud to back up to in this build (F-Droid): the recovery phrase is the backup. */
 export default function BackupRoute() {
@@ -280,7 +281,7 @@ function BackupSettings() {
   const cloudFooter = !iCloudAvailable
     ? t('backup.status.unavailableFooter')
     : lastBackup
-      ? t('backup.lastBackup', { date: lastBackup.toLocaleString() })
+      ? t('backup.lastBackup', { date: formatDateTime(lastBackup) })
       : undefined;
 
   return (
@@ -435,7 +436,7 @@ function ArchiveHistoryRow({
   readonly onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const date = new Date(archive.timestampMs).toLocaleString();
+  const date = formatDateTime(new Date(archive.timestampMs));
   const live = download?.name === archive.name;
   const onDevice = archive.availability === 'ready';
   // A transfer iCloud is running on its own (a sync pass asked for the file)

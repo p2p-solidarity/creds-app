@@ -141,7 +141,7 @@ function EditContactSheetContent({
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.pageBg }}>
+    <View className="bg-pageBg" style={{ flex: 1 }}>
       <View style={{ paddingTop: insets.top }}>
         <SheetToolbar
           title={t('personDetail.editContact')}
@@ -276,7 +276,7 @@ export function SheetToolbar({
         disabled={saving}
         hitSlop={8}
       >
-        <Text className="text-text1" style={{ fontSize: 16 }}>
+        <Text className="text-primaryBlue" style={{ fontSize: 16 }}>
           {t('common.cancel')}
         </Text>
       </Pressable>
@@ -293,11 +293,8 @@ export function SheetToolbar({
           hitSlop={8}
         >
           <Text
-            style={{
-              fontSize: 16,
-              color: canSave ? Colors.text1 : Colors.text3,
-              fontWeight: '600',
-            }}
+            className={canSave ? 'text-primaryBlue' : 'text-text3'}
+            style={{ fontSize: 16, fontWeight: '600' }}
           >
             {saving ? t('contactForm.saving') : t('common.save')}
           </Text>
@@ -337,13 +334,12 @@ export function FieldRow({
         {label}
       </Text>
       <View
-        className="bg-searchBg rounded-field"
+        className="rounded-field border-divider bg-cardBg"
         style={{
           minHeight: multiline ? 88 : 44,
           paddingHorizontal: 12,
           paddingVertical: multiline ? 10 : 0,
-          borderWidth: 0.5,
-          borderColor: Colors.divider,
+          borderWidth: 1,
           justifyContent: 'center',
         }}
       >

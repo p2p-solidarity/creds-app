@@ -41,6 +41,8 @@ export const PAGE_GUTTER = 20;
 export const PAGE_COLUMN = 600;
 export const COVER_HEIGHT = 236;
 const AVATAR = 92;
+/** Where the avatar's top edge sits on a Page with the default cover. */
+export const PAGE_AVATAR_TOP = COVER_HEIGHT - AVATAR / 2;
 
 interface PageTheme {
   readonly ground: string;
@@ -88,6 +90,12 @@ export function PageThemeProvider({
   const fontFamily = usePageFont(appearance);
   const theme = useMemo(() => pageThemeOf(appearance, fontFamily), [appearance, fontFamily]);
   return <PageThemeContext.Provider value={theme}>{children}</PageThemeContext.Provider>;
+}
+
+/** The Page's chosen face for an item name; empty while the system font is in use. Single-weight faces are never drawn bold. */
+export function pageFontStyle(theme: Pick<PageTheme, 'fontFamily' | 'boldable'>): { readonly fontFamily?: string; readonly fontWeight?: 'normal' } {
+  if (theme.fontFamily === undefined) return {};
+  return { fontFamily: theme.fontFamily, ...(theme.boldable ? {} : { fontWeight: 'normal' }) };
 }
 
 export function usePageTheme(): PageTheme {
@@ -288,7 +296,7 @@ export function PageLinkText({ row }: { readonly row: LinkRowText }): ReactNode 
   const theme = usePageTheme();
   return (
     <>
-      <ThemedText variant="bodyMedium" numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, color: theme.ink, fontWeight: '500' }}>
+      <ThemedText variant="bodyMedium" numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, color: theme.ink, fontWeight: '500', ...pageFontStyle(theme) }}>
         {row.title}
       </ThemedText>
       <ThemedText

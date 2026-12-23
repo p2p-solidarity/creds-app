@@ -10,7 +10,8 @@ import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedText } from '@/components/themed';
 import { Radius } from '@/constants/radius';
-import { useThemeColors } from '@/constants/useThemeColors';
+import type { ThemeScheme } from '@/constants/Colors';
+import { themeColorsFor, useThemeColors } from '@/constants/useThemeColors';
 import { SCALE } from '@/feedback/motion';
 
 export interface PageHeaderActionProps {
@@ -19,10 +20,14 @@ export interface PageHeaderActionProps {
   /** Draw the label too. */
   readonly text?: boolean;
   readonly onPress: () => void;
+  /** The lightness of the surface under it, when that is not the app's
+   *  (a Page palette, a metal Present ground). */
+  readonly scheme?: ThemeScheme;
 }
 
-export function PageHeaderAction({ icon, label, text = false, onPress }: PageHeaderActionProps): ReactNode {
-  const c = useThemeColors();
+export function PageHeaderAction({ icon, label, text = false, onPress, scheme }: PageHeaderActionProps): ReactNode {
+  const app = useThemeColors();
+  const c = scheme === undefined ? app : themeColorsFor(scheme);
   return (
     <PressableScale
       haptic="tap"
@@ -43,7 +48,7 @@ export function PageHeaderAction({ icon, label, text = false, onPress }: PageHea
         borderColor: c.primaryBlue,
         backgroundColor: c.pageBg,
       }}>
-      <SfIcon name={icon} size={17} color={c.primaryBlue} />
+      <SfIcon name={icon} size={17} color={c.primaryBlue} fixedColor={scheme !== undefined} />
       {text ? (
         <ThemedText variant="bodyMedium" style={{ color: c.primaryBlue, fontWeight: '500' }}>{label}</ThemedText>
       ) : null}

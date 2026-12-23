@@ -8,6 +8,7 @@
  *   secondary     → page fill, plum label and 1pt plum edge (cream by night)
  *   dottedOutline → bg=clear, fg=primaryBlue, dashed primaryBlue stroke
  *   destructive   → bg=clear, fg=destructive, 1pt destructive stroke
+ *   destructiveFill → destructive fill, readable label: a delete sheet's one action
  *
  * Every variant: 6pt corners (`--radius-button`), 16pt medium label (13pt at
  * `sm`, like `.btn-sm`), pressed scale 0.97. Height is FIXED per size — 36 /
@@ -41,9 +42,10 @@ import type { SFSymbol } from 'expo-symbols';
 
 import { SfIcon } from '@/components/icons/SfIcon';
 import { textFont } from '@/constants/fonts';
-import { useThemeColors, type ThemeColors } from '@/constants/useThemeColors';
+import type { ThemeScheme } from '@/constants/Colors';
+import { themeColorsFor, useThemeColors, type ThemeColors } from '@/constants/useThemeColors';
 import { haptic as fireHaptic, type HapticKind } from '@/feedback/haptics';
-import { ON_DARK, ON_LIGHT } from './contrast';
+import { ON_DARK, ON_LIGHT, readableTextOn } from './contrast';
 import { Radius } from '@/constants/radius';
 import { SCALE, SPRING } from '@/feedback/motion';
 
@@ -53,7 +55,8 @@ export type ButtonVariant =
   | 'invertedOutline'
   | 'secondary'
   | 'dottedOutline'
-  | 'destructive';
+  | 'destructive'
+  | 'destructiveFill';
 
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -95,6 +98,7 @@ const DEFAULT_HAPTIC: Readonly<Record<ButtonVariant, HapticKind>> = {
   secondary: 'tap',
   dottedOutline: 'tap',
   destructive: 'warning',
+  destructiveFill: 'warning',
 };
 
 export interface ThemedButtonProps extends Omit<PressableProps, 'children' | 'style'> {
@@ -111,6 +115,8 @@ export interface ThemedButtonProps extends Omit<PressableProps, 'children' | 'st
   readonly arrow?: boolean;
   /** Override the default haptic, or pass `false` to disable. */
   readonly haptic?: HapticKind | false;
+  /** Draw for a surface whose lightness is its own (a metal ground), not the app's. */
+  readonly scheme?: ThemeScheme;
 }
 
 export function ThemedButton({
@@ -123,12 +129,14 @@ export function ThemedButton({
   leadingIcon,
   arrow = false,
   haptic,
+  scheme,
   disabled,
   className: _className,
   onPress,
   ...rest
 }: ThemedButtonProps): ReactNode {
-  const theme = useThemeColors();
+  const appTheme = useThemeColors();
+  const theme = scheme === undefined ? appTheme : themeColorsFor(scheme);
   const cfg = variantConfig(variant, theme);
   const unavailable = disabled === true || loading;
   const scale = useSharedValue(1);
@@ -179,7 +187,7 @@ export function ThemedButton({
           <>
             {icon ? (
               <View style={styles.icon}>
-                <SfIcon name={icon} size={SIZE_ICON[size]} color={cfg.fg} weight="medium" />
+                <SfIcon name={icon} size={SIZE_ICON[size]} color={cfg.fg} fixedColor={scheme !== undefined} weight="medium" />
               </View>
             ) : leadingIcon ? <View style={styles.icon}>{leadingIcon}</View> : null}
             {/* CTA labels are single-line: a long locale string (e.g. English in
@@ -202,7 +210,7 @@ export function ThemedButton({
             </Text>
             {arrow ? (
               <View style={styles.arrow}>
-                <SfIcon name="arrow.right" size={SIZE_ICON[size]} color={cfg.fg} weight="medium" />
+                <SfIcon name="arrow.right" size={SIZE_ICON[size]} color={cfg.fg} fixedColor={scheme !== undefined} weight="medium" />
               </View>
             ) : null}
           </>
@@ -259,6 +267,14 @@ function variantConfig(variant: ButtonVariant, theme: ThemeColors): VariantStyle
         bg: 'transparent',
         fg: theme.destructive,
         borderColor: theme.destructive,
+        borderWidth: 1,
+        weight: '500',
+      };
+    case 'destructiveFill':
+      return {
+        bg: theme.destructive,
+        fg: readableTextOn(theme.destructive),
+        borderColor: 'transparent',
         borderWidth: 1,
         weight: '500',
       };

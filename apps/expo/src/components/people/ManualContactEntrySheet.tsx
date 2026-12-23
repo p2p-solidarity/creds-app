@@ -5,9 +5,9 @@
  * cryptographic signature, just user-entered fields.
  *
  * Wrapped in a slide-in RN `Modal` so it can be presented from the People
- * tab "Add Manually" menu without a router push. Mirror the Swift sheet
- * layout: 12pt mono-bold uppercase label + 44pt searchBg field, 16pt
- * horiz padding, "Cancel" / "Save" inline toolbar.
+ * tab "Add Manually" menu without a router push. 12pt bold label + 44pt
+ * input field (HANDOFF "Input background", white by day), 16pt horiz
+ * padding, "Cancel" / "Save" inline toolbar in the text-button colour.
  */
 import { useState, type ReactNode } from 'react';
 import {
@@ -149,7 +149,7 @@ function ManualContactEntryContent({
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.pageBg }}>
+    <View className="bg-pageBg" style={{ flex: 1 }}>
       <View style={{ paddingTop: sheetTopInset(insets.top) }}>
         <Toolbar
           onCancel={onClose}
@@ -253,7 +253,7 @@ function Toolbar({
         disabled={saving}
         hitSlop={8}
       >
-        <Text className="text-text1" style={{ fontSize: 16 }}>
+        <Text className="text-primaryBlue" style={{ fontSize: 16 }}>
           {t('common.cancel')}
         </Text>
       </Pressable>
@@ -264,11 +264,8 @@ function Toolbar({
 
       <Pressable accessibilityRole="button" onPress={onSave} disabled={!canSave} hitSlop={8}>
         <Text
-          style={{
-            fontSize: 16,
-            color: canSave ? Colors.text1 : Colors.text3,
-            fontWeight: '600',
-          }}>
+          className={canSave ? 'text-primaryBlue' : 'text-text3'}
+          style={{ fontSize: 16, fontWeight: '600' }}>
           {saving ? t('contactForm.saving') : t('common.save')}
         </Text>
       </Pressable>
@@ -277,7 +274,7 @@ function Toolbar({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Field row — 12pt mono-bold uppercase label + 44pt searchBg field
+// Field row — 12pt bold label + 44pt input field
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface FieldRowProps {
@@ -303,12 +300,11 @@ function FieldRow({
         {label}
       </Text>
       <View
-        className="rounded-field bg-searchBg"
+        className="rounded-field border-divider bg-cardBg"
         style={{
           height: 44,
           paddingHorizontal: 12,
-          borderWidth: 0.5,
-          borderColor: Colors.divider,
+          borderWidth: 1,
           justifyContent: 'center',
         }}>
         <TextInput

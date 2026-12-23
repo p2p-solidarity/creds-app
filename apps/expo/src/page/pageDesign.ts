@@ -140,7 +140,7 @@ export const PAGE_BLOCK_CATALOG: readonly PageBlockCatalogEntry[] = [
   { type: 'shop', defaultTitle: 'Shop', defaultStyle: 'list', styles: ['list', 'grid'], pro: true },
   {
     type: 'leave-card',
-    defaultTitle: 'Leave a Card',
+    defaultTitle: 'Leave card',
     defaultStyle: 'card',
     styles: ['card', 'button'],
     pro: true,

@@ -10,6 +10,7 @@
  */
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNetworkState } from 'expo-network';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -28,22 +29,28 @@ import {
   type PublicPageShareSource,
 } from '@/components/me/meProfileModel';
 import { OwnAvatar } from '@/components/me/OwnAvatar';
+import { PageGround } from '@/components/me/PageLivePreview';
+import { COVER_ART } from '@/components/me/PageParts';
+import { paletteFor } from '@/components/me/pagePreviewTheme';
 import { PageHeaderAction } from '@/components/me/PageHeaderAction';
 import { useProfileShareSelection } from '@/components/me/useProfileShareSelection';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { CardFaceBackground, finishPalette } from '@/components/present/cardFinish';
 import { PresentMoreSheet } from '@/components/present/PresentMoreSheet';
 import { ON_DARK, ThemedButton, ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
+import { Colors, type ThemeScheme } from '@/constants/Colors';
 import { TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
 import { haptic } from '@/feedback/haptics';
 import { DURATION, zoomFadeIn } from '@/feedback/motion';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { surfaceSchemeForInk, useTabSurface } from '@/navigation/tabSurface';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { validatePublicPageUsername } from '@/onboarding/publicPageUsername';
 import { useMarker } from '@/page/marker';
+import type { PageAppearance } from '@/page/pageDesign';
+import { usePageDesignStore } from '@/page/pageDesignStore';
 import { capabilities } from '@/platform/distribution';
 import type { PresentBackground } from '@/present/presentModel';
 import { linkDisplay } from '@/profile/linkPresentation';
@@ -102,9 +109,16 @@ function PresentPage({
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const background = usePreferences((state) => state.presentBackground ?? 'plain');
-  useStatusBarStyle(background === 'plain' ? 'dark' : 'light');
-  const ink = backgroundInk(background);
+  const appearance = usePageDesignStore((state) => state.design.appearance);
+  const chosen = usePreferences((state) => state.presentBackground ?? 'plain');
+  // A Page whose cover went back to colour only has no cover to show.
+  const background = chosen === 'cover' && appearance.cover === undefined ? 'plain' : chosen;
+  // Metal and the night sky are dark in either app theme; the floating chrome
+  // (header buttons, the button below, the tab bar) is drawn for that. On a
+  // cover the top follows the illustration and the bottom the Page's palette.
+  const { ink, surface, groundSurface } = backgroundLook(background, appearance);
+  useStatusBarStyle(surface === 'dark' ? 'light' : 'dark');
+  useTabSurface('verify/index', groundSurface);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineChosen, setOfflineChosen] = useState(false);
   const deviceOffline = useDeviceOffline();
@@ -157,11 +171,11 @@ function PresentPage({
   return (
     <PresentGround background={background}>
       <View className="flex-row" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 8 }}>
-        <PageHeaderAction icon="ellipsis" label={t('present.more')} onPress={() => { setMoreOpen(true); }} />
-        <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} onPress={share} />
+        <PageHeaderAction icon="ellipsis" label={t('present.more')} scheme={surface} onPress={() => { setMoreOpen(true); }} />
+        <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} scheme={surface} onPress={share} />
         <View style={{ flex: 1 }} />
         {capabilities.qrScanner ? (
-          <PageHeaderAction icon="qrcode.viewfinder" label={t('present.scan')} text onPress={() => { router.push('/scan'); }} />
+          <PageHeaderAction icon="qrcode.viewfinder" label={t('present.scan')} text scheme={surface} onPress={() => { router.push('/scan'); }} />
         ) : null}
       </View>
 
@@ -192,6 +206,7 @@ function PresentPage({
             size="lg"
             arrow
             fullWidth
+            scheme={groundSurface}
             onPress={() => { router.push(finishName ? '/settings/username' : '/me/page'); }}
           />
         </View>
@@ -210,9 +225,26 @@ function PresentPage({
   );
 }
 
-/** Dark ink on a marker colour, the finish's own lettering colour on metal. */
-function backgroundInk(background: PresentBackground): string {
-  return background === 'plain' ? Colors.markerInk : finishPalette(background).ink.color;
+interface BackgroundLook {
+  /** The name and address, at the top. */
+  readonly ink: string;
+  /** Under the header and the name. */
+  readonly surface: ThemeScheme;
+  /** Under the button and the tab bar. */
+  readonly groundSurface: ThemeScheme;
+}
+
+/** Dark ink on a marker colour, the finish's own lettering colour on metal,
+ *  and on a cover whatever reads on the illustration. */
+function backgroundLook(background: PresentBackground, appearance: PageAppearance): BackgroundLook {
+  if (background === 'cover') {
+    const darkArt = appearance.cover !== undefined && COVER_ART[appearance.cover.art].dark === true;
+    const ink = darkArt ? ON_DARK : Colors.markerInk;
+    return { ink, surface: surfaceSchemeForInk(ink), groundSurface: surfaceSchemeForInk(paletteFor(appearance).text) };
+  }
+  const ink = background === 'plain' ? Colors.markerInk : finishPalette(background).ink.color;
+  const surface = surfaceSchemeForInk(ink);
+  return { ink, surface, groundSurface: surface };
 }
 
 function PresentGround({
@@ -223,9 +255,36 @@ function PresentGround({
   readonly children: ReactNode;
 }): ReactNode {
   const marker = useMarker();
+  const appearance = usePageDesignStore((state) => state.design.appearance);
+  const { height } = useWindowDimensions();
   if (background === 'plain') return <View style={{ flex: 1, backgroundColor: marker }}>{children}</View>;
+  if (background === 'cover') {
+    const art = appearance.cover === undefined ? null : COVER_ART[appearance.cover.art];
+    const ground = paletteFor(appearance).stops[0];
+    const coverHeight = Math.round(height * 0.32);
+    return (
+      <PageGround appearance={appearance} fill>
+        {art !== null ? (
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: coverHeight }}>
+            <Image source={art.source} contentFit="cover" contentPosition={art.position} style={{ flex: 1 }} accessibilityIgnoresInvertColors />
+            {/* The illustration fades into the Page's ground instead of ending on a line. */}
+            {ground !== undefined && OPAQUE_HEX.test(ground) ? (
+              <LinearGradient
+                colors={[`${ground}00`, ground]}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: coverHeight * 0.45 }}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {children}
+      </PageGround>
+    );
+  }
   return <CardFaceBackground finish={background} side="front">{children}</CardFaceBackground>;
 }
+
+/** `#RRGGBB`, so `00` appended makes the same colour fully transparent. */
+const OPAQUE_HEX = /^#[0-9a-f]{6}$/iu;
 
 function onlineCandidate(candidates: readonly ProfileShareUrlCandidate[]): ProfileShareUrlCandidate | null {
   return (

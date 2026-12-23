@@ -18,7 +18,7 @@
  */
 import { useColorScheme } from 'react-native';
 
-import { Colors } from './Colors';
+import { colorFor, type ThemeScheme } from './Colors';
 
 type ThemeKey =
   | 'pageBg' | 'cardBg' | 'searchBg' | 'divider'
@@ -63,28 +63,28 @@ const KEYS: readonly ThemeKey[] = [
 ];
 
 export function useThemeColors(): ThemeColors {
-  const scheme: 'light' | 'dark' = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const out: Record<string, string> = {};
-  for (const k of KEYS) {
-    const darkKey = `${k}Dark` as keyof typeof Colors;
-    out[k] = scheme === 'dark' && (Colors[darkKey] as string | undefined)
-      ? (Colors[darkKey] as string)
-      : (Colors[k] as string);
-  }
-  // Brand accents (no light/dark variants in source-of-truth)
-  out['invertedButtonBg'] = scheme === 'dark' ? Colors.invertedButtonBgDark : Colors.invertedButtonBg;
-  out['invertedButtonText'] = scheme === 'dark' ? Colors.invertedButtonTextDark : Colors.invertedButtonText;
-  out['accentRose'] = Colors.accentRose;
-  out['primaryBlue'] = Colors.primaryBlue;
-  out['primaryMauve'] = Colors.primaryMauve;
-  out['destructive'] = Colors.destructive;
-  out['terminalGreen'] = Colors.terminalGreen;
-  out['warning'] = Colors.warning;
-  out['featureAccent'] = Colors.featureAccent;
-  out['dustyMauve'] = Colors.dustyMauve;
-  out['warmCream'] = Colors.warmCream;
-  out['radarRing'] = Colors.radarRing;
-  out['radarGlow'] = Colors.radarGlow;
-  out['scheme'] = scheme;
-  return out as unknown as ThemeColors;
+  return themeColorsFor(useColorScheme() === 'dark' ? 'dark' : 'light');
 }
+
+/** The same set for a scheme given outright: chrome over a surface whose
+ *  lightness is its own (a Page palette, a metal ground), not the app's. */
+export function themeColorsFor(scheme: ThemeScheme): ThemeColors {
+  const cached = CACHE[scheme];
+  if (cached !== undefined) return cached;
+  const out: Record<string, string> = {};
+  for (const k of KEYS) out[k] = colorFor(k, scheme);
+  for (const k of ACCENT_KEYS) out[k] = colorFor(k, scheme);
+  out['scheme'] = scheme;
+  const colors = Object.freeze(out) as unknown as ThemeColors;
+  CACHE[scheme] = colors;
+  return colors;
+}
+
+/** The palette is constant, so one frozen set per scheme. */
+const CACHE: Partial<Record<ThemeScheme, ThemeColors>> = {};
+
+const ACCENT_KEYS = [
+  'invertedButtonBg', 'invertedButtonText',
+  'accentRose', 'primaryBlue', 'primaryMauve', 'destructive', 'terminalGreen',
+  'warning', 'featureAccent', 'dustyMauve', 'warmCream', 'radarRing', 'radarGlow',
+] as const;
