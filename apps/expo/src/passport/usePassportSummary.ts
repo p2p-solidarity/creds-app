@@ -8,7 +8,7 @@ import { useEffect, useMemo } from 'react';
 import { credentialTrustDisplayLevelFor } from '@/credentials/trustDisplay';
 import { useDisplayClaims, useIdentityData } from '@/identity';
 
-import { privateClaimsExpiry, readPassportPrivateClaims } from './privateClaims';
+import { isAdultAt, privateClaimsExpiry, readPassportPrivateClaims } from './privateClaims';
 
 export const PASSPORT_PROOF_KINDS = ['human', 'age', 'nationality', 'name'] as const;
 export type PassportProofKind = (typeof PASSPORT_PROOF_KINDS)[number];
@@ -29,7 +29,18 @@ export type PassportSummary =
       readonly proofs: readonly PassportProofKind[];
       /** Unix seconds, or null when the record never kept one. */
       readonly expiresAt: number | null;
+      /** What the chip said, for the holder's own eyes; null when this passport has no private record. */
+      readonly details: PassportDetails | null;
     };
+
+export interface PassportDetails {
+  readonly name?: string;
+  /** ISO 3166-1 alpha-3, as the chip gives it. */
+  readonly nationality?: string;
+  /** null when the record predates 2.0.4 (rescan to answer). */
+  readonly adult: boolean | null;
+  readonly sex?: 'F' | 'M' | 'X';
+}
 
 export function usePassportSummary(): PassportSummary {
   const hydrated = useIdentityData((state) => state.hydrated);
@@ -45,12 +56,19 @@ export function usePassportSummary(): PassportSummary {
     const passport = cards.find((card) => card.type === 'passport');
     if (passport === undefined) return { kind: 'none' };
     const held = new Set(claims.map((claim) => KIND_BY_CLAIM[claim.claimType]));
-    const privateClaims = readPassportPrivateClaims();
+    const stored = readPassportPrivateClaims();
+    const privateClaims = stored?.credentialId === passport.id ? stored : null;
     return {
       kind: 'saved',
       verified: credentialTrustDisplayLevelFor(passport) !== 'L1',
       proofs: PASSPORT_PROOF_KINDS.filter((kind) => held.has(kind)),
-      expiresAt: privateClaims?.credentialId === passport.id ? privateClaimsExpiry(privateClaims) : null,
+      expiresAt: privateClaims === null ? null : privateClaimsExpiry(privateClaims),
+      details: privateClaims === null ? null : {
+        ...(privateClaims.name === undefined ? {} : { name: privateClaims.name }),
+        ...(privateClaims.nationality === undefined ? {} : { nationality: privateClaims.nationality }),
+        adult: isAdultAt(privateClaims, Math.floor(Date.now() / 1000)),
+        ...(privateClaims.sex === undefined ? {} : { sex: privateClaims.sex }),
+      },
     };
   }, [cards, claims, hydrated]);
 }

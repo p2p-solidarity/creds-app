@@ -70,18 +70,29 @@ export default function PassportSettings() {
               </ThemedText>
             </View>
             <View className="border-b border-divider">
-              <Fact
-                label={t('passportHub.proofs')}
-                value={passport.proofs.length === 0
-                  ? t('passportHub.none')
-                  : passport.proofs.map((kind) => t(`proofKind.${kind}`)).join(t('passportHub.joiner'))}
-              />
-              <Fact label={t('passportHub.onDevice')} value={t('passportHub.onDeviceValue')} />
+              {passport.details === null ? (
+                <Fact
+                  label={t('passportHub.proofs')}
+                  value={passport.proofs.length === 0
+                    ? t('passportHub.none')
+                    : passport.proofs.map((kind) => t(`proofKind.${kind}`)).join(t('passportHub.joiner'))}
+                />
+              ) : (
+                <>
+                  {passport.details.name === undefined ? null : <Fact label={t('proofKind.name')} value={passport.details.name} />}
+                  {passport.details.nationality === undefined ? null : <Fact label={t('proofKind.nationality')} value={passport.details.nationality} />}
+                  {passport.details.adult === null ? null : (
+                    <Fact label={t('passportHub.adult')} value={t(passport.details.adult ? 'siteVerify.yes' : 'siteVerify.no')} />
+                  )}
+                  {passport.details.sex === undefined ? null : <Fact label={t('proofKind.sex')} value={passport.details.sex} />}
+                </>
+              )}
               <Fact
                 label={t('passportHub.expires')}
                 value={passport.expiresAt === null ? t('passportHub.unknown') : formatDay(passport.expiresAt)}
               />
             </View>
+            <ThemedText variant="caption" tone="secondary">{t('passportHub.privateNote')}</ThemedText>
             {passport.verified ? <CountingRow /> : null}
             <View className="flex-row justify-between">
               <TextAction label={t('passportHub.rescan')} color={c.primaryBlue} onPress={() => { router.push('/passport'); }} />
