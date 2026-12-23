@@ -5,17 +5,16 @@
  */
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { CredsMark } from '@/components/brand/CredsMark';
 import { PressableScale } from '@/components/common/PressableScale';
 import { PassportNfcArt } from '@/components/passport/PassportNfcArt';
-import { PassportGlow, PassportMarked } from '@/components/passport/PassportScreens';
+import { PassportMarked } from '@/components/passport/PassportScreens';
 import { SETTINGS_GUTTER } from '@/components/settings/SettingsBlocks';
 import { SettingsPage } from '@/components/settings/SettingsPage';
 import { ThemedButton, ThemedSwitch, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
-import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { showError } from '@/feedback/appAlert';
 import { confirmDialog } from '@/feedback/confirmDialog';
@@ -179,11 +178,10 @@ function CountingRow() {
 /** No passport yet: what scanning one gives, in the passport flow's look, then the one action. */
 function PassportIntro() {
   const { t } = useTranslation();
-  const glow = useColorScheme() !== 'dark';
   return (
     <View style={{ gap: 20 }}>
-      <View style={{ borderRadius: Radius.card, overflow: 'hidden', alignItems: 'center', paddingVertical: 28, gap: 18 }}>
-        {glow ? <PassportGlow /> : null}
+      {/* The illustration stands on the page itself, never in a tinted box. */}
+      <View style={{ alignItems: 'center', paddingVertical: 12, gap: 18 }}>
         <PassportNfcArt width={200} />
         <PassportMarked>{t('passportIntro.title')}</PassportMarked>
         <ThemedText variant="bodyMedium" tone="secondary" style={{ textAlign: 'center', paddingHorizontal: 16 }}>

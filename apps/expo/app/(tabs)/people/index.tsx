@@ -29,6 +29,7 @@ import {
   groupContactsByMonth,
 } from '@/components/people/ContactsList';
 import { DeleteContactsSheet } from '@/components/people/DeleteContactsSheet';
+import { DeletePersonSheet } from '@/components/people/DeletePersonSheet';
 import { ManualContactEntrySheet } from '@/components/people/ManualContactEntrySheet';
 import { PeopleSearchField } from '@/components/people/PeopleSearchField';
 import { MergeSuggestionCard } from '@/components/people/MergeSuggestionCard';
@@ -50,7 +51,6 @@ import { useTabSurface } from '@/navigation/tabSurface';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { useContactStore } from '@/contacts/repository';
 import { shareContactVCard } from '@/contacts/shareContactVCard';
-import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useMarker } from '@/page/marker';
@@ -194,19 +194,11 @@ export default function PeopleTab() {
     if (person.contact) await removeContact(person.contact.id);
   };
 
-  const onDeletePerson = (person: Person) => {
+  // One person: the same sheet as their detail screen, the name and a red Delete.
+  const [deleteTarget, setDeleteTarget] = useState<Person | null>(null);
+  const onDeletePerson = (person: Person) => { setDeleteTarget(person); };
+  const confirmDeletePerson = (person: Person) => {
     void (async () => {
-      const ok = await confirmDialog({
-        title: t('peopleList.deleteNameTitle', { name: person.name }),
-        message: person.page && person.contact
-          ? t('peopleList.deleteMergedMessage')
-          : person.contact
-            ? t('peopleList.deleteOneMessage')
-            : t('peopleList.deleteOnePageMessage'),
-        confirmLabel: t('peopleList.delete'),
-        destructive: true,
-      });
-      if (!ok) return;
       try {
         await deletePerson(person);
         haptic('success');
@@ -349,6 +341,14 @@ export default function PeopleTab() {
           initial={[]}
           onClose={() => { setTagSheetOpen(false); }}
           onSave={onTagSelected}
+        />
+      ) : null}
+
+      {deleteTarget !== null ? (
+        <DeletePersonSheet
+          name={deleteTarget.name}
+          onDelete={() => { confirmDeletePerson(deleteTarget); }}
+          onClose={() => { setDeleteTarget(null); }}
         />
       ) : null}
 

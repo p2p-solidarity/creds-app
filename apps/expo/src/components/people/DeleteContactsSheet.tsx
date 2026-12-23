@@ -51,17 +51,6 @@ export function DeleteContactsSheet({
             {t('peopleList.deleteCountTitle', { count: names.length })}
           </ThemedText>
 
-          <ThemedSurface variant="inset" padded>
-            <View style={{ gap: 10 }}>
-              <ThemedText variant="bodyMedium" tone="secondary">
-                {t('peopleList.deleteCardsNotes')}
-              </ThemedText>
-              <ThemedText variant="bodyMedium" tone="secondary">
-                {t('peopleList.deleteOthersUnaffected')}
-              </ThemedText>
-            </View>
-          </ThemedSurface>
-
           <ThemedSurface variant="outlined">
             {names.map((contact, index) => (
               <View
