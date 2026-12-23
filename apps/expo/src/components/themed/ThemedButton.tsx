@@ -41,7 +41,8 @@ import type { SFSymbol } from 'expo-symbols';
 
 import { SfIcon } from '@/components/icons/SfIcon';
 import { textFont } from '@/constants/fonts';
-import { useThemeColors, type ThemeColors } from '@/constants/useThemeColors';
+import type { ThemeScheme } from '@/constants/Colors';
+import { themeColorsFor, useThemeColors, type ThemeColors } from '@/constants/useThemeColors';
 import { haptic as fireHaptic, type HapticKind } from '@/feedback/haptics';
 import { ON_DARK, ON_LIGHT } from './contrast';
 import { Radius } from '@/constants/radius';
@@ -111,6 +112,8 @@ export interface ThemedButtonProps extends Omit<PressableProps, 'children' | 'st
   readonly arrow?: boolean;
   /** Override the default haptic, or pass `false` to disable. */
   readonly haptic?: HapticKind | false;
+  /** Draw for a surface whose lightness is its own (a metal ground), not the app's. */
+  readonly scheme?: ThemeScheme;
 }
 
 export function ThemedButton({
@@ -123,12 +126,14 @@ export function ThemedButton({
   leadingIcon,
   arrow = false,
   haptic,
+  scheme,
   disabled,
   className: _className,
   onPress,
   ...rest
 }: ThemedButtonProps): ReactNode {
-  const theme = useThemeColors();
+  const appTheme = useThemeColors();
+  const theme = scheme === undefined ? appTheme : themeColorsFor(scheme);
   const cfg = variantConfig(variant, theme);
   const unavailable = disabled === true || loading;
   const scale = useSharedValue(1);
@@ -179,7 +184,7 @@ export function ThemedButton({
           <>
             {icon ? (
               <View style={styles.icon}>
-                <SfIcon name={icon} size={SIZE_ICON[size]} color={cfg.fg} weight="medium" />
+                <SfIcon name={icon} size={SIZE_ICON[size]} color={cfg.fg} fixedColor={scheme !== undefined} weight="medium" />
               </View>
             ) : leadingIcon ? <View style={styles.icon}>{leadingIcon}</View> : null}
             {/* CTA labels are single-line: a long locale string (e.g. English in
@@ -202,7 +207,7 @@ export function ThemedButton({
             </Text>
             {arrow ? (
               <View style={styles.arrow}>
-                <SfIcon name="arrow.right" size={SIZE_ICON[size]} color={cfg.fg} weight="medium" />
+                <SfIcon name="arrow.right" size={SIZE_ICON[size]} color={cfg.fg} fixedColor={scheme !== undefined} weight="medium" />
               </View>
             ) : null}
           </>

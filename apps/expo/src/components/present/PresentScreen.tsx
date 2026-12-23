@@ -41,6 +41,7 @@ import { haptic } from '@/feedback/haptics';
 import { DURATION, zoomFadeIn } from '@/feedback/motion';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { surfaceSchemeForInk, useTabSurface } from '@/navigation/tabSurface';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { validatePublicPageUsername } from '@/onboarding/publicPageUsername';
 import { useMarker } from '@/page/marker';
@@ -105,6 +106,10 @@ function PresentPage({
   const background = usePreferences((state) => state.presentBackground ?? 'plain');
   useStatusBarStyle(background === 'plain' ? 'dark' : 'light');
   const ink = backgroundInk(background);
+  // Metal and the night sky are dark in either app theme; the floating chrome
+  // (header buttons, the button below, the tab bar) is drawn for that.
+  const surface = surfaceSchemeForInk(ink);
+  useTabSurface('verify/index', surface);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineChosen, setOfflineChosen] = useState(false);
   const deviceOffline = useDeviceOffline();
@@ -157,11 +162,11 @@ function PresentPage({
   return (
     <PresentGround background={background}>
       <View className="flex-row" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 8 }}>
-        <PageHeaderAction icon="ellipsis" label={t('present.more')} onPress={() => { setMoreOpen(true); }} />
-        <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} onPress={share} />
+        <PageHeaderAction icon="ellipsis" label={t('present.more')} scheme={surface} onPress={() => { setMoreOpen(true); }} />
+        <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} scheme={surface} onPress={share} />
         <View style={{ flex: 1 }} />
         {capabilities.qrScanner ? (
-          <PageHeaderAction icon="qrcode.viewfinder" label={t('present.scan')} text onPress={() => { router.push('/scan'); }} />
+          <PageHeaderAction icon="qrcode.viewfinder" label={t('present.scan')} text scheme={surface} onPress={() => { router.push('/scan'); }} />
         ) : null}
       </View>
 
@@ -192,6 +197,7 @@ function PresentPage({
             size="lg"
             arrow
             fullWidth
+            scheme={surface}
             onPress={() => { router.push(finishName ? '/settings/username' : '/me/page'); }}
           />
         </View>
