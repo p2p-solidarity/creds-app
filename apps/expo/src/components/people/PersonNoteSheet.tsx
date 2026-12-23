@@ -20,6 +20,7 @@ import { tagsByUse, usePeople } from '@/people/person';
 import { useProfileSnapshotStore, type VerifiedSnapshot } from '@/people/profileSnapshots';
 import { usePreferences } from '@/settings/preferences';
 import type { Contact } from '@solidarity/shared';
+import { formatDate } from '@/i18n/dateFormat';
 
 export type NoteTarget =
   | { readonly kind: 'page'; readonly page: VerifiedSnapshot }
@@ -112,7 +113,7 @@ export function PersonNoteSheet({ target, onClose }: { readonly target: NoteTarg
       <ThemedTextInput value={email} onChangeText={setEmail} label={t('personDetail.email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={isSavableEmail(email) ? null : t('contactForm.emailInvalid')} />
       <ContactActions phone={saved.phone || null} email={saved.email || null} />
       <View>
-        <FactRow label={t('personDetail.met')} value={new Date(saved.metAt).toLocaleDateString(i18n.language)} />
+        <FactRow label={t('personDetail.met')} value={formatDate(new Date(saved.metAt), i18n.language)} />
         <FactRow label={t('personDetail.storedWhere')} value={t(backupEnabled ? 'personDetail.deviceAndBackup' : 'personDetail.onlyThisDevice')} last />
       </View>
     </BottomSheet>

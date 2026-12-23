@@ -54,6 +54,7 @@ import { useTranslation } from '@/i18n';
 import { useIdentityData, type ProvableClaimEntity } from '@/identity';
 import { requireSensitiveAction } from '@/keychain/biometricGatekeeper';
 import { usePreferences } from '@/settings/preferences';
+import { formatDateTime } from '@/i18n/dateFormat';
 
 // MARK: - Helpers
 
@@ -62,15 +63,6 @@ function shortDid(did: string): string {
   return `${did.slice(0, 12)}...${did.slice(-8)}`;
 }
 
-function formatDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const y = date.getFullYear();
-  const m = pad(date.getMonth() + 1);
-  const d = pad(date.getDate());
-  const hh = pad(date.getHours());
-  const mm = pad(date.getMinutes());
-  return `${y}-${m}-${d} ${hh}:${mm}`;
-}
 
 function credentialIcon(type: string): SFSymbol {
   switch (type) {
@@ -212,14 +204,14 @@ function ProductCredentialMetadata({
       />
       <MetadataRow
         label={t('credentialDetail.checked')}
-        value={formatDate(credential.issuedAt)}
+        value={formatDateTime(credential.issuedAt)}
         position="middle"
       />
       <MetadataRow
         label={t('credentialDetail.expires')}
         value={
           credential.expiresAt
-            ? formatDate(credential.expiresAt)
+            ? formatDateTime(credential.expiresAt)
             : t('credentialDetail.expiresNone')
         }
         position="last"
@@ -602,14 +594,14 @@ export default function CredentialDetailScreen() {
                 />
                 <MetadataRow
                   label={t('credentialDetail.issued')}
-                  value={formatDate(credential.issuedAt)}
+                  value={formatDateTime(credential.issuedAt)}
                   position="middle"
                 />
                 <MetadataRow
                   label={t('credentialDetail.expires')}
                   value={
                     credential.expiresAt
-                      ? formatDate(credential.expiresAt)
+                      ? formatDateTime(credential.expiresAt)
                       : t('credentialDetail.expiresNone')
                   }
                   position="middle"

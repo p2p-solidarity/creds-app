@@ -30,6 +30,7 @@ import { capabilities } from '@/platform/distribution';
 import { useProGate } from '@/pro/useProGate';
 import { useProfileStore } from '@/profile/store';
 import { type AppColorScheme, usePreferences } from '@/settings/preferences';
+import { DATE_FORMATS } from '@/i18n/dateFormat';
 
 const COLOR_MODES: readonly { readonly value: AppColorScheme; readonly labelKey: string }[] = [
   { value: 'system', labelKey: 'appearance.colorMode.system' },
@@ -44,7 +45,7 @@ const LANGUAGES: readonly { readonly value: string; readonly label: string }[] =
   { value: 'zh-Hant', label: '繁體中文' },
 ];
 
-type OpenSheet = 'appearance' | 'language' | 'updates' | 'card' | null;
+type OpenSheet = 'appearance' | 'language' | 'dateFormat' | 'updates' | 'card' | null;
 
 export default function SettingsTab() {
   const insets = useSafeAreaInsets();
@@ -56,6 +57,7 @@ export default function SettingsTab() {
   const colorScheme = usePreferences((s) => s.appColorScheme);
   // '' = follow the device; the live i18n language still names one.
   const language = usePreferences((s) => s.language) || i18n.language;
+  const dateFormat = usePreferences((s) => s.dateFormat);
   const setPref = usePreferences((s) => s.set);
   const updatesEnabled = useRecentUpdatesStore((s) => s.enabled);
   const setUpdatesEnabled = useRecentUpdatesStore((s) => s.setEnabled);
@@ -158,6 +160,12 @@ export default function SettingsTab() {
             trailingText={LANGUAGES.find((entry) => entry.value === language)?.label}
             onPress={() => { setSheet('language'); }}
           />
+          <SettingsBlockRow
+            icon="calendar"
+            title={t('settingsHub.dateFormat')}
+            trailingText={dateFormat === 'system' ? t('appearance.colorMode.system') : DATE_FORMATS.find((entry) => entry.value === dateFormat)?.label}
+            onPress={() => { setSheet('dateFormat'); }}
+          />
         </SettingsBlockSection>
 
         <SettingsBlockSection index={3}>
@@ -199,6 +207,14 @@ export default function SettingsTab() {
           setPref('language', next);
           void i18n.changeLanguage(next);
         }}
+        onClose={close}
+      />
+      <ChoiceSheet
+        visible={sheet === 'dateFormat'}
+        title={t('settingsHub.dateFormat')}
+        options={[...DATE_FORMATS, { value: 'system' as const, label: t('appearance.colorMode.system') }]}
+        value={dateFormat}
+        onChange={(next) => { setPref('dateFormat', next); }}
         onClose={close}
       />
       <ChoiceSheet

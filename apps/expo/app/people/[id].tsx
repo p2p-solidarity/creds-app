@@ -35,6 +35,8 @@ import { safeBack } from '@/navigation/safeBack';
 import { useMarker } from '@/page/marker';
 import { contactLinks, tagsByUse, usePageLinkedTo, usePeople } from '@/people/person';
 import type { Contact } from '@solidarity/shared';
+import { formatDate } from '@/i18n/dateFormat';
+import { formatPhone } from '@/people/formatPhone';
 
 type Panel = 'more' | 'note' | 'edit' | 'merge' | 'account' | 'tags';
 
@@ -89,7 +91,7 @@ function ContactDetail({
   const email = trimmed(card.email);
   const note = trimmed(contact.notes);
   const close = (): void => { setPanel(null); };
-  const dateOf = (date: Date): string => date.toLocaleDateString(i18n.language);
+  const dateOf = (date: Date): string => formatDate(date, i18n.language);
 
   const onExport = (): void => {
     void shareContactVCard([contact.id], useContactStore.getState().loadDetail, t('personDetail.exportVCard')).catch((error: unknown) => {
@@ -185,7 +187,7 @@ function ContactDetail({
               </ThemedText>
             </PressableScale>
             <FactRow label={t('personDetail.met')} value={dateOf(contact.receivedAt)} />
-            {phone === null ? null : <FactRow label={t('personDetail.phone')} value={phone} />}
+            {phone === null ? null : <FactRow label={t('personDetail.phone')} value={formatPhone(phone)} />}
             {email === null ? null : <FactRow label={t('personDetail.email')} value={email} />}
             <FactRow label={t('personDetail.source')} value={contactSourceDescription(contact, t) ?? contact.source} />
             {contact.verificationStatus === 'Unverified' ? null : (

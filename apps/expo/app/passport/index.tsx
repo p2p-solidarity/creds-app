@@ -71,6 +71,7 @@ import { recordPassportPrivateClaims } from '@/passport/privateClaims';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { hasNostrKeySync } from '@/nostr/userKey';
 import { deviceAttestSupported } from '@/witness/deviceKey';
+import { formatDateUtc } from '@/i18n/dateFormat';
 
 /**
  * A saved record of the same passport blocks a second save — unless it was
@@ -475,7 +476,7 @@ export default function PassportSetup() {
   }
 
   if (expiredOn !== null) {
-    const date = mrzDate(expiredOn, 'expiry')?.toISOString().slice(0, 10).replaceAll('-', '.') ?? '';
+    const date = ((day) => (day === null ? '' : formatDateUtc(day)))(mrzDate(expiredOn, 'expiry'));
     return (
       <StepFade key="expired">
       <PassportMessageScreen

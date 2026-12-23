@@ -28,6 +28,7 @@ import { removeSavedPassport } from '@/passport/removeSavedPassport';
 import { countingState, type CountingState } from '@/passport/statementLifecycle';
 import { readWithdrawal } from '@/passport/statementStore';
 import { PASSPORT_PROOF_KINDS, usePassportSummary } from '@/passport/usePassportSummary';
+import { formatDateUtc } from '@/i18n/dateFormat';
 
 export default function PassportSettings() {
   const { t } = useTranslation();
@@ -88,8 +89,9 @@ export default function PassportSettings() {
                 </>
               )}
               <Fact
+                // `expiresAt` is the END of the expiry day in UTC, so step back into it.
                 label={t('passportHub.expires')}
-                value={passport.expiresAt === null ? t('passportHub.unknown') : formatDay(passport.expiresAt)}
+                value={passport.expiresAt === null ? t('passportHub.unknown') : formatDateUtc(new Date((passport.expiresAt - 1) * 1000))}
               />
             </View>
             <ThemedText variant="caption" tone="secondary">{t('passportHub.privateNote')}</ThemedText>
@@ -172,11 +174,6 @@ function CountingRow() {
       ) : null}
     </View>
   );
-}
-
-/** `expiresAt` is the END of the expiry day in UTC, so step back into it. */
-function formatDay(expiresAt: number): string {
-  return new Date((expiresAt - 1) * 1000).toISOString().slice(0, 10).replaceAll('-', '.');
 }
 
 /** No passport yet: what scanning one gives, in the passport flow's look, then the one action. */

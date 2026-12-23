@@ -19,6 +19,7 @@ import { Colors } from '@/constants/Colors';
 import { useTranslation } from '@/i18n';
 import type { VerifiedHandleBinding } from '@/scan/verifiedPageHandler';
 import type { ProfileRecord } from '@solidarity/shared';
+import { formatDate } from '@/i18n/dateFormat';
 
 /** What the signature covers, and what this phone found out about each claim. */
 export function PageChecksCard({
@@ -62,7 +63,7 @@ function ReboundNotice({ reboundAt }: { readonly reboundAt: number | null }): Re
     <ThemedText variant="caption" tone="secondary" className="w-full">
       {reboundAt === null
         ? t('verifiedPage.handleRebound.undated')
-        : t('verifiedPage.handleRebound', { date: new Date(reboundAt * 1_000).toLocaleDateString(i18n.language) })}
+        : t('verifiedPage.handleRebound', { date: formatDate(new Date(reboundAt * 1_000), i18n.language) })}
     </ThemedText>
   );
 }

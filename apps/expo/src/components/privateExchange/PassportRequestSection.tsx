@@ -19,6 +19,7 @@ import type { OutgoingPassportRequest } from '@/privateExchange/store';
 
 import { CredentialRequestSection } from './CredentialRequestSection';
 import { useOutgoingFor, usePrivateInboxSync } from './usePrivateExchange';
+import { formatDate, formatDateTime } from '@/i18n/dateFormat';
 
 export function PassportRequestSection({ record }: { readonly record: ProfileRecord }): ReactNode {
   const { t } = useTranslation();
@@ -74,7 +75,7 @@ function RequestStatus({
       <ThemedSurface variant="inset" padded>
         <ThemedText variant="bodySmall" tone="secondary">
           {request.exp > now
-            ? t('privateExchange.request.waiting', { date: new Date(request.exp * 1000).toLocaleDateString() })
+            ? t('privateExchange.request.waiting', { date: formatDate(new Date(request.exp * 1000)) })
             : t('privateExchange.request.expired')}
         </ThemedText>
       </ThemedSurface>
@@ -94,7 +95,7 @@ function RequestStatus({
         {t(`privateExchange.tier.${tierKey}`)}
       </ThemedText>
       <ThemedText variant="caption" tone="tertiary">
-        {t('privateExchange.answer.checkedAt', { time: new Date(answer.verifiedAt * 1000).toLocaleString() })}
+        {t('privateExchange.answer.checkedAt', { time: formatDateTime(new Date(answer.verifiedAt * 1000)) })}
       </ThemedText>
     </ThemedSurface>
   );

@@ -27,6 +27,7 @@ import {
   type ProProductState,
   type ProPurchaseOutcome,
 } from '@/pro/purchases';
+import { formatDate } from '@/i18n/dateFormat';
 
 type PriceState = { readonly kind: 'loading' } | ProProductState;
 
@@ -139,7 +140,7 @@ function ProPaywall() {
   const renewalLine =
     record && status === 'pro'
       ? t('pro.activeUntil', {
-          date: new Date(record.expiresAt).toLocaleDateString(),
+          date: formatDate(new Date(record.expiresAt)),
         })
       : null;
 

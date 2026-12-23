@@ -37,6 +37,7 @@ import {
   summarizeWitnessEvents,
 } from '@/witness/witness';
 import { socialTargetForClaim, type ProfileRecord, type SocialTarget, type WitnessSummary } from '@solidarity/shared';
+import { formatDate } from '@/i18n/dateFormat';
 
 type Check = 'checking' | 'found' | 'missing' | 'unreachable';
 type Load<T> = { readonly kind: 'loading' } | { readonly kind: 'ready'; readonly value: T } | { readonly kind: 'error' };
@@ -258,7 +259,7 @@ export function WitnessSection({
   return (
     <>
       {page?.reboundAt != null ? (
-        <CardNote text={t('witness.nameRebound', { name: page.name, date: new Date(page.reboundAt * 1000).toLocaleDateString() })} />
+        <CardNote text={t('witness.nameRebound', { name: page.name, date: formatDate(new Date(page.reboundAt * 1000)) })} />
       ) : null}
       {rows}
       {passports.kind === 'ready' && passports.value > 0 ? (

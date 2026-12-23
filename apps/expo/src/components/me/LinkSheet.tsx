@@ -33,6 +33,7 @@ import type { ProfileLink, SocialTarget } from '@solidarity/shared';
 import { detailsUrl, initialDraft } from './AddLinkSheet';
 import { linkRowText } from './PageParts';
 import type { LinkVerification } from './useLinkVerification';
+import { formatDateTime } from '@/i18n/dateFormat';
 
 export function useOpenLink(): (link: ProfileLink) => void {
   const { t } = useTranslation();
@@ -209,7 +210,7 @@ export function LinkVerificationSheet({
       <View className="border-b border-divider">
         <Fact label={t('linkSheet.method')} value={t(`linkSheet.method.${verification.method}`)} />
         {verification.checkedAt !== null ? (
-          <Fact label={t('linkSheet.checkedAt')} value={new Date(verification.checkedAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })} />
+          <Fact label={t('linkSheet.checkedAt')} value={formatDateTime(new Date(verification.checkedAt), i18n.language)} />
         ) : null}
       </View>
       <ThemedButton label={t('linkSheet.open')} size="lg" arrow fullWidth onPress={() => { openLink(link); }} />
