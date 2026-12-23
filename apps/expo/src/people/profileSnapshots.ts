@@ -47,7 +47,6 @@
  * policy).
  */
 import { create } from 'zustand';
-import { useShallow } from 'zustand/shallow';
 import { z } from 'zod';
 
 import { useRecentUpdatesStore } from '@/contacts/recentUpdates';
@@ -779,9 +778,3 @@ export function sortedProfileSnapshots(
   declared.sort((a, b) => (a.importedAt < b.importedAt ? 1 : a.importedAt > b.importedAt ? -1 : 0));
   return [...verified, ...declared];
 }
-
-/** `useShallow` is required: this selector derives a fresh array every
- * call, and Zustand v5's `useSyncExternalStore` snapshot caching would
- * otherwise treat that new reference as a state change on every render. */
-export const useSortedProfileSnapshots = (): readonly ProfileSnapshot[] =>
-  useProfileSnapshotStore(useShallow((s) => sortedProfileSnapshots(s.snapshots)));

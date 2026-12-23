@@ -136,22 +136,6 @@ export function fieldRowStyle(c: RowSurfaceColors): ViewStyle {
   };
 }
 
-/** `.blk` — the same surface at block-row density. */
-export function blockRowStyle(c: RowSurfaceColors): ViewStyle {
-  return {
-    minHeight: BLOCK_ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: ROW_RADIUS,
-    backgroundColor: c.cardBg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.divider,
-  };
-}
-
 /** `.f-ico` — round, brand-tinted icon tile. */
 export function iconTileStyle(surface: string): ViewStyle {
   return {

@@ -115,11 +115,6 @@ export function pageStatusBarStyle(appearance: Pick<PageAppearance, 'cover'>): '
   return appearance.cover !== undefined && COVER_ART[appearance.cover.art].dark === true ? 'light' : 'dark';
 }
 
-/** The Page's photo corner: round, or square with image corners. */
-export function avatarRadius(appearance: Pick<PageAppearance, 'avatarShape'>): number {
-  return appearance.avatarShape === 'square' ? Radius.xs : Radius.pill;
-}
-
 /** The optional main button under the bio. */
 export function PageMainButton({ onPress }: { readonly onPress?: () => void }): ReactNode {
   const theme = usePageTheme();

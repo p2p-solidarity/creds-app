@@ -10,18 +10,10 @@
  *   page     tab screens, settings, the Page editor, detail pages      680
  *   form     onboarding and one-field forms (name, handle entry)       560
  */
-import { useWindowDimensions } from 'react-native';
-
 export const ContentWidth = {
   page: 680,
   form: 560,
 } as const;
-
-/** The width a screen's content actually gets: the window, capped at `page`. */
-export function useContentWidth(): number {
-  const { width } = useWindowDimensions();
-  return Math.min(width, ContentWidth.page);
-}
 
 /** Bottom padding a tab's scroll view needs to clear the floating tab bar. */
 export const TAB_BAR_CLEARANCE = 112;

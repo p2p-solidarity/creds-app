@@ -249,39 +249,6 @@ export function PageBlockPreview({
   );
 }
 
-/**
- * Some items of a block on the Page's ground, without the section title — a
- * single link's card in its action sheet, at the size the block uses.
- */
-export function PageItemsPreview({
-  block,
-  items,
-  appearance,
-}: {
-  readonly block: PageBlock;
-  readonly items: readonly PreviewItem[];
-  readonly appearance: PageAppearance;
-}): ReactNode {
-  const palette = paletteFor(appearance);
-  const fontFamily = usePageFont(appearance);
-  const metrics = PREVIEW_METRICS.public;
-  return (
-    <PageGround appearance={appearance}>
-      <View style={{ padding: metrics.padX }}>
-        <PreviewBlockItems
-          block={block}
-          items={items}
-          palette={palette}
-          metrics={metrics}
-          textColor={palette.text}
-          fontFamily={fontFamily}
-          variant="public"
-        />
-      </View>
-    </PageGround>
-  );
-}
-
 /** The palette's ground: one stop is flat, Sky runs top to bottom as on creds.id. */
 export function PageGround({
   appearance,

@@ -35,6 +35,8 @@ const FULL_BLEED_ROUTES: ReadonlySet<string> = new Set([
   'me/page',
   'verify/index',
   'people/profile/[did]',
+  // Wide windows split it into a 390pt list and the person (peopleSplit.tsx); a phone is narrower than the column anyway.
+  'people/index',
 ]);
 
 /** Flows whose progress lives in the screen: a remount would send the user back

@@ -1,9 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
-
-import { CredsMark } from '@/components/brand/CredsMark';
 import { BrandIcon } from '@/components/icons/BrandIcon';
 import type { BrandIconName } from '@/components/icons/brandGlyphs';
-import { linkDisplay, linkSecondaryLabel } from '@/profile/linkPresentation';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { fadeUpIn } from '@/feedback/motion';
 import type { SFSymbol } from 'expo-symbols';
@@ -17,7 +13,6 @@ import { Colors } from '@/constants/Colors';
 import { Radius } from '@/constants/radius';
 import { appAlert } from '@/feedback/appAlert';
 import { useTranslation } from '@/i18n';
-import type { Contact, ProfileLink } from '@solidarity/shared';
 
 export interface PersonDetailContactRow {
   readonly id: string;
@@ -28,89 +23,6 @@ export interface PersonDetailContactRow {
   readonly label?: string;
   readonly value: string;
   readonly url: string;
-}
-
-/** Build only actionable rows from real fields on the received card. */
-export function buildContactRows(contact: Contact): readonly PersonDetailContactRow[] {
-  const rows: PersonDetailContactRow[] = [];
-  const phone = contact.businessCard.phone?.trim();
-  if (phone) {
-    rows.push({
-      id: 'phone',
-      icon: 'phone',
-      labelKey: 'personDetail.phone',
-      value: phone,
-      url: `tel:${phone}`,
-    });
-  }
-
-  const email = contact.businessCard.email?.trim();
-  if (email) {
-    rows.push({
-      id: 'email',
-      icon: 'envelope',
-      labelKey: 'personDetail.email',
-      value: email,
-      url: `mailto:${email}`,
-    });
-  }
-
-  for (const network of contact.businessCard.socialNetworks) {
-    const url = network.url?.trim();
-    if (!url || !isHttpUrl(url)) continue;
-    rows.push({
-      id: `social:${network.id}`,
-      brand: linkDisplay(network.platform, url).brand,
-      label: linkSecondaryLabel(network.platform, url) ?? '',
-      value: linkDisplay(network.platform, url).text,
-      url,
-    });
-  }
-  return rows.map((row, index) => ({ ...row, index }));
-}
-
-/** Rows for a Page's links — same row shape as a contact's social networks. */
-export function buildLinkRows(links: readonly ProfileLink[]): readonly PersonDetailContactRow[] {
-  return links
-    .filter((link) => isHttpUrl(link.url.trim()))
-    .map((link, index) => ({
-      id: `link:${String(index)}:${link.url}`,
-      brand: linkDisplay(link.label, link.url).brand,
-      label: linkSecondaryLabel(link.label, link.url) ?? '',
-      value: linkDisplay(link.label, link.url).text,
-      url: link.url,
-      index,
-    }));
-}
-
-/** The person's name card: hero gradient, ring mark in the corner, centred
- *  content. Shared by a contact, a saved Page and a declared Page so every
- *  person in People opens on the same card. */
-export function PersonHeroCard({
-  children,
-  style,
-}: {
-  readonly children: ReactNode;
-  readonly style?: StyleProp<ViewStyle>;
-}): ReactNode {
-  return (
-    <ThemedSurface variant="card" style={[{ overflow: 'hidden' }, style]}>
-      <LinearGradient
-        colors={[Colors.heroGradientStart, Colors.heroGradientEnd]}
-        locations={[0.36, 0.68]}
-        start={{ x: 0.35, y: 0.98 }}
-        end={{ x: 0.65, y: 0.02 }}
-        style={{ position: 'absolute', inset: 0 }}
-      />
-      {/* creds.id's name card signs its corner with the ring mark (web `.scard`). */}
-      <View pointerEvents="none" style={{ position: 'absolute', right: 14, bottom: 14, opacity: 0.5 }}>
-        <CredsMark size={22} />
-      </View>
-      <View className="items-center px-4 py-5" style={{ gap: 12 }}>
-        {children}
-      </View>
-    </ThemedSurface>
-  );
 }
 
 /** A card of tappable link rows (phone, email, social, Page links). */
@@ -179,38 +91,6 @@ export function PersonDetailContactRowView({
   );
 }
 
-export function StatusTag({ contact }: { readonly contact: Contact }): ReactNode {
-  const { t } = useTranslation();
-  switch (contact.verificationStatus) {
-    case 'Verified':
-      return (
-        <ChipBase
-          icon="checkmark.seal.fill"
-          iconColor={Colors.terminalGreen}
-          label={contact.exchangeTimestamp
-            ? t('personDetail.verifiedOn', { date: formatIsoDate(contact.exchangeTimestamp) })
-            : t('personDetail.verified')}
-        />
-      );
-    case 'Pending':
-      return <ChipBase icon="clock" iconColor={Colors.warningText} label={t('personDetail.pending')} />;
-    case 'Failed':
-      return <ChipBase icon="xmark.seal.fill" iconColor={Colors.destructive} label={t('personDetail.failed')} />;
-    case 'Unverified':
-      return <ChipBase icon="circle.dashed" iconColor={Colors.text3Strong} label={t('personDetail.unverified')} />;
-  }
-}
-
-export function ContextTag({ label }: { readonly label: string }): ReactNode {
-  return (
-    <ChipBase
-      icon="person.text.rectangle"
-      iconColor={Colors.text2}
-      label={label}
-    />
-  );
-}
-
 export function ChipBase({
   icon,
   iconColor,
@@ -256,18 +136,3 @@ function RowDivider(): ReactNode {
   );
 }
 
-function isHttpUrl(raw: string): boolean {
-  try {
-    const protocol = new URL(raw).protocol;
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-export function formatIsoDate(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${String(yyyy)}-${mm}-${dd}`;
-}
