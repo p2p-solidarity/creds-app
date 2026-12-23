@@ -8,7 +8,7 @@ import { Colors } from '@/constants/Colors';
 import { useTranslation } from '@/i18n';
 
 import { AvatarPickerSheet } from './AvatarPickerSheet';
-import { ProfileAvatar } from './ProfileHero';
+import { OwnAvatar } from './OwnAvatar';
 import type { AvatarEditorController } from './useAvatarEditor';
 
 export function AvatarEditor({
@@ -30,11 +30,7 @@ export function AvatarEditor({
           accessibilityRole="button"
           accessibilityLabel={t('meEdit.avatar.change')}
           style={{ width: 88, height: 88, alignItems: 'center', justifyContent: 'center' }}>
-          <ProfileAvatar
-            avatar={recordAvatar}
-            localAvatar={controller.localAvatar}
-            displayName={displayName}
-          />
+          <OwnAvatar avatar={recordAvatar} displayName={displayName} size={88} />
           <ThemedSurface
             variant="elevated"
             className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-pill">

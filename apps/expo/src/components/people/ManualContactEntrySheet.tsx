@@ -5,9 +5,9 @@
  * cryptographic signature, just user-entered fields.
  *
  * Wrapped in a slide-in RN `Modal` so it can be presented from the People
- * tab "Add Manually" menu without a router push. Mirror the Swift sheet
- * layout: 12pt mono-bold uppercase label + 44pt searchBg field, 16pt
- * horiz padding, "Cancel" / "Save" inline toolbar.
+ * tab "Add Manually" menu without a router push. 12pt bold label + 44pt
+ * input field (HANDOFF "Input background", white by day), 16pt horiz
+ * padding, "Cancel" / "Save" inline toolbar in the text-button colour.
  */
 import { useState, type ReactNode } from 'react';
 import {
@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalSheet, sheetTopInset } from '@/components/common/ModalSheet';
 import { Colors } from '@/constants/Colors';
-import { useContactStore } from '@/contacts/repository';
+import { isSavableEmail, useContactStore } from '@/contacts/repository';
 import { showError } from '@/feedback/appAlert';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -81,6 +81,10 @@ function ManualContactEntryContent({
     if (saving) return;
     if (trimmedName.length === 0) {
       setValidationMessage(t('contactManual.nameRequired'));
+      return;
+    }
+    if (!isSavableEmail(email)) {
+      setValidationMessage(t('contactForm.emailInvalid'));
       return;
     }
     const now = new Date();
@@ -145,7 +149,7 @@ function ManualContactEntryContent({
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.pageBg }}>
+    <View className="bg-pageBg" style={{ flex: 1 }}>
       <View style={{ paddingTop: sheetTopInset(insets.top) }}>
         <Toolbar
           onCancel={onClose}
@@ -249,7 +253,7 @@ function Toolbar({
         disabled={saving}
         hitSlop={8}
       >
-        <Text className="text-text1" style={{ fontSize: 16 }}>
+        <Text className="text-primaryBlue" style={{ fontSize: 16 }}>
           {t('common.cancel')}
         </Text>
       </Pressable>
@@ -260,11 +264,8 @@ function Toolbar({
 
       <Pressable accessibilityRole="button" onPress={onSave} disabled={!canSave} hitSlop={8}>
         <Text
-          style={{
-            fontSize: 16,
-            color: canSave ? Colors.text1 : Colors.text3,
-            fontWeight: '600',
-          }}>
+          className={canSave ? 'text-primaryBlue' : 'text-text3'}
+          style={{ fontSize: 16, fontWeight: '600' }}>
           {saving ? t('contactForm.saving') : t('common.save')}
         </Text>
       </Pressable>
@@ -273,7 +274,7 @@ function Toolbar({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Field row — 12pt mono-bold uppercase label + 44pt searchBg field
+// Field row — 12pt bold label + 44pt input field
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface FieldRowProps {
@@ -299,12 +300,11 @@ function FieldRow({
         {label}
       </Text>
       <View
-        className="rounded-field bg-searchBg"
+        className="rounded-field border-divider bg-cardBg"
         style={{
           height: 44,
           paddingHorizontal: 12,
-          borderWidth: 0.5,
-          borderColor: Colors.divider,
+          borderWidth: 1,
           justifyContent: 'center',
         }}>
         <TextInput

@@ -20,15 +20,28 @@
  * `ContentWidth.page` (forms at `ContentWidth.form`) on the page background,
  * so a 1032pt window doesn't stretch inputs and rows edge to edge. On a phone
  * the window is narrower than the cap and the column is the whole window.
- * Camera screens stay full-bleed.
+ * Camera screens stay full-bleed, and so do the tabs that paint their own
+ * ground to the edges (the Page, Present).
  */
 import { Fragment, type ReactElement } from 'react';
 import { useColorScheme, View } from 'react-native';
 
 import { ContentWidth } from '@/constants/layout';
 
-/** Camera viewfinders fill the window. */
-const FULL_BLEED_ROUTES: ReadonlySet<string> = new Set(['scan/index', 'passport/index']);
+/** Camera viewfinders and self-painted grounds fill the window. */
+const FULL_BLEED_ROUTES: ReadonlySet<string> = new Set([
+  'scan/index',
+  'me/index',
+  'me/page',
+  'verify/index',
+  'people/profile/[did]',
+  // Wide windows split it into a 390pt list and the person (peopleSplit.tsx); a phone is narrower than the column anyway.
+  'people/index',
+]);
+
+/** Flows whose progress lives in the screen: a remount would send the user back
+ *  to the first step (or drop a chip read), so they repaint by reading the scheme. */
+const KEEP_STATE_ROUTES: ReadonlySet<string> = new Set(['passport/index']);
 
 /** One-field flows read better narrower than the page column. */
 const FORM_ROUTES: ReadonlySet<string> = new Set([
@@ -66,6 +79,7 @@ export function themeRefreshLayout({
 }): ReactElement {
   // A `(group)` route is a nested navigator; remounting it would reset its state.
   if (route.name.startsWith('(')) return children;
+  if (KEEP_STATE_ROUTES.has(route.name)) return children;
   if (FULL_BLEED_ROUTES.has(route.name)) return <ThemeRemount>{children}</ThemeRemount>;
   const maxWidth = FORM_ROUTES.has(route.name) ? ContentWidth.form : ContentWidth.page;
   return (

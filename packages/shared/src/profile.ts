@@ -25,6 +25,14 @@
  */
 import { z } from 'zod';
 
+import {
+  MAX_PAGE_BUTTON_TITLE_LENGTH,
+  PAGE_BACKGROUNDS,
+  PAGE_COVER_ART,
+  PAGE_FONT_VALUES,
+  PAGE_PALETTES,
+  PAGE_TEMPLATES,
+} from './pageStyle';
 import { err, ok, type Result } from './types/result';
 
 export const PROFILE_VERSION = 1;
@@ -155,15 +163,30 @@ export type PublicPageBlock = z.infer<typeof publicPageBlockSchema>;
 
 export const publicPageAppearanceSchema = z
   .object({
-    template: z.enum(['cream', 'ink', 'journal', 'gradient', 'night', 'mint', 'sun', 'minimal']),
-    font: z.enum(['sans', 'serif', 'rounded', 'mincho', 'mono']),
-    background: z.enum(['cream', 'white', 'mint', 'rose', 'ink']),
+    template: z.enum(PAGE_TEMPLATES),
+    // 3.6.0 adds kai / heavy / classic; see pageStyle.ts for how old values show.
+    font: z.enum(PAGE_FONT_VALUES),
+    background: z.enum(PAGE_BACKGROUNDS),
     customBackground: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable(),
     showBrand: z.boolean(),
     footerText: z.string().max(40),
     // Opt-in: list the owner's `nostr:npub` binding on the Page. Omitted when off
     // so Pages that never turn it on sign byte-identical to pre-3.3.0 ones.
     showNostr: z.literal(true).optional(),
+    // 3.6.0, each omitted unless used (pageStyle.ts): an older App rejects any of them.
+    palette: z.enum(PAGE_PALETTES).optional(),
+    cover: z.object({ art: z.enum(PAGE_COVER_ART) }).strict().optional(),
+    avatarShape: z.literal('square').optional(),
+    button: z
+      .object({
+        title: z.string().min(1).max(MAX_PAGE_BUTTON_TITLE_LENGTH),
+        url: z.string().refine(isRenderableLinkUrl, {
+          error: 'must be an http:// or https:// URL with no leading/trailing whitespace',
+        }),
+      })
+      .strict()
+      .optional(),
+    icons: z.literal('mono').optional(),
   })
   .strict();
 export type PublicPageAppearance = z.infer<typeof publicPageAppearanceSchema>;

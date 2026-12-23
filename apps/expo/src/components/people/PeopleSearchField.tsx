@@ -1,8 +1,4 @@
-/**
- * PeopleSearchField.
- * `magnifyingglass` (14pt) + TextField "Search" placeholder, 0.5pt
- * textPrimary border, 2pt corner radius.
- */
+/** Contacts search: 6pt field on the search fill, no border. */
 import { TextInput } from 'react-native';
 
 import { SfIcon } from '@/components/icons/SfIcon';
@@ -22,13 +18,16 @@ export function PeopleSearchField({
   return (
     <ThemedSurface
       variant="inset"
-      className="flex-row items-center gap-2 px-3"
+      className="flex-row items-center px-4"
       style={{
-        minHeight: 44,
-        borderRadius: Radius.field,
+        minHeight: 46,
+        gap: 12,
+        borderWidth: 0,
+        borderRadius: Radius.button,
+        backgroundColor: Colors.searchBg,
       }}
     >
-      <SfIcon name="magnifyingglass" size={14} color={Colors.text2} />
+      <SfIcon name="magnifyingglass" size={17} color={Colors.text2} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -37,7 +36,7 @@ export function PeopleSearchField({
         placeholder={t('peopleList.search')}
         placeholderTextColor={Colors.text2}
         accessibilityLabel={t('peopleList.search')}
-        className="text-text1 flex-1 text-[14px]"
+        className="text-text1 flex-1 text-[16px]"
         style={{ padding: 0 }}
       />
     </ThemedSurface>

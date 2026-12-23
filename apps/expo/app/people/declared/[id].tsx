@@ -14,82 +14,49 @@
  * the screen must never suggest otherwise. A missing snapshot (bad/stale
  * deep link) renders an honest not-found state rather than a blank screen.
  */
-import { useLocalSearchParams } from 'expo-router';
-import { useMemo, type ReactNode } from 'react';
+import { useDetailParams } from '@/components/people/peopleSplit';
+import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PressableScale } from '@/components/common/PressableScale';
 import { BrandIcon } from '@/components/icons/BrandIcon';
 import { SfIcon } from '@/components/icons/SfIcon';
-import {
-  ChipBase,
-  PersonHeroCard,
-  PersonLinksCard,
-  buildLinkRows,
-} from '@/components/people/personDetailSupport';
-import { snapshotDisplayName } from '@/people/person';
+import { PersonHeader, PersonIdentity, PersonLinkRows, PersonSection, PersonTopBar } from '@/components/people/PersonLayout';
 import { ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
-import { fadeUpIn } from '@/feedback/motion';
 import { useTranslation } from '@/i18n';
-import { safeBack } from '@/navigation/safeBack';
+import { snapshotDisplayName } from '@/people/person';
 import { useDeclaredSnapshot } from '@/people/profileSnapshots';
 import { linkDisplay } from '@/profile/linkPresentation';
 
 export default function DeclaredPageDetailScreen(): ReactNode {
   const { t } = useTranslation();
-  const reduceMotion = useReducedMotion();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id } = useDetailParams<{ id: string }>();
   const snapshot = useDeclaredSnapshot(id);
   const insets = useSafeAreaInsets();
-  const linkRows = useMemo(
-    () => (snapshot ? buildLinkRows([{ label: '', url: snapshot.sourceUrl }, ...snapshot.links]) : []),
-    [snapshot],
-  );
 
-  // Same chrome and card as the contact / saved Page detail: a declared Page
-  // is a person in People too — only its chip says it is unverified.
   return (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top }}>
-      <View className="flex-row items-center px-3" style={{ height: 56 }}>
-        <PressableScale
-          onPress={() => { safeBack(); }}
-          accessibilityRole="button"
-          accessibilityLabel={t('personDetail.back')}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <SfIcon name="chevron.left" size={24} color={Colors.text1} />
-        </PressableScale>
-      </View>
-
+      <PersonTopBar onMore={null} />
       {snapshot ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 16 }}>
-          <Animated.View entering={fadeUpIn(0, reduceMotion)}>
-            <PersonHeroCard>
-              <View
-                className="items-center justify-center rounded-full bg-searchBg"
-                style={{ width: 88, height: 88 }}
-              >
-                <BrandIcon name={linkDisplay('', snapshot.sourceUrl).brand} size={36} color={Colors.text2} />
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+          <PersonHeader>
+            <PersonIdentity
+              avatar={
+                <View className="items-center justify-center rounded-full bg-searchBg" style={{ width: 92, height: 92 }}>
+                  <BrandIcon name={linkDisplay('', snapshot.sourceUrl).brand} size={36} color={Colors.text2} />
+                </View>
+              }
+              name={snapshotDisplayName(snapshot)}
+              lines={[t('declaredPage.badge')]}
+            />
+            <ThemedText variant="bodySmall" tone="secondary">{t('declaredPage.disclaimer')}</ThemedText>
+            <PersonSection title={t('mePage.accounts')}>
+              <View className="border-b border-divider">
+                <PersonLinkRows links={[{ label: '', url: snapshot.sourceUrl }, ...snapshot.links]} />
               </View>
-              <ThemedText variant="headlineMedium" numberOfLines={2} style={{ textAlign: 'center' }}>
-                {snapshotDisplayName(snapshot)}
-              </ThemedText>
-              <ChipBase icon="questionmark.circle" iconColor={Colors.text2} label={t('declaredPage.badge')} />
-            </PersonHeroCard>
-          </Animated.View>
-
-          <Animated.View entering={fadeUpIn(1, reduceMotion)}>
-            <ThemedText variant="bodySmall" tone="secondary">
-              {t('declaredPage.disclaimer')}
-            </ThemedText>
-          </Animated.View>
-
-          <Animated.View entering={fadeUpIn(2, reduceMotion)}>
-            <PersonLinksCard rows={linkRows} />
-          </Animated.View>
+            </PersonSection>
+          </PersonHeader>
         </ScrollView>
       ) : (
         <View className="flex-1 items-center justify-center gap-2 px-8">

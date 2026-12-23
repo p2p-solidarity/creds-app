@@ -5,18 +5,26 @@
  */
 import type { PassportChipState } from '@solidarity/shared';
 
+import { create } from 'zustand';
+
 import { getMmkv } from '@/storage/mmkv';
 
 import { readStoredStatement } from './statementStore';
 
 import {
   derivePassportName,
+  mrzDate,
+  sanitizeMRZ,
   derivePassportPublicSignals,
   type PassportChipSnapshot,
   type PassportMRZDraft,
 } from './pipeline';
 
 const STORE_KEY = 'passport:private:v1';
+
+/** Counts writes, so a screen showing the record redraws when a scan saves or a removal forgets it. */
+export const usePrivateClaimsRevision = create<{ readonly revision: number }>(() => ({ revision: 0 }));
+const touched = (): void => { usePrivateClaimsRevision.setState((now) => ({ revision: now.revision + 1 })); };
 
 export interface PassportPrivateClaims {
   readonly credentialId: string;
@@ -28,6 +36,10 @@ export interface PassportPrivateClaims {
   readonly readAt: number;
   /** End of the passport's expiry day (unix s). Absent on records saved before 2.0.3. */
   readonly expiresAt?: number;
+  /** When the holder turns 18 (unix s, UTC midnight); not the birth date itself. Absent before 2.0.4. */
+  readonly adultFrom?: number;
+  /** DG1 sex field. Absent before 2.0.4 or when the chip says `<` (unspecified). */
+  readonly sex?: 'F' | 'M' | 'X';
 }
 
 export function readPassportPrivateClaims(): PassportPrivateClaims | null {
@@ -42,6 +54,7 @@ export function readPassportPrivateClaims(): PassportPrivateClaims | null {
 export function writePassportPrivateClaims(claims: PassportPrivateClaims): void {
   try {
     getMmkv().set(STORE_KEY, JSON.stringify(claims));
+    touched();
   } catch {
     // Not persisted: private presentation stays unavailable until a rescan.
   }
@@ -54,6 +67,7 @@ export function forgetPassportPrivateClaims(credentialId?: string): void {
   if (credentialId !== undefined && stored.credentialId !== credentialId) return;
   try {
     getMmkv().remove(STORE_KEY);
+    touched();
   } catch {
     // MMKV not ready: nothing was readable either.
   }
@@ -76,6 +90,9 @@ export function recordPassportPrivateClaims(args: {
     currentDateYyMmDd: args.now.toISOString().slice(2, 10).replaceAll('-', ''),
   });
   const name = derivePassportName(chip.dg1MRZData);
+  const dg1 = dg1Fields(chip.dg1MRZData);
+  // The chip's date wins; a DG1 without one (the simulated chip's filler) falls back to the MRZ the user scanned.
+  const birth = (dg1 === null ? null : mrzDate(dg1.birth, 'birth', args.now)) ?? mrzDate(args.draft.dateOfBirth, 'birth', args.now);
   writePassportPrivateClaims({
     credentialId: args.credentialId,
     ...(name === null ? {} : { name }),
@@ -83,7 +100,22 @@ export function recordPassportPrivateClaims(args: {
     chip: args.chipVerified ? 'passiveAuth' : chip.isSimulated ? 'simulated' : 'unverified',
     readAt: Math.floor(chip.readAt.getTime() / 1000),
     ...(args.expiry === null ? {} : { expiresAt: Math.floor((args.expiry.getTime() + DAY_MS) / 1000) }),
+    ...(birth === null ? {} : { adultFrom: Math.floor(Date.UTC(birth.getUTCFullYear() + 18, birth.getUTCMonth(), birth.getUTCDate()) / 1000) }),
+    ...(dg1?.sex === undefined ? {} : { sex: dg1.sex }),
   });
+}
+
+/** TD3 line 2: birth date at 13–18, sex at 20 (0-based in the 88-char MRZ: 57–62, 64). */
+function dg1Fields(raw: string): { readonly birth: string; readonly sex?: 'F' | 'M' | 'X' } | null {
+  const mrz = sanitizeMRZ(raw);
+  if (mrz.length < 88) return null;
+  const sex = mrz.charAt(64);
+  return { birth: mrz.slice(57, 63), ...(sex === 'F' || sex === 'M' || sex === 'X' ? { sex } : {}) };
+}
+
+/** Over 18 at `nowSeconds`, or null when this record predates 2.0.4 (rescan to answer). */
+export function isAdultAt(claims: PassportPrivateClaims, nowSeconds: number): boolean | null {
+  return claims.adultFrom === undefined ? null : nowSeconds >= claims.adultFrom;
 }
 
 const DAY_MS = 86_400_000;

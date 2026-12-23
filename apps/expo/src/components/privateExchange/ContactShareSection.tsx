@@ -5,15 +5,12 @@
  */
 import type { ProfileRecord } from '@solidarity/shared';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
-import { ModalSheet } from '@/components/common/ModalSheet';
-import { FieldRow } from '@/components/people/EditContactSheet';
 import { PersonLinksCard, type PersonDetailContactRow } from '@/components/people/personDetailSupport';
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
+import { ThemedButton, ThemedSurface, ThemedSwitch, ThemedText } from '@/components/themed';
+import { Radius } from '@/constants/radius';
+import { useThemeColors } from '@/constants/useThemeColors';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -23,49 +20,29 @@ import { recipientHexOf } from '@/privateExchange/send';
 import type { ReceivedContactShare } from '@/privateExchange/store';
 
 import { useContactSentAt, useContactShareDraft, useContactShareFrom } from './usePrivateExchange';
+import { formatDate } from '@/i18n/dateFormat';
+import { formatPhone } from '@/people/formatPhone';
 
-export function ContactShareSection({ record }: { readonly record: ProfileRecord }): ReactNode {
+export function ContactShareSection({ record, onSent }: { readonly record: ProfileRecord; readonly onSent: () => void }): ReactNode {
   const { t } = useTranslation();
   const share = useContactShareFrom(record.did);
-  const sentAt = useContactSentAt(record.did);
-  const [sharing, setSharing] = useState(false);
   const reachable = recipientHexOf(record) !== null;
-
   return (
-    <View style={{ gap: 8 }}>
-      <ThemedText variant="caption" tone="tertiary">{t('privateExchange.contact.sectionTitle')}</ThemedText>
+    <>
       {share === undefined ? null : <ReceivedShareCard share={share} />}
-      {reachable ? (
-        <>
-          <ThemedButton
-            fullWidth
-            variant="secondary"
-            icon="lock"
-            label={t('privateExchange.contact.button')}
-            onPress={() => { setSharing(true); }}
-          />
-          {sentAt === undefined ? null : (
-            <ThemedText variant="caption" tone="tertiary">
-              {t('privateExchange.contact.sentAt', { date: new Date(sentAt * 1000).toLocaleDateString() })}
-            </ThemedText>
-          )}
-        </>
-      ) : (
-        <ThemedText variant="bodySmall" tone="tertiary">
+      {reachable ? <ShareForm record={record} onSent={onSent} /> : (
+        <ThemedText variant="bodyMedium" tone="secondary">
           {t('privateExchange.contact.notOnNostr', { name: record.displayName })}
         </ThemedText>
       )}
-      <ModalSheet visible={sharing} presentationStyle="formSheet" onRequestClose={() => { setSharing(false); }}>
-        <ShareForm record={record} onClose={() => { setSharing(false); }} />
-      </ModalSheet>
-    </View>
+    </>
   );
 }
 
 export function contactRows(share: ReceivedContactShare): readonly PersonDetailContactRow[] {
   const rows: PersonDetailContactRow[] = [];
   if (share.phone !== undefined) {
-    rows.push({ id: 'phone', icon: 'phone', labelKey: 'personDetail.phone', value: share.phone, url: `tel:${share.phone}` });
+    rows.push({ id: 'phone', icon: 'phone', labelKey: 'personDetail.phone', value: formatPhone(share.phone), url: `tel:${share.phone}` });
   }
   if (share.email !== undefined) {
     rows.push({ id: 'email', icon: 'envelope', labelKey: 'personDetail.email', value: share.email, url: `mailto:${share.email}` });
@@ -120,7 +97,7 @@ function ReceivedShareCard({ share }: { readonly share: ReceivedContactShare }):
       <ThemedText variant="label" tone="secondary">
         {t('privateExchange.contact.receivedTitle', {
           name: share.senderName,
-          date: new Date(share.sharedAt * 1000).toLocaleDateString(),
+          date: formatDate(new Date(share.sharedAt * 1000)),
         })}
       </ThemedText>
       <SharedFields share={share} />
@@ -129,26 +106,28 @@ function ReceivedShareCard({ share }: { readonly share: ReceivedContactShare }):
   );
 }
 
-function ShareForm({ record, onClose }: { readonly record: ProfileRecord; readonly onClose: () => void }): ReactNode {
-  const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+/** Each detail is sent only while its switch is on. */
+function ShareForm({ record, onSent }: { readonly record: ProfileRecord; readonly onSent: () => void }): ReactNode {
+  const { t, i18n } = useTranslation();
   const draft = useContactShareDraft();
-  const [phone, setPhone] = useState(draft?.phone ?? '');
-  const [email, setEmail] = useState(draft?.email ?? '');
-  const [note, setNote] = useState(draft?.note ?? '');
+  const sentAt = useContactSentAt(record.did);
+  const [phone, setPhone] = useState<Detail>(() => ({ on: Boolean(draft?.phone), text: draft?.phone ?? '' }));
+  const [email, setEmail] = useState<Detail>(() => ({ on: Boolean(draft?.email), text: draft?.email ?? '' }));
+  const [note, setNote] = useState<Detail>({ on: false, text: '' });
   const [sending, setSending] = useState(false);
-  // Inline, not a toast: the toast overlay renders under this native sheet.
+  // Inline, not a toast: it belongs to the button the user just pressed.
   const [failure, setFailure] = useState<string | null>(null);
-  const empty = phone.trim() === '' && email.trim() === '' && note.trim() === '';
+  const sent = (detail: Detail): string => (detail.on ? detail.text : '');
+  const empty = [phone, email, note].every((detail) => sent(detail).trim() === '');
 
   const onSend = (): void => {
     setSending(true);
     setFailure(null);
-    void shareContactDetails(record, { phone, email, note })
+    void shareContactDetails(record, { phone: sent(phone), email: sent(email), note: sent(note) })
       .then((result) => {
         if (result.ok) {
           pushToast(t('privateExchange.request.sent'), 'success');
-          onClose();
+          onSent();
         } else {
           setFailure(t(`privateExchange.error.${result.error}`));
         }
@@ -157,55 +136,72 @@ function ShareForm({ record, onClose }: { readonly record: ProfileRecord; readon
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.pageBg }}>
-      <KeyboardAwareScrollView
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={16}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: insets.bottom + 32 }}
-      >
-        <View style={{ rowGap: 20 }}>
-          <View style={{ gap: 6 }}>
-            <ThemedText variant="titleLarge">{t('privateExchange.contact.title', { name: record.displayName })}</ThemedText>
-            <ThemedText variant="bodyMedium" tone="secondary">{t('privateExchange.contact.body')}</ThemedText>
-          </View>
-          <FieldRow
-            label={t('personDetail.phone')}
-            placeholder={t('pageLocalDetails.optional')}
-            value={phone}
-            onChange={setPhone}
-            keyboardType="phone-pad"
-            autoCapitalize="none"
-          />
-          <FieldRow
-            label={t('personDetail.email')}
-            placeholder={t('pageLocalDetails.optional')}
-            value={email}
-            onChange={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-          <FieldRow
-            label={t('personDetail.noteLabel')}
-            placeholder={t('pageLocalDetails.optional')}
-            value={note}
-            onChange={setNote}
-            autoCapitalize="sentences"
-            multiline
-          />
-          <ThemedText variant="bodySmall" tone="tertiary">{t('privateExchange.privacyNote')}</ThemedText>
-          {failure === null ? null : (
-            <ThemedText variant="bodySmall" tone="error" accessibilityLiveRegion="polite">{failure}</ThemedText>
-          )}
-          <ThemedButton
-            fullWidth
-            icon="faceid"
-            label={t('privateExchange.consent.share')}
-            loading={sending}
-            disabled={empty || sending}
-            onPress={onSend}
-          />
-        </View>
-      </KeyboardAwareScrollView>
+    <View style={{ gap: 18 }}>
+      <View>
+        <DetailRow label={t('personDetail.phone')} detail={phone} onChange={setPhone} keyboardType="phone-pad" />
+        <DetailRow label={t('personDetail.email')} detail={email} onChange={setEmail} keyboardType="email-address" />
+        <DetailRow label={t('personDetail.noteLabel')} detail={note} onChange={setNote} multiline />
+      </View>
+      {sentAt === undefined ? null : (
+        <ThemedText variant="bodySmall" tone="secondary">
+          {t('privateExchange.contact.sentAt', { date: formatDate(new Date(sentAt * 1000), i18n.language) })}
+        </ThemedText>
+      )}
+      {failure === null ? null : (
+        <ThemedText variant="bodySmall" tone="error" accessibilityLiveRegion="polite">{failure}</ThemedText>
+      )}
+      <ThemedButton
+        size="lg"
+        fullWidth
+        arrow
+        label={t('privateExchange.contact.sendTo', { name: record.displayName })}
+        loading={sending}
+        disabled={empty || sending}
+        onPress={onSend}
+      />
+    </View>
+  );
+}
+
+interface Detail {
+  readonly on: boolean;
+  readonly text: string;
+}
+
+function DetailRow({
+  label,
+  detail,
+  onChange,
+  keyboardType,
+  multiline = false,
+}: {
+  readonly label: string;
+  readonly detail: Detail;
+  readonly onChange: (next: Detail) => void;
+  readonly keyboardType?: KeyboardTypeOptions;
+  readonly multiline?: boolean;
+}): ReactNode {
+  const c = useThemeColors();
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: c.divider, paddingVertical: 8 }}>
+      <View className="flex-row items-center" style={{ minHeight: 44, gap: 16 }}>
+        <ThemedText variant="bodyMedium" style={{ flex: 1, fontSize: 16 }}>{label}</ThemedText>
+        <ThemedSwitch value={detail.on} onValueChange={(on) => { onChange({ ...detail, on }); }} accessibilityLabel={label} />
+      </View>
+      {detail.on ? (
+        <TextInput
+          value={detail.text}
+          onChangeText={(text) => { onChange({ ...detail, text }); }}
+          accessibilityLabel={label}
+          autoFocus={detail.text === ''}
+          keyboardType={keyboardType}
+          autoCapitalize={multiline ? 'sentences' : 'none'}
+          autoCorrect={multiline}
+          multiline={multiline}
+          className="bg-cardBg text-text1 border border-divider"
+          style={{ minHeight: 48, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 12, borderRadius: Radius.field, fontSize: 16 }}
+        />
+      ) : null}
     </View>
   );
 }

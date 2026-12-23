@@ -8,7 +8,7 @@
  *
  * Two shapes, one queue (mirrors `confirmDialog`'s zustand-queue + Modal):
  *   • `appAlert({ title, message?, buttons? })` — info / multi-button, a
- *     centered elevated card. Drop-in for the common `Alert.alert` calls.
+ *     bottom panel. Drop-in for the common `Alert.alert` calls.
  *   • `showError({ context, message, error?, code? })` — a bottom sheet that
  *     ABSORBS the error: shows a friendly summary, a collapsible technical
  *     trace, and a primary "Send report" action that emails the trace to
@@ -22,15 +22,7 @@
  */
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, {
-  FadeIn,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { create } from 'zustand';
 
 import { PressableScale } from '@/components/common/PressableScale';
@@ -39,8 +31,8 @@ import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
 import type { ButtonVariant } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { FeedbackSheet } from '@/feedback/FeedbackSheet';
 import { haptic } from '@/feedback/haptics';
-import { DURATION, EASE_OUT, TIMING, zoomFadeIn } from '@/feedback/motion';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import {
@@ -86,9 +78,6 @@ interface AlertStore {
 }
 
 let nextId = 1;
-
-/** Absorbs taps on the card so they don't bubble to the dismiss backdrop. */
-const absorbPress = (): void => undefined;
 
 const useAlertStore = create<AlertStore>((set, get) => ({
   queue: [],
@@ -141,79 +130,50 @@ export function showError(opts: ShowErrorOptions): void {
 
 function variantFor(style: AlertButtonStyle | undefined, index: number): ButtonVariant {
   if (style === 'destructive') return 'destructive';
-  if (style === 'cancel') return 'secondary';
-  // First default button reads as the primary action.
+  // First button reads as the primary action.
   return index === 0 ? 'primary' : 'secondary';
 }
 
-/** Sheet travel on entrance — dropped under Reduce Motion (fade stays). */
-const SHEET_RISE_PX = 24;
-
 function InfoCard({ req, onDone }: { readonly req: AlertRequest; readonly onDone: () => void }): ReactNode {
   const { t } = useTranslation();
-  const reduceMotion = useReducedMotion();
-  const buttons: readonly AppAlertButton[] = req.buttons.length > 0
-    ? req.buttons
-    : [{ label: t('alert.ok'), style: 'default' }];
+  // The cancel button is the sheet's text action. A notice with no buttons has
+  // only that action, reading OK.
+  const cancel = req.buttons.find((b) => b.style === 'cancel');
+  const buttons = req.buttons.filter((b) => b !== cancel);
+  const leave = () => { cancel?.onPress?.(); onDone(); };
   return (
-    <View style={styles.centerRoot}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Dismiss" />
-      {/* Dialog arrives from 0.97 + opacity (never from scale 0); Reduce
-          Motion keeps only the fade. */}
-      <Animated.View
-        style={styles.cardWrap}
-        entering={
-          reduceMotion
-            ? FadeIn.duration(DURATION.enter).easing(EASE_OUT)
-            : zoomFadeIn(DURATION.enter)
-        }>
-        <Pressable onPress={absorbPress}>
-          <ThemedSurface variant="elevated" padded>
-            <ThemedText variant="titleMedium" style={styles.title}>
-              {req.title}
-            </ThemedText>
-            {req.message ? (
-              <ThemedText variant="bodyMedium" tone="secondary" style={styles.message}>
-                {req.message}
-              </ThemedText>
-            ) : null}
-            <View style={styles.infoActions}>
-              {buttons.map((b, i) => (
-                <ThemedButton
-                  key={`${b.label}-${String(i)}`}
-                  label={b.label}
-                  variant={variantFor(b.style, i)}
-                  fullWidth
-                  onPress={() => { b.onPress?.(); onDone(); }}
-                />
-              ))}
-            </View>
-          </ThemedSurface>
-        </Pressable>
-      </Animated.View>
-    </View>
+    <FeedbackSheet
+      title={req.title}
+      action={{ label: cancel?.label ?? t(buttons.length > 0 ? 'common.close' : 'alert.ok'), onPress: leave }}
+      onDismiss={leave}>
+      {req.message ? (
+        <ThemedText variant="bodyMedium" tone="secondary">
+          {req.message}
+        </ThemedText>
+      ) : null}
+      {buttons.length > 0 ? (
+        <View style={styles.actions}>
+          {buttons.map((b, i) => (
+            <ThemedButton
+              key={`${b.label}-${String(i)}`}
+              label={b.label}
+              variant={variantFor(b.style, i)}
+              fullWidth
+              onPress={() => { b.onPress?.(); onDone(); }}
+            />
+          ))}
+        </View>
+      ) : null}
+    </FeedbackSheet>
   );
 }
 
 function ErrorSheet({ req, onDone }: { readonly req: ErrorRequest; readonly onDone: () => void }): ReactNode {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const [showDetail, setShowDetail] = useState(false);
   const [sending, setSending] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const translateY = useSharedValue(reduceMotion ? 0 : SHEET_RISE_PX);
-  const opacity = useSharedValue(0);
 
-  useEffect(() => {
-    haptic('warning');
-    translateY.value = withTiming(0, TIMING.enter);
-    opacity.value = withTiming(1, TIMING.enter);
-  }, [opacity, translateY]);
-
-  const animStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
-  }));
+  useEffect(() => { haptic('warning'); }, []);
 
   const onSend = async () => {
     setSending(true);
@@ -237,69 +197,60 @@ function ErrorSheet({ req, onDone }: { readonly req: ErrorRequest; readonly onDo
   const r = req.report;
 
   return (
-    <View style={styles.sheetRoot}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Dismiss" />
-      <Animated.View style={[animStyle, styles.sheetWrap, { paddingBottom: 16 + insets.bottom }]}>
-        <ThemedSurface variant="elevated" padded>
-          <View style={styles.sheetHeader}>
-            <SfIcon name="xmark.circle.fill" size={26} color={Colors.destructive} />
-            <View style={styles.sheetHeaderText}>
-              <ThemedText variant="titleMedium">{req.title ?? t('error.report.title')}</ThemedText>
-              <ThemedText variant="bodyMedium" tone="secondary" style={styles.sheetSummary}>
-                {r.summary}
-              </ThemedText>
-            </View>
-          </View>
+    <FeedbackSheet
+      title={req.title ?? t('error.report.title')}
+      action={{ label: t('error.report.dismiss'), onPress: onDone }}
+      onDismiss={onDone}>
+      <ThemedText variant="bodyMedium" tone="secondary">
+        {r.summary}
+      </ThemedText>
 
-          <PressableScale
-            onPress={() => { setShowDetail((v) => !v); }}
-            haptic="selection"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showDetail }}
-            containerStyle={styles.detailToggleWrap}
-            style={styles.detailToggle}
-          >
-            <SfIcon
-              name={showDetail ? 'chevron.down' : 'chevron.right'}
-              size={12}
-              color={Colors.text3}
-            />
-            <ThemedText variant="caption" tone="secondary">
-              {showDetail ? t('error.report.hideDetails') : t('error.report.showDetails')}
+      <PressableScale
+        onPress={() => { setShowDetail((v) => !v); }}
+        haptic="selection"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showDetail }}
+        containerStyle={styles.detailToggleWrap}
+        style={styles.detailToggle}
+      >
+        <SfIcon
+          name={showDetail ? 'chevron.down' : 'chevron.right'}
+          size={12}
+          color={Colors.text3}
+        />
+        <ThemedText variant="caption" tone="secondary">
+          {showDetail ? t('error.report.hideDetails') : t('error.report.showDetails')}
+        </ThemedText>
+      </PressableScale>
+
+      {showDetail ? (
+        <ThemedSurface variant="inset" style={styles.detailBox}>
+          <ScrollView style={styles.detailScroll} nestedScrollEnabled>
+            <ThemedText variant="caption" tone="secondary" style={styles.detailText}>
+              {r.code ? `${r.code}\n` : ''}
+              {r.detail || '(no further detail)'}
             </ThemedText>
-          </PressableScale>
-
-          {showDetail ? (
-            <ThemedSurface variant="inset" style={styles.detailBox}>
-              <ScrollView style={styles.detailScroll} nestedScrollEnabled>
-                <ThemedText variant="caption" tone="secondary" style={styles.detailText}>
-                  {r.code ? `${r.code}\n` : ''}
-                  {r.detail || '(no further detail)'}
-                </ThemedText>
-              </ScrollView>
-            </ThemedSurface>
-          ) : null}
-
-          <View style={styles.sheetActions}>
-            <ThemedButton
-              label={sending ? t('error.report.opening') : t('error.report.sendReport')}
-              variant="primary"
-              fullWidth
-              loading={sending}
-              icon="paperplane.fill"
-              onPress={() => { void onSend(); }}
-            />
-            <ThemedButton
-              label={t('error.report.copy')}
-              variant="secondary"
-              fullWidth
-              onPress={() => { void onCopy(); }}
-            />
-            <ThemedButton label={t('error.report.dismiss')} variant="secondary" fullWidth onPress={onDone} />
-          </View>
+          </ScrollView>
         </ThemedSurface>
-      </Animated.View>
-    </View>
+      ) : null}
+
+      <View style={styles.actions}>
+        <ThemedButton
+          label={sending ? t('error.report.opening') : t('error.report.sendReport')}
+          variant="primary"
+          fullWidth
+          loading={sending}
+          icon="paperplane.fill"
+          onPress={() => { void onSend(); }}
+        />
+        <ThemedButton
+          label={t('error.report.copy')}
+          variant="secondary"
+          fullWidth
+          onPress={() => { void onCopy(); }}
+        />
+      </View>
+    </FeedbackSheet>
   );
 }
 
@@ -328,45 +279,9 @@ export function AppAlertOverlay(): ReactNode {
 }
 
 const styles = StyleSheet.create({
-  centerRoot: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  cardWrap: {
-    width: '100%',
-    paddingHorizontal: 32,
-  },
-  title: {
-    marginBottom: 8,
-  },
-  message: {
-    marginBottom: 20,
-  },
-  infoActions: {
+  actions: {
     gap: 10,
-  },
-  sheetRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheetWrap: {
-    paddingHorizontal: 12,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 14,
-  },
-  sheetHeaderText: {
-    flex: 1,
-    gap: 4,
-  },
-  sheetSummary: {
-    lineHeight: 20,
+    paddingTop: 8,
   },
   detailToggleWrap: {
     alignSelf: 'flex-start',
@@ -378,8 +293,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   detailBox: {
-    marginTop: 4,
-    marginBottom: 12,
     padding: 12,
   },
   detailScroll: {
@@ -388,9 +301,5 @@ const styles = StyleSheet.create({
   detailText: {
     fontFamily: MONO,
     lineHeight: 17,
-  },
-  sheetActions: {
-    gap: 10,
-    marginTop: 4,
   },
 });

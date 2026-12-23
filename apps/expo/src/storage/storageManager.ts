@@ -90,8 +90,12 @@ export function deleteBusinessCard(id: string): void {
 
 // ----- Contacts -----
 
-export const saveContact = (contact: Contact): Promise<void> =>
-  setEncrypted(`${CONTACTS_PREFIX}${contact.id}`, contact);
+export async function saveContact(contact: Contact): Promise<void> {
+  // Reads validate, so a record that would not read back (a mistyped email)
+  // must be refused here; saved, it would silently drop out of the list.
+  contactSchema.parse(contact);
+  await setEncrypted(`${CONTACTS_PREFIX}${contact.id}`, contact);
+}
 
 export async function loadContact(id: string): Promise<Contact | null> {
   const raw = await getEncrypted<unknown>(`${CONTACTS_PREFIX}${id}`);

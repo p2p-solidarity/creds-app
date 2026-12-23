@@ -1,17 +1,12 @@
 /**
- * Passport → npub binding, device-attested (docs/ref/11 §6.1, P1). After a
- * real chip passes passive authentication, this phone's attested device key
- * signs a passport statement for the user's npub and publishes it; the app
- * re-signs it every 30 days in the background (the device key needs no Face
- * ID), until the passport expires. Viewers' apps and creds.id check it with the
- * same shared rules as witnesses — no circuit anywhere.
+ * Passport → npub binding, device-attested (docs/ref/11 §6.1). This phone's
+ * attested device key signs a passport statement for the user's npub; it goes
+ * to public relays only while the user counts as a real person (docs/ref/17,
+ * rules in `statementLifecycle.ts`). Viewers' apps and creds.id check it with
+ * the same shared rules as witnesses — no circuit anywhere.
  *
- * The retired openac_show binding (docs/ref/11 §2.2) is gone: those proofs
- * were not bound to any issuing state.
- *
- * The nullifier is only included when the user opted in to being counted as a
- * passport witness (plan 11 Q3) — the issuing state, or anyone who read the
- * chip, can compute it and find this npub.
+ * The nullifier is what counting needs: the issuing state, or anyone who read
+ * the chip, can compute it and find this npub.
  */
 import {
   CREDS_DEVICE_TRUST,
@@ -28,23 +23,27 @@ import {
   type VerifiedPassportStatement,
 } from '@solidarity/shared';
 
-import type { NostrEvent } from '@/nostr/nostrAdapter';
-import { getNostrPubkey, npubEncode, signNostrEvent } from '@/nostr/userKey';
-import { dropDeviceKey, preloadDeviceKey, signWithDeviceKey, type DeviceKeyFailure } from '@/witness/deviceKey';
-import { fetchEvents, fetchEventsWithEose, publishWitness } from '@/witness/witness';
+import { publishEvent, type NostrEvent } from '@/nostr/nostrAdapter';
+import { publishToRelays } from '@/nostr/publish';
+import { getNostrPubkey, signNostrEvent } from '@/nostr/userKey';
+import { dropDeviceKey, preloadDeviceKey, signWithDeviceKey } from '@/witness/deviceKey';
+import { fetchEvents, fetchEventsWithEose } from '@/witness/witness';
 import { viewerDeviceTrust } from '@/witness/deviceTrust';
 
 import {
-  readStoredStatement,
-  statementGeneration,
-  writeStoredStatement,
-  type StoredStatement,
-} from './statementStore';
+  flushWithdrawal,
+  recordStatement,
+  renewStatement,
+  setCounting,
+  withdrawUnchosenOnce,
+  type PassportStatementFailure,
+  type StatementDeps,
+} from './statementLifecycle';
 
-const RENEW_AFTER_MS = 30 * 86_400_000;
+export type { PassportStatementFailure } from './statementLifecycle';
+
 const RENEWAL_THROTTLE_MS = 60 * 60_000;
-
-export type PassportStatementFailure = DeviceKeyFailure | 'noNostrKey' | 'deviceRejected' | 'passportDeleted';
+const READ_TIMEOUT_MS = 6000;
 
 async function signStatement(statement: PassportStatement, npubHex: string): Promise<Result<NostrEvent, PassportStatementFailure>> {
   const text = JSON.stringify(statement);
@@ -56,40 +55,40 @@ async function signStatement(statement: PassportStatement, npubHex: string): Pro
   return verified.ok ? ok(signed.value) : err('deviceRejected');
 }
 
-async function signAndPublish(
-  stored: Omit<StoredStatement, 'signedAt'>,
-  relays: readonly string[],
-  nowMs: number,
-): Promise<Result<void, PassportStatementFailure>> {
-  // A passport deleted while this signs must not get its statement back.
-  const generation = statementGeneration();
-  const holder = npubEncode(stored.npubHex);
-  if (!holder.ok) return err('noNostrKey');
-  const signedAt = Math.floor(nowMs / 1000);
-  const statement: PassportStatement = {
-    v: 1,
-    holder: holder.value,
-    ageOver18: stored.ageOver18,
-    ...(stored.nullifier !== undefined ? { nullifier: stored.nullifier } : {}),
-    readAt: Math.floor(stored.readAt / 1000),
-    signedAt,
+/**
+ * This key's statement, and whether every relay delivered its whole answer: 2.0.x
+ * published without requiring a majority, so one relay may be the only holder.
+ */
+async function fetchOwnStatement(npubHex: string, relays: readonly string[]): ReturnType<StatementDeps['fetchOwn']> {
+  const read = await fetchEventsWithEose(
+    relays,
+    { kinds: [WITNESS_EVENT_KIND], authors: [npubHex], '#d': [PASSPORT_STATEMENT_D_TAG] },
+    READ_TIMEOUT_MS,
+  );
+  return { events: read.events, confirmed: read.eose === relays.length };
+}
+
+function productionDeps(relays: readonly string[]): StatementDeps {
+  return {
+    pubkey: async () => {
+      const key = await getNostrPubkey();
+      return key.ok ? key.value : null;
+    },
+    sign: async (statement, npubHex) => {
+      const first = await signStatement(statement, npubHex);
+      if (first.ok || first.error !== 'deviceRejected') return first;
+      // The cached attestation no longer verifies (short-lived chain): attest a fresh key once.
+      dropDeviceKey();
+      return signStatement(statement, npubHex);
+    },
+    signPlain: async (unsigned) => {
+      const signed = await signNostrEvent(unsigned);
+      return signed.ok ? signed.value : null;
+    },
+    publish: async (event) => (await publishToRelays(event, relays, publishEvent)).success,
+    fetchOwn: (npubHex) => fetchOwnStatement(npubHex, relays),
+    now: Date.now,
   };
-  let event = await signStatement(statement, stored.npubHex);
-  if (!event.ok && event.error === 'deviceRejected') {
-    // The cached attestation no longer verifies (short-lived chain): attest a fresh key once.
-    dropDeviceKey();
-    event = await signStatement(statement, stored.npubHex);
-  }
-  if (!event.ok) return event;
-  if (!writeStoredStatement({ ...stored, signedAt: signedAt * 1000 }, generation)) return err('passportDeleted');
-  // Signed and stored is what makes it L3; relays can take seconds each, so
-  // the publish finishes in the background instead of holding the save screen.
-  void publishWitness(event.value, relays)
-    .then((report) => {
-      if (!report.success) console.warn(`[passport] statement reached ${String(report.acceptedCount)}/${String(report.requiredCount)} relays`);
-    })
-    .catch((e: unknown) => { console.warn('[passport] statement publish failed', e); });
-  return ok(undefined);
 }
 
 /** Attest the device key while the user is still on the save step. */
@@ -99,52 +98,58 @@ export async function preloadPassportStatement(): Promise<void> {
 }
 
 /**
- * Sign and publish the statement for a chip that just passed passive auth.
- * The caller only calls this for a real (not simulated) chip.
+ * For a real chip that just passed passive auth: sign the statement on this
+ * phone (that is what makes the record L3) and keep what counting needs.
+ * Nothing is published.
  */
-export async function issuePassportStatement(
+export async function recordPassportStatement(
   input: {
     readonly sod: ArrayBuffer;
     readonly ageOver18: boolean;
     readonly readAt: Date;
     readonly passportExpiresAt: Date | null;
-    /** The user opted in to being counted as a passport witness (Q3). */
-    readonly countAsWitness: boolean;
-    /** The passport credential being saved; deleting it stops renewals. */
+    /** The passport credential being saved; deleting it withdraws the statement. */
     readonly credentialId: string;
   },
   relays: readonly string[],
 ): Promise<Result<void, PassportStatementFailure>> {
   const npubHex = await getNostrPubkey();
   if (!npubHex.ok) return err('noNostrKey');
-  return signAndPublish(
-    {
-      npubHex: npubHex.value,
-      ageOver18: input.ageOver18,
-      ...(input.countAsWitness ? { nullifier: passportNullifier(new Uint8Array(input.sod)) } : {}),
-      readAt: input.readAt.getTime(),
-      passportExpiresAt: input.passportExpiresAt?.getTime() ?? null,
-      credentialId: input.credentialId,
-    },
-    relays,
-    Date.now(),
-  );
+  return recordStatement(productionDeps(relays), {
+    npubHex: npubHex.value,
+    ageOver18: input.ageOver18,
+    nullifier: passportNullifier(new Uint8Array(input.sod)),
+    readAt: input.readAt.getTime(),
+    passportExpiresAt: input.passportExpiresAt?.getTime() ?? null,
+    credentialId: input.credentialId,
+  });
+}
+
+/** "Count me as a real person": publishes, or takes it back. */
+export function setPassportCounting(on: boolean, relays: readonly string[]): Promise<Result<void, PassportStatementFailure>> {
+  return setCounting(productionDeps(relays), on);
+}
+
+/** Send a queued withdrawal now (after the passport is removed). */
+export function withdrawPassportStatement(relays: readonly string[]): Promise<boolean> {
+  return flushWithdrawal(productionDeps(relays));
 }
 
 let lastRenewalRun = 0;
 
-/** Re-sign the statement once it is 30 days old (quiet; it lapses on its own if this keeps failing). */
-export async function renewPassportStatement(relays: readonly string[], nowMs: number = Date.now()): Promise<void> {
-  if (nowMs - lastRenewalRun < RENEWAL_THROTTLE_MS) return;
+/**
+ * On foreground: finish any withdrawal, then renew a chosen statement. True when
+ * a statement the user never chose was just taken back and they should be told.
+ */
+export async function renewPassportStatement(relays: readonly string[], nowMs: number = Date.now()): Promise<boolean> {
+  const deps = productionDeps(relays);
+  // A queued withdrawal is retried on every foreground, not once an hour.
+  const retried = await flushWithdrawal(deps);
+  if (nowMs - lastRenewalRun < RENEWAL_THROTTLE_MS) return retried;
   lastRenewalRun = nowMs;
-  const stored = readStoredStatement();
-  if (stored === null || nowMs - stored.signedAt < RENEW_AFTER_MS) return;
-  if (stored.passportExpiresAt !== null && stored.passportExpiresAt <= nowMs) return;
-  const npubHex = await getNostrPubkey();
-  // A new npub needs a fresh chip read: the old statement is for the old identity.
-  if (!npubHex.ok || npubHex.value !== stored.npubHex) return;
-  const renewed = await signAndPublish(stored, relays, nowMs);
-  if (!renewed.ok) console.warn(`[passport] statement renewal failed — ${renewed.error}`);
+  const notify = (await withdrawUnchosenOnce(deps)) || retried;
+  await renewStatement(deps);
+  return notify;
 }
 
 function verifyAll(events: readonly NostrEvent[], nowSeconds: number): VerifiedPassportStatement[] {

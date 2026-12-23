@@ -35,8 +35,8 @@ const RAW = {
   shadowSheet: '0 30px 70px -30px rgba(38, 34, 28, 0.5)',
   shadowSheetDark: '0 30px 70px -35px rgba(0, 0, 0, 0.75)',
   /** Launch splash ground — the native splash's colour (app.json), cream by day, night by dark. */
-  splashBg: '#FBF9F2',
-  splashBgDark: '#060417',
+  splashBg: '#FCF8F0',
+  splashBgDark: '#131222',
   /** The creds.id logo's two inks (airmeishi-web Logo.tsx): letters + first ring, and the
    *  second ring + the two dots. */
   logoInk: '#2F2F30',
@@ -44,38 +44,39 @@ const RAW = {
   logoAccent: '#83537D',
   logoAccentDark: '#BF80A7',
 
-  /** Page background — Palette.cream (#fbf9f2) light / #060417 dark. */
-  pageBg: '#FBF9F2',
-  pageBgDark: '#060417',
+  /** Page background. The dark text token is one step off this cream on purpose:
+   *  `resolveThemeColor` maps by value, so two roles must never share a hex. */
+  pageBg: '#FCF8F0',
+  pageBgDark: '#131222',
 
-  /** Card / sheet surface — #ffffff / #14101C. */
+  /** Input and raised surface. */
   cardBg: '#FFFFFF',
-  cardBgDark: '#14101C',
+  cardBgDark: '#1E1C31',
 
-  /** Search/input background — #eeeeee / #1C1424. */
-  searchBg: '#EEEEEE',
-  searchBgDark: '#1C1424',
+  /** Search field and quiet fill. */
+  searchBg: '#F1EADB',
+  searchBgDark: '#24223A',
 
-  /** 1-pt divider line — #d1d1d1 / #5F5E67. */
-  divider: '#D1D1D1',
-  dividerDark: '#5F5E67',
+  /** 1-pt divider line. */
+  divider: '#E3DCCB',
+  dividerDark: '#34324A',
 
-  /** Primary text — #2f2f30 / #F0E8F0. */
+  /** Primary text. */
   text1: '#2F2F30',
-  text1Dark: '#F0E8F0',
-  /** Secondary text — #5f5e67 / #D1D1D1. */
-  text2: '#5F5E67',
-  text2Dark: '#D1D1D1',
-  /** Tertiary text / placeholders — #9c9aa6 / 50% white. */
-  text3: '#6E6B7B',
-  text3Dark: '#8A8A8A',
+  text1Dark: '#FCF8F1',
+  /** Secondary text. */
+  text2: '#6B6967',
+  text2Dark: '#B4B0C2',
+  /** Same ink as `text2`: the 2026-12 look has one quiet text colour. */
+  text3: '#6B6967',
+  text3Dark: '#B4B0C2',
 
-  /** Pill / chip background — #eeeeee / white@18%. */
-  pillBg: '#EEEEEE',
-  pillBgDark: 'rgba(255,255,255,0.18)',
-  /** Pill / chip border — #d1d1d1 / white@30%. */
-  pillBorder: '#D1D1D1',
-  pillBorderDark: 'rgba(255,255,255,0.30)',
+  /** Pill / chip background. */
+  pillBg: '#F1EADB',
+  pillBgDark: '#24223A',
+  /** Pill / chip border. */
+  pillBorder: '#E3DCCB',
+  pillBorderDark: '#34324A',
 
   /** Featured / hero card surface — #f3ebdd / #83537d. */
   featuredCardBg: '#F3EBDD',
@@ -84,17 +85,17 @@ const RAW = {
   /** Warm cream for avatar circles / chip surface backings — Figma. */
   warmCream: '#F3EBDD',
 
-  /** Chip / verified-tag surface — #F7F2FA / rgba(47,47,48,0.5). */
-  chipSurface: '#F7F2FA',
-  chipSurfaceDark: '#222026',
+  /** Chip surface. */
+  chipSurface: '#F1EADB',
+  chipSurfaceDark: '#24223A',
 
-  /** Muted card / row container — #eeeeee@80% / rgba(47,47,48,0.6). */
-  mutedSurface: 'rgba(238,238,238,0.8)',
-  mutedSurfaceDark: 'rgba(47,47,48,0.6)',
+  /** Muted row container. */
+  mutedSurface: '#F1EADB',
+  mutedSurfaceDark: '#24223A',
 
-  /** Pill / capsule surface — #eeeeee / rgba(47,47,48,0.5). */
-  pillSurface: '#EEEEEE',
-  pillSurfaceDark: 'rgba(47,47,48,0.5)',
+  /** Capsule surface. */
+  pillSurface: '#F1EADB',
+  pillSurfaceDark: '#24223A',
 
   /** Outgoing chat bubble — #BF80A7 / #83537D. */
   bubbleOutgoing: '#BF80A7',
@@ -118,32 +119,25 @@ const RAW = {
   gradientCreamDark: '#141112',
 
   /** creds.id `--color-inverted` / `--color-on-inverted`: the `.btn` fill and
-   *  label — ink on cream by day, cream with near-black type by night. The
-   *  night label stays `#060417` rather than the web's `#2F2F30`: that hex is
-   *  the light `text1`, and `resolveThemeColor` would read it as a stale one. */
+   *  label — ink on cream by day, cream with near-black type by night. */
   invertedButtonBg: '#2F2F30',
-  invertedButtonBgDark: '#FBF9F2',
-  invertedButtonText: '#FBF9F2',
-  invertedButtonTextDark: '#060417',
+  invertedButtonBgDark: '#FCF8F1',
+  invertedButtonText: '#FCF8F0',
+  invertedButtonTextDark: '#131222',
 
   /** Accent rose — primary brand colour (Palette.purple #83537D mauve in dark). */
   accentRose: '#BF80A7',
   /**
-   * Brand-tinted "primary" accent for tiles, toggles, badges, switches.
-   * Named `primaryBlue` for historical parity with the Swift token, but
-   * the Solidarity palette has no blue. Mirrors Swift `Color.Theme.primaryBlue`
-   * (ThemeManager.swift:394) — comment in Swift literally reads
-   * "Brand mauve (replaces cyber blue as primary accent)".
-   *   light: #83537D  (UIColor 0.514, 0.325, 0.490)
-   *   dark:  #C088A0  (UIColor 0.75,  0.53,  0.63)
-   * Do NOT change to #007AFF or any blue; the brand has none.
+   * Edges and text buttons: plum by day, cream by night (HANDOFF 2026-12
+   * "Edge"). The name is historical; the brand has no blue.
    */
-  primaryBlue: '#83537D',
-  primaryBlueDark: '#C088A0',
+  primaryBlue: '#54043E',
+  primaryBlueDark: '#FCF8F2',
   /** Brand mauve — secondary accent. */
   primaryMauve: '#83537D',
   /** Destructive red — Palette.red. */
-  destructive: '#CD556A',
+  destructive: '#A83048',
+  destructiveDark: '#F09AAA',
   /** Terminal green — success / verified. */
   terminalGreen: '#4CAF51',
   /** 16% green tint for "this is included / verified" fills. Same formula the
@@ -185,12 +179,12 @@ const RAW = {
   warningText: '#8A5000',
   warningTextDark: '#FF9500',
   destructiveText: '#A83048',
-  destructiveTextDark: '#D2677A',
+  destructiveTextDark: '#F09AAA',
   accentRoseText: '#AA568A',
   accentRoseTextDark: '#BF80A7',
   /** Same as text3 since text3 itself took creds.id's accessible value. */
-  text3Strong: '#6E6B7B',
-  text3StrongDark: '#8A8A8A',
+  text3Strong: '#6B6967',
+  text3StrongDark: '#B4B0C2',
 
   /** Public Page template palette. These are separate from the app theme:
    * choosing a visitor-facing template must never replace the owner's app UI. */
@@ -206,13 +200,53 @@ const RAW = {
   pagePreviewGlass: 'rgba(255,255,255,0.42)',
   pagePreviewBorder: 'rgba(255,255,255,0.58)',
 
+  /** Marker colours: only behind a name, the current tab or a selected option,
+   *  one per screen, with `markerInk` on top in either theme. */
+  markerPink: '#F4CCE2',
+  /** Passport illustration and the light ground behind it (handoff §12). Fixed
+   *  in both themes; each is one step off a themed hex on purpose. */
+  artInk: '#54043D',
+  artCover: '#83537E',
+  artPage: '#FAF5EE',
+  artFold: '#EFE4EE',
+  artRule: '#D9C6D6',
+  artWave: '#F2E1A7',
+  artPhone: '#CCD3F5',
+  artStroke: '#2F2F32',
+  artGlowCore: '#FFEADB',
+  artGlowMid: '#D4BDE7',
+  artGlowEdge: '#FFF8E6',
+  markerBlue: '#CCD3F4',
+  markerButter: '#F2E1A6',
+  markerGray: '#E0E0E0',
+  markerInk: '#2F2F31',
+
+  /** Floating tab bar where the system glass is missing: fill over a blur, a
+   *  near-solid fill without one, and the hairline around it. */
+  tabGlass: 'rgba(255,255,255,0.50)',
+  tabGlassDark: 'rgba(52,48,82,0.66)',
+  tabSolid: 'rgba(255,253,249,0.96)',
+  tabSolidDark: 'rgba(36,34,58,0.97)',
+  tabEdge: 'rgba(47,47,48,0.10)',
+  tabEdgeDark: 'rgba(252,248,240,0.18)',
+  shadowTab: '0 8px 24px rgba(47, 47, 48, 0.14)',
+  shadowTabDark: '0 8px 24px rgba(0, 0, 0, 0.45)',
+
+  /** Grounds that belong to a drawing, so they ignore dark mode: the empty Page's
+   *  sky and the published screen's gradient. */
+  sceneGround: '#FCF1E4',
+  sceneGroundClear: 'rgba(252, 241, 228, 0)',
+  publishedSkyTop: '#FCF1E4',
+  publishedSkyMid: '#CDB9EE',
+  publishedSkyEnd: '#FBF0DC',
+
   /** Overlay backdrop for popups — `Color.Theme.overlayBg`. */
-  overlayBg: 'rgba(41,26,46,0.45)',
+  overlayBg: 'rgba(47,47,48,0.45)',
   overlayBgDark: 'rgba(0,0,0,0.65)',
 
   /** Popup surface — `Color.Theme.popupSurface`. */
-  popupSurface: '#FFFFFF',
-  popupSurfaceDark: '#120712',
+  popupSurface: '#FCF8F0',
+  popupSurfaceDark: '#1E1C31',
 
   /** Adaptive card surface — `Color.Theme.cardSurface(for:)`. */
   cardSurface: 'rgba(255,255,255,0.85)',
@@ -300,50 +334,30 @@ export const BrandColors = {
 } as const;
 
 /**
- * The visitor page's per-template surfaces — airmeishi-web
- * `src/page/pageAppearance.ts` `TEMPLATE_PALETTE` / `BACKGROUND_GROUND`,
- * transcribed 1:1 so the app preview paints what creds.id paints. Change both
- * together. Like `PageTemplateColors` these never follow `Appearance`.
+ * The six Page palettes (creds-design uiux-2026-12 `build.py` `T`; names decided
+ * 2026-12-23, `docs/ref/18`). airmeishi-web `src/page/pageAppearance.ts`
+ * `PAGE_STYLE` carries the same values: change both together. Like
+ * `PageTemplateColors` these never follow `Appearance`.
  */
-export const PagePalettes = {
-  cream: {
-    stops: ['#FBF9F2'], card: '#FFFFFF', iconWell: '#EEEEEE', border: '#D1D1D1',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6E6B7B', accent: '#83537D', cardRadius: 12, onDark: false,
-  },
-  ink: {
-    stops: ['#26221C'], card: '#322D26', iconWell: '#3C362E', border: '#453F35',
-    text1: '#F5F0E4', text2: '#A79F8F', text3: '#A79F8F', accent: '#BF80A7', cardRadius: 12, onDark: true,
-  },
-  journal: {
-    stops: ['#F3EDDD'], card: '#FFFFFF', iconWell: '#EEEEEE', border: '#D1D1D1',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6B6877', accent: '#83537D', cardRadius: 12, onDark: false,
-  },
-  gradient: {
-    stops: ['#6E3D5F', '#B4628F', '#E7A17A'],
-    card: 'rgba(46,25,40,0.55)', iconWell: 'rgba(46,25,40,0.40)', border: 'rgba(255,255,255,0.24)',
-    text1: '#FFFFFF', text2: 'rgba(255,255,255,0.78)', text3: '#43414B', accent: '#FFFFFF', cardRadius: 20, onDark: true,
-  },
-  night: {
-    stops: ['#0F1420'], card: '#171D2E', iconWell: '#1E2740', border: '#252D42',
-    text1: '#E8EAF2', text2: '#7B85A3', text3: '#7B85A3', accent: '#4C7BF0', cardRadius: 16, onDark: true,
-  },
-  mint: {
-    stops: ['#E9F6EF'], card: '#FFFFFF', iconWell: '#E3F1E9', border: '#CBE7D8',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6E6B7B', accent: '#83537D', cardRadius: 22, onDark: false,
-  },
-  sun: {
-    stops: ['#FFE9C7', '#FFD3A0'], card: '#FFFDF8', iconWell: '#FDEFD8', border: '#F0C48C',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#605D6B', accent: '#83537D', cardRadius: 22, onDark: false,
-  },
-  minimal: {
-    stops: ['#FFFFFF'], card: '#FFFFFF', iconWell: '#F2F2F2', border: '#E6E6E6',
-    text1: '#2F2F30', text2: '#5F5E67', text3: '#6E6B7B', accent: '#83537D', cardRadius: 8, onDark: false,
-  },
+const LIGHT_PAGE = {
+  text1: '#2F2F30', text2: '#6B6967', line: '#E3DCCB', accent: '#83537D', card: '#FFFFFF', iconWell: '#F1EADB',
+  button: '#2F2F30', buttonText: '#FCF8F0', cardRadius: 6, onDark: false,
 } as const;
 
-/** `BACKGROUND_GROUND` — the signed `background` field as grounds. */
-export const PageBackgroundGrounds = {
-  cream: '#F3EBDD', white: '#FFFFFF', mint: '#E9F6EF', rose: '#F6EAEA', ink: '#26221C',
+export const PagePalettes = {
+  pink: { ...LIGHT_PAGE, stops: ['#FCF8F0'], locations: [0], marker: '#F4CCE2' },
+  blue: { ...LIGHT_PAGE, stops: ['#FCF8F0'], locations: [0], marker: '#CCD3F4' },
+  butter: { ...LIGHT_PAGE, stops: ['#FCF8F0'], locations: [0], marker: '#F2E1A6' },
+  sky: {
+    ...LIGHT_PAGE, stops: ['#FFF8E6', '#FFEADB', '#E3D3EF'], locations: [0, 0.45, 1], marker: '#F4CCE2',
+    line: '#DDC9D6', text2: '#5F5C69',
+  },
+  night: {
+    ...LIGHT_PAGE, stops: ['#131222'], locations: [0], marker: '#F2E1A6', text1: '#FCF8F0', text2: '#B4B0C2',
+    line: '#34324A', accent: '#BF80A7', card: '#1E1C31', iconWell: '#24223A', button: '#FCF8F0', buttonText: '#2F2F30',
+    onDark: true,
+  },
+  white: { ...LIGHT_PAGE, stops: ['#FFFFFF'], locations: [0], marker: '#E0E0E0', line: '#E6E6E6', iconWell: '#F2F2F2' },
 } as const;
 
 /** `.pub-avatar` ground (`--color-warm-cream` → `--color-gradient-cream`) and
@@ -417,7 +431,7 @@ export const CardFinishColors = {
 
 type RawKey = keyof typeof RAW;
 
-type ThemeScheme = 'light' | 'dark';
+export type ThemeScheme = 'light' | 'dark';
 
 const ADAPTIVE_FOREGROUND_KEYS = [
   'text1',
@@ -454,14 +468,22 @@ export function resolveThemeColor(value: string, scheme: ThemeScheme): string {
   return value;
 }
 
+/**
+ * A token for a given scheme rather than the app's. Chrome that floats over a
+ * surface with its own lightness (a Page's palette, a metal Present ground)
+ * takes that surface's scheme, so it cannot read through the `Colors` Proxy.
+ */
+export function colorFor(key: RawKey, scheme: ThemeScheme): string {
+  if (scheme === 'dark') {
+    const darkKey = `${key}Dark`;
+    if (darkKey in RAW) return RAW[darkKey as RawKey];
+  }
+  return RAW[key];
+}
+
 function pick(key: string): string | undefined {
   if (!(key in RAW)) return undefined;
-  const scheme = Appearance.getColorScheme();
-  if (scheme === 'dark') {
-    const darkKey = `${key}Dark` as RawKey;
-    if (darkKey in RAW) return RAW[darkKey];
-  }
-  return RAW[key as RawKey];
+  return colorFor(key as RawKey, Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 }
 
 export const Colors = new Proxy(RAW, {

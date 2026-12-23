@@ -20,7 +20,7 @@ import {
   type PresentationCredential,
   selectPresentationClaims,
 } from '../../src/credentials/presentationProof';
-import type { DisclosureError } from '../../src/credentials/selectiveDisclosure';
+import type { DisclosureError } from '@solidarity/shared';
 import type { StoredCredential } from '../../src/credentials/store';
 import type { ProvableClaimEntity } from '../../src/identity';
 import { buildPresentationQrPages } from '../../src/me/presentationQrPages';

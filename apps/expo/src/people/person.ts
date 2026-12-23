@@ -9,12 +9,14 @@
  * linkedContactId`), never a copy: the signed Page stays as signed and the
  * user's own fields stay theirs, and unmerging gives both back unchanged.
  */
+import type { BusinessCard, ProfileLink } from '@solidarity/shared';
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/shallow';
 
-import { useContactList, type ContactManifestEntry } from '@/contacts/repository';
-import { hostnameOf } from '@/profile/linkPresentation';
+import type { BrandIconName } from '@/components/icons/brandGlyphs';
+import { useContactList, useContactStore, type ContactManifestEntry } from '@/contacts/repository';
+import { hostnameOf, linkDisplay } from '@/profile/linkPresentation';
 import { getMmkv } from '@/storage/mmkv';
 
 import { resolvePageUsername } from './pageUsername';
@@ -36,6 +38,9 @@ export interface Person {
   /** An imported link page (Linktree…): unsigned, never shown as verified. */
   readonly declared: DeclaredSnapshot | null;
   readonly contact: ContactManifestEntry | null;
+  /** Accounts typed on the manual contact. They are decrypted after the list's
+   *  first paint, so a row may gain its icons a moment later. */
+  readonly contactLinks?: readonly ProfileLink[];
 }
 
 export function snapshotDisplayName(snapshot: ProfileSnapshot): string {
@@ -92,9 +97,47 @@ export function personSearchText(person: Person): string {
     person.contact?.company,
     person.contact?.title,
     person.declared?.sourceUrl,
+    ...personTags(person),
+    ...personLinks(person).flatMap((link) => [link.label, link.url]),
   ]
     .filter((value): value is string => typeof value === 'string')
     .join('\n');
+}
+
+const NO_LINKS: readonly ProfileLink[] = [];
+
+/** The accounts a person's Page or imported link page lists. */
+export function personLinks(person: Person): readonly ProfileLink[] {
+  return person.page?.record.links ?? person.declared?.links ?? person.contactLinks ?? NO_LINKS;
+}
+
+/** One icon per platform, in the order the person listed them. */
+export function personAccountIcons(person: Person, max: number): readonly BrandIconName[] {
+  const icons = new Set<BrandIconName>();
+  for (const link of personLinks(person)) {
+    icons.add(linkDisplay(link.label, link.url).brand);
+    if (icons.size === max) break;
+  }
+  return [...icons];
+}
+
+export function personTags(person: Person): readonly string[] {
+  return [...new Set([...(person.contact?.tags ?? []), ...(person.page?.tags ?? [])])];
+}
+
+/** Every tag in use, the most used first. */
+export function tagsByUse(people: readonly Person[]): readonly string[] {
+  const uses = new Map<string, number>();
+  for (const person of people) {
+    for (const tag of personTags(person)) uses.set(tag, (uses.get(tag) ?? 0) + 1);
+  }
+  return [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
+}
+
+/** ISO date the user added this person: the contact's own date when there is
+ *  one, else the first save of their Page. */
+export function personMetAt(person: Person): string {
+  return person.contact?.receivedAt ?? person.page?.savedAt ?? person.declared?.importedAt ?? '';
 }
 
 /** Name equality for merge suggestions: Unicode-folded, case- and
@@ -144,11 +187,23 @@ export function findMergeSuggestions(
   return out;
 }
 
+export function contactLinks(card: BusinessCard): readonly ProfileLink[] {
+  return card.socialNetworks.flatMap((network) => (network.url ? [{ label: '', url: network.url }] : []));
+}
+
 /** People list for the tab: every saved Page and contact, merged ones once. */
 export function usePeople(): readonly Person[] {
   const contacts = useContactList();
   const snapshots = useProfileSnapshotStore(useShallow((s) => sortedProfileSnapshots(s.snapshots)));
-  return useMemo(() => buildPeople(contacts, snapshots), [contacts, snapshots]);
+  const details = useContactStore((s) => s.details);
+  return useMemo(
+    () => buildPeople(contacts, snapshots).map((person) => {
+      const card = person.contact ? details.get(person.contact.id)?.businessCard : undefined;
+      const links = card === undefined ? [] : contactLinks(card);
+      return links.length === 0 ? person : { ...person, contactLinks: links };
+    }),
+    [contacts, snapshots, details],
+  );
 }
 
 /** The Page a manual contact was merged into, if any. */

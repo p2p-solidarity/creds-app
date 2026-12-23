@@ -8,8 +8,6 @@ export { MeActionTile } from './MeActionTile';
 export type { MeActionTileProps } from './MeActionTile';
 export { MeProfileGate } from './MeProfileGate';
 export type { MeProfileGateProps } from './MeProfileGate';
-export { MeProfilePage } from './MeProfilePage';
-export type { MeProfilePageProps } from './MeProfilePage';
 export { MeSectionHeader } from './MeSectionHeader';
 export { PresentationChunkPlaybackControls } from './PresentationChunkPlaybackControls';
 export type { PresentationChunkPlaybackControlsProps } from './PresentationChunkPlaybackControls';

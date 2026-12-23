@@ -21,6 +21,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Camera,
   CommonResolutions,
@@ -37,9 +38,11 @@ import {
   PassportSketch,
   type PassportSketchState,
 } from '@/components/scan/PassportSketch';
-import { ThemedButton } from '@/components/themed';
+import { ThemedButton, ThemedText } from '@/components/themed';
+import { ON_DARK } from '@/components/themed/contrast';
 import { Colors } from '@/constants/Colors';
 import { useTranslation } from '@/i18n';
+import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { mrzDate, type MrzDateKind } from '@/passport/pipeline';
 import { useCameraPermission } from '@/scan/useCameraPermission';
 import { MONO } from '@/constants/fonts';
@@ -183,6 +186,7 @@ export function MRZCameraStep({
   developerMode = false,
 }: MRZCameraStepProps): ReactNode {
   const { t } = useTranslation();
+  useStatusBarStyle('light');
   const permission = useCameraPermission();
   const device = useCameraDevice('back');
   const [draft, setDraft] = useState<PassportMRZDraft | null>(null);
@@ -544,41 +548,31 @@ export function MRZCameraStep({
 
   if (permission !== 'granted') {
     return (
-      <View style={styles.permissionScreen}>
-        <Text style={styles.permissionText}>
-          {developerMode
+      <CameraOff
+        developerMode={developerMode}
+        message={
+          developerMode
             ? permission === 'pending'
               ? 'Requesting camera…'
               : 'Camera permission required.'
             : permission === 'pending'
               ? t('passportSetup.camera.permissionRequesting')
-              : t('passportSetup.camera.permissionRequired')}
-        </Text>
-        <View style={{ marginTop: 16 }}>
-          <ThemedButton
-            label={developerMode ? 'Enter Manually' : t('passportSetup.camera.enterManual')}
-            variant="inverted"
-            onPress={onSwitchToManual}
-          />
-        </View>
-      </View>
+              : t('passportSetup.camera.permissionRequired')
+        }
+        onCancel={onCancel}
+        onSwitchToManual={onSwitchToManual}
+      />
     );
   }
 
   if (!device) {
     return (
-      <View style={styles.permissionScreen}>
-        <Text style={styles.permissionText}>
-          {developerMode ? 'No camera available.' : t('passportSetup.camera.noCamera')}
-        </Text>
-        <View style={{ marginTop: 16 }}>
-          <ThemedButton
-            label={developerMode ? 'Enter Manually' : t('passportSetup.camera.enterManual')}
-            variant="inverted"
-            onPress={onSwitchToManual}
-          />
-        </View>
-      </View>
+      <CameraOff
+        developerMode={developerMode}
+        message={developerMode ? 'No camera available.' : t('passportSetup.camera.noCamera')}
+        onCancel={onCancel}
+        onSwitchToManual={onSwitchToManual}
+      />
     );
   }
 
@@ -592,11 +586,7 @@ export function MRZCameraStep({
         constraints={cameraConstraints}
       />
 
-      <NavBar
-        developerMode={developerMode}
-        onCancel={onCancel}
-        onSwitchToManual={onSwitchToManual}
-      />
+      <NavBar developerMode={developerMode} onCancel={onCancel} />
 
       <View style={styles.overlayContainer}>
         <PassportSketch state={PHASE_TO_SKETCH_STATE[phase]} />
@@ -664,39 +654,51 @@ function ScanStatus({
   );
 }
 
-function NavBar({
+/** No camera to show: the same frame as the live screen, the way on at the bottom. */
+function CameraOff({
   developerMode,
+  message,
   onCancel,
   onSwitchToManual,
 }: {
   developerMode: boolean;
+  message: string;
   onCancel: () => void;
   onSwitchToManual: () => void;
 }) {
-  const { t } = useTranslation();
   return (
-    <View style={styles.navBar}>
-      <Pressable onPress={onCancel} accessibilityRole="button" style={styles.navBarButton}>
-        <Text style={styles.navBarText}>
-          {developerMode ? 'Cancel' : t('passportSetup.camera.cancel')}
-        </Text>
-      </Pressable>
-      <Text style={styles.navBarTitle}>
+    <View style={styles.offScreen}>
+      <NavBar developerMode={developerMode} onCancel={onCancel} />
+      <View style={styles.offBody}>
+        <ThemedText variant="bodyLarge" style={styles.offText}>{message}</ThemedText>
+      </View>
+      <View style={styles.footer}>
+        <InstructionFooter developerMode={developerMode} onSwitchToManual={onSwitchToManual} />
+      </View>
+    </View>
+  );
+}
+
+function NavBar({
+  developerMode,
+  onCancel,
+}: {
+  developerMode: boolean;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.navBar, { paddingTop: insets.top }]}>
+      <ThemedText variant="headlineMedium" accessibilityRole="header" style={styles.navBarTitle}>
         {developerMode ? 'Scan Passport' : t('passportSetup.camera.title')}
-      </Text>
+      </ThemedText>
       <Pressable
-        onPress={onSwitchToManual}
+        onPress={onCancel}
         accessibilityRole="button"
-        accessibilityLabel={
-          developerMode
-            ? 'Enter passport MRZ manually'
-            : t('passportSetup.camera.manualA11y')
-        }
-        style={[styles.navBarButton, { alignItems: 'flex-end' }]}
-      >
-        <Text style={styles.navBarText}>
-          {developerMode ? 'Manual' : t('passportSetup.camera.manual')}
-        </Text>
+        accessibilityLabel={t('common.close')}
+        style={styles.navBarButton}>
+        <SfIcon name="xmark" size={20} color={ON_DARK} />
       </Pressable>
     </View>
   );
@@ -711,18 +713,14 @@ function InstructionFooter({
 }) {
   const { t } = useTranslation();
   return (
-    <View style={{ gap: 12, alignItems: 'center' }}>
-      <Text style={styles.instructionLabel}>
-        {developerMode
-          ? "Or type the MRZ from the passport's photo page."
-          : t('passportSetup.camera.footer')}
-      </Text>
-      <ThemedButton
-        label={developerMode ? 'Enter Manually' : t('passportSetup.camera.enterManual')}
-        variant="inverted"
-        onPress={onSwitchToManual}
-      />
-    </View>
+    <Pressable
+      onPress={onSwitchToManual}
+      accessibilityRole="button"
+      style={styles.manualButton}>
+      <ThemedText variant="bodyLarge" style={styles.manualText}>
+        {developerMode ? 'Enter Manually' : t('passportSetup.camera.enterManual')}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -742,9 +740,9 @@ function ConfirmationCard({
     <View style={styles.confirmationCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <SfIcon name="checkmark.seal.fill" size={18} color={Colors.terminalGreen} />
-        <Text style={styles.confirmationTitle}>
+        <ThemedText variant="titleMedium">
           {developerMode ? 'MRZ Detected' : t('passportSetup.camera.confirmed')}
-        </Text>
+        </ThemedText>
       </View>
 
       <View style={{ gap: 6 }}>
@@ -791,8 +789,8 @@ function ConfirmationCard({
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+      <ThemedText variant="caption" tone="tertiary" style={styles.infoLabel}>{label}</ThemedText>
+      <ThemedText variant="caption" style={styles.infoValue}>{value}</ThemedText>
     </View>
   );
 }
@@ -809,13 +807,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingTop: 48,
-    paddingBottom: 12,
+    paddingLeft: 24,
+    paddingRight: 10,
+    minHeight: 96,
   },
-  navBarButton: { width: 80, height: 44, justifyContent: 'center' },
-  navBarText: { color: '#FFFFFF', fontSize: 15 },
-  navBarTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '600' },
+  navBarButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  navBarTitle: { color: ON_DARK },
+  manualButton: {
+    height: 52,
+    borderRadius: Radius.button,
+    borderWidth: 1,
+    borderColor: ON_DARK,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manualText: { color: ON_DARK },
   overlayContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   statusGroup: { alignItems: 'center', gap: 4, paddingHorizontal: 24 },
   statusPrimary: {
@@ -832,22 +838,15 @@ const styles = StyleSheet.create({
   },
   statusSecondaryWarning: { color: Colors.warning },
   footer: { padding: 16, paddingBottom: 40 },
-  instructionLabel: { color: '#FFFFFF', fontSize: 12, textAlign: 'center' },
   confirmationCard: {
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.card,
     padding: 16,
     gap: 10,
   },
-  confirmationTitle: { color: Colors.text1, fontSize: 17, fontWeight: '600' },
-  infoLabel: { color: Colors.text3, fontSize: 12, fontWeight: '600', width: 100 },
-  infoValue: { color: Colors.text1, fontSize: 12, fontFamily: MONO },
-  permissionScreen: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#000000',
-    paddingHorizontal: 24,
-  },
-  permissionText: { color: '#FFFFFF', fontSize: 15, textAlign: 'center' },
+  infoLabel: { width: 100 },
+  infoValue: { fontFamily: MONO },
+  offScreen: { flex: 1, backgroundColor: Colors.pageBgDark },
+  offBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  offText: { color: ON_DARK, textAlign: 'center' },
 });

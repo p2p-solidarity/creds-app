@@ -29,6 +29,8 @@ export interface SfIconProps {
   size?: number;
   /** Tint colour. Defaults to inherit. */
   color?: ColorValue;
+  /** Keep `color` as given: a Page's own ground does not follow the app theme. */
+  fixedColor?: boolean;
   /** Symbol weight (regular/medium/semibold/bold). */
   weight?: 'ultraLight' | 'thin' | 'light' | 'regular' | 'medium' | 'semibold' | 'bold' | 'heavy' | 'black';
 }
@@ -37,13 +39,14 @@ export function SfIcon({
   name,
   size = 17,
   color,
+  fixedColor = false,
   weight = 'regular',
 }: SfIconProps) {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const android = SF_TO_MATERIAL[name] ?? FALLBACK_MATERIAL;
   const resolvedSize =
     Platform.OS === 'android' ? Math.round(size * ANDROID_GLYPH_RATIO) : size;
-  const resolvedColor = typeof color === 'string' ? resolveThemeColor(color, scheme) : color;
+  const resolvedColor = typeof color === 'string' && !fixedColor ? resolveThemeColor(color, scheme) : color;
   return (
     <SymbolView
       name={{ ios: name, android }}
@@ -60,6 +63,17 @@ const FALLBACK_MATERIAL: AndroidSymbol = 'help_outline';
 // SF Symbol → Material Symbol mapping. Material catalog: https://fonts.google.com/icons
 // Add a new entry whenever a new SF name shows up in the codebase.
 const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
+  creditcard: 'credit_card',
+  moon: 'dark_mode',
+  star: 'star',
+  doc: 'draft',
+  'arrow.right': 'arrow_forward',
+  message: 'chat_bubble',
+  'bubble.left': 'chat_bubble',
+  'wrench.and.screwdriver': 'build',
+  'arrow.triangle.merge': 'merge',
+  'square.on.square': 'content_copy',
+  'arrow.triangle.2.circlepath.camera': 'flip_camera_ios',
   airplayaudio: 'airplay',
   'antenna.radiowaves.left.and.right': 'cell_tower',
   'arrow.clockwise': 'refresh',
@@ -163,6 +177,7 @@ const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
   // creds-design `#i-contrast` — the appearance/theme control.
   'circle.lefthalf.filled': 'contrast',
   'paperplane.fill': 'send',
+  paperplane: 'send',
   pawprint: 'pets',
   pencil: 'edit',
   'pencil.circle.fill': 'edit',
@@ -187,6 +202,7 @@ const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'plus.circle.fill': 'add_circle',
   'play.fill': 'play_arrow',
   'play.rectangle.fill': 'smart_display',
+  'play.rectangle': 'smart_display',
   qrcode: 'qr_code',
   'qrcode.viewfinder': 'qr_code_scanner',
   safari: 'public',
@@ -201,7 +217,7 @@ const SF_TO_MATERIAL: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'square.and.pencil': 'edit',
   'square.grid.2x2': 'grid_view',
   'stop.fill': 'stop',
-  tag: 'tag',
+  tag: 'sell',
   timer: 'timer',
   trash: 'delete',
   'trash.circle.fill': 'delete',

@@ -10,7 +10,7 @@
       "airmeishi",
       "openid-credential-offer"
     ],
-    "version": "2.0.3",
+    "version": "2.0.4",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -162,6 +162,9 @@
               "path": "/websign"
             },
             {
+              "path": "/verify"
+            },
+            {
               "pathAdvancedPattern": "/[a-z0-9]{3,30}"
             }
           ],
@@ -199,15 +202,15 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FBF9F2",
+          "backgroundColor": "#FCF8F0",
           "dark": {
-            "backgroundColor": "#060417"
+            "backgroundColor": "#131222"
           },
           "android": {
             "image": "./assets/splash-android-transparent.png",
-            "backgroundColor": "#FBF9F2",
+            "backgroundColor": "#FCF8F0",
             "dark": {
-              "backgroundColor": "#060417"
+              "backgroundColor": "#131222"
             }
           }
         }
@@ -238,6 +241,7 @@
       "./plugins/withNfcReader.js",
       "./plugins/withIosBuildNumber.js",
       "./plugins/withAndroidReleaseSigning.js",
+      "./plugins/withGradleJvmArgs.js",
       "./plugins/withFdroidFlavor.js",
       ["./plugins/withAndroidDisplayName.js", { "name": "creds.id" }],
       ["./plugins/withAndroidAssetStatements.js", { "sites": ["creds.id"] }],

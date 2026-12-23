@@ -23,6 +23,7 @@ import { View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ConfirmDestructiveSheet } from '@/components/common/ConfirmDestructiveSheet';
 import { AvatarEditor } from '@/components/me/AvatarEditor';
 import { AddLinkSheet, type LinkSheetValue } from '@/components/me/AddLinkSheet';
 import { EditableLinksList } from '@/components/me/EditableLinksList';
@@ -203,21 +204,9 @@ export default function MeEditScreen() {
     setFocusedMode(null);
     setLinkSheetTarget(null);
   };
-  const removeLink = (id: string) => {
-    const link = links.find((l) => l.id === id);
-    if (link === undefined) return;
-    void confirmDialog({
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
-      title: t('meEdit.removeLinkTitle', { link: linkDisplay(link.label, link.url).text }),
-      message: t('meEdit.removeLinkMessage'),
-      confirmLabel: t('meEdit.removeLink'),
-      destructive: true,
-    }).then((ok) => {
-      if (!ok) return;
-      setHasDraftEdits(true);
-      setLinks((prev) => prev.filter((l) => l.id !== id));
-    });
-  };
+  const [removingLinkId, setRemovingLinkId] = useState<string | null>(null);
+  const removingLink = removingLinkId === null ? undefined : links.find((l) => l.id === removingLinkId);
+  const removeLink = (id: string) => { setRemovingLinkId(id); };
   const reorderLink = (sourceIndex: number, destinationIndex: number) => {
     setHasDraftEdits(true);
     setLinks((prev) => {
@@ -527,6 +516,20 @@ export default function MeEditScreen() {
           setPreviewOpen(false);
         }}
       />
+
+      {removingLink !== undefined ? (
+        <ConfirmDestructiveSheet
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
+          title={t('meEdit.removeLinkTitle', { link: linkDisplay(removingLink.label, removingLink.url).text })}
+          confirmLabel={t('linkSheet.remove')}
+          onConfirm={() => {
+            const id = removingLink.id;
+            setHasDraftEdits(true);
+            setLinks((prev) => prev.filter((l) => l.id !== id));
+          }}
+          onClose={() => { setRemovingLinkId(null); }}
+        />
+      ) : null}
     </View>
   );
 }

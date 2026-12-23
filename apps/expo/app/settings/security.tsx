@@ -28,7 +28,7 @@
  */
 import { safeBack } from '@/navigation/safeBack';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InfoButton } from '@/components/common/InfoSheet';
@@ -42,6 +42,7 @@ import {
 } from '@/components/settings/SettingsBlocks';
 import { Colors } from '@/constants/Colors';
 import { useThemeColors } from '@/constants/useThemeColors';
+import { ThemedText } from '@/components/themed';
 import { Radius } from '@/constants/radius';
 import { useTranslation } from '@/i18n';
 import {
@@ -180,7 +181,7 @@ export default function SecuritySettings() {
             }
           >
             {hydrated ? (
-              BIOMETRIC_GATE_MODES.map((option, index) => (
+              BIOMETRIC_GATE_MODES.map((option) => (
                 <ModeRow
                   key={option}
                   icon={MODE_ICON[option]}
@@ -188,7 +189,6 @@ export default function SecuritySettings() {
                   subtitle={t(`security.mode.${option}.subtitle`)}
                   selected={option === mode}
                   disabled={gating}
-                  isLast={index === BIOMETRIC_GATE_MODES.length - 1}
                   onPress={() => { onSelectMode(option); }}
                 />
               ))
@@ -220,7 +220,6 @@ interface ModeRowProps {
   readonly subtitle: string;
   readonly selected: boolean;
   readonly disabled: boolean;
-  readonly isLast: boolean;
   readonly onPress: () => void;
 }
 
@@ -228,7 +227,7 @@ interface ModeRowProps {
  * A single-select row. Checkmark rather than a radio dot, so the chosen mode
  * reads at a glance and the block matches the rest of Settings.
  */
-function ModeRow({ icon, title, subtitle, selected, disabled, isLast, onPress }: ModeRowProps) {
+function ModeRow({ icon, title, subtitle, selected, disabled, onPress }: ModeRowProps) {
   const c = useThemeColors();
   return (
     <PressableScale
@@ -239,14 +238,11 @@ function ModeRow({ icon, title, subtitle, selected, disabled, isLast, onPress }:
       accessibilityState={{ selected, disabled }}
       accessibilityLabel={title}
       accessibilityHint={subtitle}
-      className="flex-row items-center bg-cardBg"
+      className="flex-row items-center border-t border-divider"
       style={{
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        minHeight: 44,
+        paddingVertical: 10,
+        minHeight: 56,
         opacity: disabled ? 0.5 : 1,
-        borderBottomWidth: isLast ? 0 : 0.5,
-        borderBottomColor: c.divider,
       }}
     >
       <View
@@ -261,10 +257,8 @@ function ModeRow({ icon, title, subtitle, selected, disabled, isLast, onPress }:
         <SfIcon name={icon} size={14} color={selected ? Colors.primaryBlue : c.text2} />
       </View>
       <View className="flex-1">
-        <Text className="text-[15px] text-text1">{title}</Text>
-        <Text className="text-[12px] text-text3" style={{ marginTop: 2 }}>
-          {subtitle}
-        </Text>
+        <ThemedText variant="bodyMedium" style={{ fontSize: 16 }}>{title}</ThemedText>
+        <ThemedText variant="bodySmall" tone="secondary">{subtitle}</ThemedText>
       </View>
       {selected ? <SfIcon name="checkmark" size={14} color={Colors.primaryBlue} /> : null}
     </PressableScale>
@@ -278,9 +272,9 @@ function ModeRow({ icon, title, subtitle, selected, disabled, isLast, onPress }:
 function GateSkeleton({ label }: { readonly label: string }) {
   return (
     <View
-      className="flex-row items-center bg-cardBg"
+      className="flex-row items-center border-t border-divider"
       accessibilityLabel={label}
-      style={{ paddingHorizontal: 14, paddingVertical: 12, minHeight: 44, opacity: 0.5 }}
+      style={{ minHeight: 56, opacity: 0.5 }}
     >
       <View
         style={{

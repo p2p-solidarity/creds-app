@@ -1,4 +1,21 @@
-import { PUBLIC_PAGE_CARD_SIZES, stableJSON, type PublicPageCardSize, type PublicPageDesign } from '@solidarity/shared';
+import {
+  PAGE_BACKGROUNDS,
+  PAGE_COVER_ART,
+  PAGE_FONT_VALUES,
+  PAGE_PALETTES,
+  PAGE_TEMPLATES,
+  PUBLIC_PAGE_CARD_SIZES,
+  isRenderableLinkUrl,
+  stableJSON,
+  type PageBackground,
+  type PageCoverArt,
+  type PageFontValue,
+  type PagePalette,
+  type PageTemplate,
+  type PublicPageAppearance,
+  type PublicPageCardSize,
+  type PublicPageDesign,
+} from '@solidarity/shared';
 
 export type PageBlockType =
   | 'links'
@@ -10,18 +27,9 @@ export type PageBlockType =
   | 'leave-card'
   | 'booking';
 
-export type PageTemplateId =
-  | 'cream'
-  | 'ink'
-  | 'journal'
-  | 'gradient'
-  | 'night'
-  | 'mint'
-  | 'sun'
-  | 'minimal';
-
-export type PageFontId = 'sans' | 'serif' | 'rounded' | 'mincho' | 'mono';
-export type PageBackgroundId = 'cream' | 'white' | 'mint' | 'rose' | 'ink';
+export type PageTemplateId = PageTemplate;
+export type PageFontId = PageFontValue;
+export type PageBackgroundId = PageBackground;
 
 export interface PageBlockItem {
   readonly id: string;
@@ -64,6 +72,25 @@ export interface PageAppearance {
   readonly footerText: string;
   /** List the owner's nostr key on the Page. Absent = hidden (the default). */
   readonly showNostr?: boolean;
+  /** 2026-12 keys (shared `pageStyle.ts`): each absent unless used, so older Apps still read the Page. */
+  readonly palette?: PagePalette;
+  readonly cover?: { readonly art: PageCoverArt };
+  readonly avatarShape?: 'square';
+  readonly button?: { readonly title: string; readonly url: string };
+  readonly icons?: 'mono';
+}
+
+type NewAppearanceKeys = Pick<PublicPageAppearance, 'palette' | 'cover' | 'avatarShape' | 'button' | 'icons'>;
+
+/** Copy only the 2026-12 keys that are set, so an unused one never reaches the wire. */
+function newAppearanceKeys(appearance: NewAppearanceKeys): NewAppearanceKeys {
+  return {
+    ...(appearance.palette !== undefined ? { palette: appearance.palette } : {}),
+    ...(appearance.cover !== undefined ? { cover: { art: appearance.cover.art } } : {}),
+    ...(appearance.avatarShape === 'square' ? { avatarShape: 'square' as const } : {}),
+    ...(appearance.button !== undefined ? { button: { title: appearance.button.title, url: appearance.button.url } } : {}),
+    ...(appearance.icons === 'mono' ? { icons: 'mono' as const } : {}),
+  };
 }
 
 export interface LapsedAlertPersistence {
@@ -113,7 +140,7 @@ export const PAGE_BLOCK_CATALOG: readonly PageBlockCatalogEntry[] = [
   { type: 'shop', defaultTitle: 'Shop', defaultStyle: 'list', styles: ['list', 'grid'], pro: true },
   {
     type: 'leave-card',
-    defaultTitle: 'Leave a Card',
+    defaultTitle: 'Leave card',
     defaultStyle: 'card',
     styles: ['card', 'button'],
     pro: true,
@@ -127,19 +154,9 @@ export const PAGE_BLOCK_CATALOG: readonly PageBlockCatalogEntry[] = [
   },
 ] as const;
 
-export const PAGE_TEMPLATE_IDS: readonly PageTemplateId[] = [
-  'cream',
-  'ink',
-  'journal',
-  'gradient',
-  'night',
-  'mint',
-  'sun',
-  'minimal',
-] as const;
-
-export const PAGE_FONT_IDS: readonly PageFontId[] = ['sans', 'serif', 'rounded', 'mincho', 'mono'];
-export const PAGE_BACKGROUND_IDS: readonly PageBackgroundId[] = ['cream', 'white', 'mint', 'rose', 'ink'];
+export const PAGE_TEMPLATE_IDS: readonly PageTemplateId[] = PAGE_TEMPLATES;
+export const PAGE_FONT_IDS: readonly PageFontId[] = PAGE_FONT_VALUES;
+export const PAGE_BACKGROUND_IDS: readonly PageBackgroundId[] = PAGE_BACKGROUNDS;
 /** Keep the editable draft within the signed Page schema's QR-safe bounds. */
 export const MAX_PAGE_BLOCK_COUNT = 16;
 /** Sections (every block but links) the editor lets an owner add — a Page
@@ -209,6 +226,7 @@ export function toPublicPageDesign(design: PageDesign): PublicPageDesign {
       showBrand: design.appearance.showBrand,
       footerText: design.appearance.footerText,
       ...(design.appearance.showNostr === true ? { showNostr: true as const } : {}),
+      ...newAppearanceKeys(design.appearance),
     },
   };
 }
@@ -242,6 +260,7 @@ export function pageDesignFromPublicPage(page: PublicPageDesign): PageDesign {
       showBrand: page.appearance.showBrand,
       footerText: page.appearance.footerText,
       ...(page.appearance.showNostr === true ? { showNostr: true } : {}),
+      ...newAppearanceKeys(page.appearance),
     },
     lapsedAlert: INITIAL_LAPSED_ALERT,
   };
@@ -455,9 +474,18 @@ function readAppearance(value: unknown): PageAppearance | null {
     !(value['customBackground'] === null || typeof value['customBackground'] === 'string') ||
     typeof value['showBrand'] !== 'boolean' ||
     typeof value['footerText'] !== 'string' ||
-    !(value['showNostr'] === undefined || typeof value['showNostr'] === 'boolean')
+    !(value['showNostr'] === undefined || typeof value['showNostr'] === 'boolean') ||
+    !(value['palette'] === undefined || PAGE_PALETTES.includes(value['palette'] as PagePalette)) ||
+    !(value['cover'] === undefined || (isObject(value['cover']) && PAGE_COVER_ART.includes(value['cover']['art'] as PageCoverArt))) ||
+    !(value['avatarShape'] === undefined || value['avatarShape'] === 'square') ||
+    !(value['button'] === undefined || isPageButton(value['button'])) ||
+    !(value['icons'] === undefined || value['icons'] === 'mono')
   ) return null;
   return value as unknown as PageAppearance;
+}
+
+function isPageButton(value: unknown): boolean {
+  return isObject(value) && typeof value['title'] === 'string' && typeof value['url'] === 'string' && isRenderableLinkUrl(value['url']);
 }
 
 function readLapsedAlert(value: unknown): LapsedAlertPersistence | null {

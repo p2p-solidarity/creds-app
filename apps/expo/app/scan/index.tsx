@@ -1,13 +1,9 @@
 /**
- * Scan screen. Full-screen camera preview
- * with a dimmed-mask ScanWindowOverlay (centred square cut-out + four
- * green corner brackets), nav bar "Scan" inline, and concise human-facing
- * scan guidance.
+ * Scan screen: the camera behind a two-arc frame, always on the night ground.
+ * A code that cannot be read keeps the camera running and says so on screen.
  *
- * Capture feedback: when a payload is decoded we play a short shutter-style
- * animation (corner brackets pulse + a brief white flash overlay) on the
- * Reanimated UI thread, then route after ~280ms so the user sees the
- * "got it" moment instead of an instant cut.
+ * Capture feedback: the arcs pulse and the screen flashes, then the code is
+ * routed after ~280ms so the user sees the "got it" moment.
  *
  * Decoded payload is routed by `classifyPayload`:
  *   - `openid4vp://present?…` and similar request URLs → ProofPresentationFlowSheet
@@ -16,10 +12,13 @@
  *     diagnostic view is available only in Developer Mode.
  */
 import { Redirect, router } from 'expo-router';
+import { isShownProofUrl } from '@solidarity/shared';
 import type { TFunction } from 'i18next';
+import { PRIMARY_TAB_HREFS } from '@/navigation/primaryTabs';
 import { safeBack } from '@/navigation/safeBack';
+import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -29,27 +28,30 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { MarkerText } from '@/components/common/MarkerText';
+import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { EASE_OUT } from '@/feedback/motion';
 import { ProofPresentationFlowSheet } from '@/components/scan/ProofPresentationFlowSheet';
-import { ScanWindowOverlay } from '@/components/scan/ScanWindowOverlay';
+import { ScanFrame } from '@/components/scan/ScanFrame';
 import {
   VerifierResultSheet,
   type VerifierResult,
 } from '@/components/scan/VerifierResultSheet';
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
+import { ON_DARK, ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { presentReceivedCard } from '@/cards/receivedCard';
 import { handleDeepLink, parseDeepLink } from '@/deeplink/router';
 import { haptic } from '@/feedback/haptics';
-import { pushToast } from '@/feedback/toast';
 import { resolveProfileByHandle } from '@/handles/resolveProfile';
 import { resolveProfileByNpub } from '@/nostr/resolveProfile';
 import { QrScanner } from '@/scan/QrScanner';
 import { credentialOfferRouteFromScan } from '@/scan/credentialOfferRoute';
 import { handleScannedPayload } from '@/scan/envelopeHandler';
 import { classifyVerifiedPagePayload, verifyFragment } from '@/scan/verifiedPageHandler';
-import { presentVerifiedPageResolving, presentVerifiedPageResult } from '@/scan/verifiedPageResult';
+import { pageAddressOf, shortNpub } from '@/scan/pageAddress';
+import { useCameraPermission } from '@/scan/useCameraPermission';
+import { presentVerifiedPageResult, resolveVerifiedPage } from '@/scan/verifiedPageResult';
 import { presentWebSignEntry } from '@/websign/pendingRequest';
 import { classifyWebSignScan } from '@/websign/transport';
 import { verifyVpToken } from '@/oidc';
@@ -59,7 +61,8 @@ import { usePreferences } from '@/settings/preferences';
 import { isDeveloperOnlyScanPayload } from '@/scan/technicalFlowGate';
 import { MONO } from '@/constants/fonts';
 
-const SCAN_WINDOW_SIZE = 260;
+/** Long enough to read, short enough not to outlive the next try. */
+const ERROR_MS = 4000;
 
 type ScanRoute =
   | { kind: 'proof'; payload: string }
@@ -78,15 +81,14 @@ function ScanScreen() {
   const insets = useSafeAreaInsets();
   const [route, setRoute] = useState<ScanRoute | null>(null);
   const [progress, setProgress] = useState<{ received: number; total: number } | null>(null);
-  const [isScanning, setIsScanning] = useState(true);
-  // Verifier challenge for passport show presentations. The nonce lives in
-  // the outstanding-challenge store (TTL-bound); this state only drives the
-  // sheet showing the QR.
+  const [error, setError] = useState<string | null>(null);
+  const [facing, setFacing] = useState<'front' | 'back'>('back');
+  const [cameraFailed, setCameraFailed] = useState(false);
+  const permission = useCameraPermission();
+  useStatusBarStyle('light');
 
-  // Capture animation lives on the UI thread — bracketScale pulses the
-  // ScanWindowOverlay corners and flashOpacity blinks a white shutter.
-  // Both stay 0 / 1 unless a payload is decoded.
-  const bracketScale = useSharedValue(1);
+  // Capture animation lives on the UI thread; both stay put until a code is read.
+  const frameScale = useSharedValue(1);
   const flashOpacity = useSharedValue(0);
   const capturing = useRef(false);
 
@@ -94,23 +96,28 @@ function ScanScreen() {
 
   const reset = useCallback(() => {
     setRoute(null);
-    setIsScanning(true);
     capturing.current = false;
   }, []);
+
+  useEffect(() => {
+    if (error === null) return;
+    const timer = setTimeout(() => { setError(null); }, ERROR_MS);
+    return () => { clearTimeout(timer); };
+  }, [error]);
 
   // `finalize` keeps normal users out of the raw route, but keep this guard
   // at the state boundary too. A future scanner path must not turn an
   // unrecognised URL, token, or arbitrary text into a visible diagnostic.
   useEffect(() => {
     if (!developerMode && route?.kind === 'raw') {
-      pushToast(t('scan.couldNotRead'), 'error');
+      setError(t('scan.couldNotRead'));
       reset();
     }
   }, [developerMode, reset, route?.kind, t]);
 
   const finalize = useCallback((payload: string) => {
     setProgress(null);
-    setIsScanning(false);
+    setError(null);
     capturing.current = false;
 
     // Protocol QR codes launch proof, issuance, or web-sign ceremonies. They
@@ -118,9 +125,8 @@ function ScanScreen() {
     // Treat them exactly like every other unreadable QR for regular users so
     // no pairwise identifier, signed token, or proof sheet can be mounted.
     if (!developerMode && isDeveloperOnlyScanPayload(payload)) {
-      pushToast(t('scan.couldNotRead'), 'error');
+      setError(t('scan.couldNotRead'));
       setRoute(null);
-      setIsScanning(true);
       return;
     }
 
@@ -145,12 +151,18 @@ function ScanScreen() {
       return;
     }
 
+    // A proof shown in person (handoff §14): its own result screen, in place of the camera.
+    if (isShownProofUrl(payload)) {
+      router.replace({ pathname: '/scan/proof', params: { code: payload.slice(payload.indexOf('#show=') + '#show='.length) } });
+      return;
+    }
+
     // Verified Page fragment QR — tried first as a
     // cheap, self-contained format sniff. Returns `null` for anything that
     // isn't a verified-page payload at all (old exchange-QR wire formats,
     // OIDC URLs, ...), so every existing format below is completely
     // unaffected. A non-null result (verified OR a structured invalid
-    // reason) routes into VerifiedPageResultSheet, mounted in `_layout.tsx`.
+    // reason) opens `./page.tsx`.
     const verifiedPageForm = classifyVerifiedPagePayload(payload, {
       // Dev mode admits DEV_PRODUCT_HOSTS for the /@handle URL form
       // (05-spec §8-B mechanism for pre-launch domains).
@@ -159,18 +171,14 @@ function ScanScreen() {
     if (verifiedPageForm !== null) {
       if (verifiedPageForm.kind === 'fragment') {
         // Self-contained offline blob — verified locally in this tick.
-        presentVerifiedPageResult(verifyFragment(verifiedPageForm.fragment));
+        presentVerifiedPageResult(verifyFragment(verifiedPageForm.fragment), true);
       } else if (verifiedPageForm.kind === 'pointer') {
-        // `#nostr:<npub>` short pointer — open the loading state, paint the
-        // first relay's verified page, then swap in the resolved verdict.
-        // resolveProfileByNpub never throws (structured invalid on any failure).
-        const present = presentVerifiedPageResolving();
-        void resolveProfileByNpub(verifiedPageForm.npub, { onInterim: present }).then(present);
+        const { npub } = verifiedPageForm;
+        resolveVerifiedPage({ address: shortNpub(npub), scanned: true }, (onInterim) => resolveProfileByNpub(npub, { onInterim }));
       } else {
-        const present = presentVerifiedPageResolving();
-        void resolveProfileByHandle(verifiedPageForm.handle, { onInterim: present }).then(present);
+        const { handle } = verifiedPageForm;
+        resolveVerifiedPage({ address: pageAddressOf(handle), scanned: true }, (onInterim) => resolveProfileByHandle(handle, { onInterim }));
       }
-      safeBack();
       return;
     }
 
@@ -191,16 +199,15 @@ function ScanScreen() {
     }
 
     // Try the envelope pipeline next — plaintext / zkProof / didSigned
-    // payloads route into the ReceivedCardSheet mounted in `_layout.tsx`.
+    // payloads open `./card.tsx`.
     // Everything else (OIDC URLs, raw JWTs that aren't cards) falls through
     // to the legacy `classifyPayload` router.
     void (async () => {
       const outcome = await handleScannedPayload(payload);
       if (outcome.kind === 'card' && outcome.card) {
         if (outcome.verificationStatus === undefined) {
-          pushToast(t('scan.couldNotRead'), 'error');
-          setIsScanning(true);
-          return;
+          setError(t('scan.couldNotRead'));
+              return;
         }
         presentReceivedCard({
           card: outcome.card,
@@ -210,21 +217,18 @@ function ScanScreen() {
           notes: outcome.notes,
           nostrPointer: outcome.nostrPointer,
         });
-        safeBack();
         return;
       }
       if (outcome.kind === 'error') {
-        pushToast(t(outcome.errorKey ?? 'scan.couldNotRead'), 'error');
+        setError(t(outcome.errorKey ?? 'scan.couldNotRead'));
         setRoute(null);
-        setIsScanning(true);
-        return;
+          return;
       }
       const classifiedRoute = await classifyPayload(payload, t);
       if (!developerMode && classifiedRoute.kind === 'raw') {
-        pushToast(t('scan.couldNotRead'), 'error');
+        setError(t('scan.couldNotRead'));
         setRoute(null);
-        setIsScanning(true);
-        return;
+          return;
       }
       setRoute(classifiedRoute);
     })();
@@ -239,7 +243,7 @@ function ScanScreen() {
       haptic('success');
       // An occasional "got it" may carry a little delight, but stays a pulse:
       // a small lift on the app's ease-out curve, back before the flash ends.
-      bracketScale.value = withSequence(
+      frameScale.value = withSequence(
         withTiming(1.1, { duration: 140, easing: EASE_OUT }),
         withTiming(1, { duration: 120, easing: EASE_OUT }),
       );
@@ -251,71 +255,88 @@ function ScanScreen() {
         }),
       );
     },
-    [bracketScale, flashOpacity, finalize],
+    [frameScale, flashOpacity, finalize],
   );
 
   const onProgress = useCallback((received: number, total: number) => {
     setProgress({ received, total });
   }, []);
 
+  // The arcs sit where the design puts them (226 of 844), clear of the footer on short screens.
+  const { width, height } = useWindowDimensions();
+  const frame = Math.min(300, width - 90, height * 0.38);
+  const centerY = height * 0.445;
+  const live = permission === 'granted' && !cameraFailed;
+
   if (developerMode && route?.kind === 'raw') {
     return <ScannedResultView result={route.payload} onClear={reset} />;
   }
 
   return (
-    <View className="flex-1 bg-pageBg">
-      <View style={{ position: 'absolute', inset: 0 }}>
-        <QrScanner onResult={onResult} onProgress={onProgress} />
-      </View>
+    <View style={{ flex: 1, backgroundColor: Colors.pageBgDark }}>
+      {live ? (
+        <>
+          <View style={StyleSheet.absoluteFill}>
+            <QrScanner facing={facing} onResult={onResult} onProgress={onProgress} onUnavailable={() => { setCameraFailed(true); }} />
+          </View>
+          <ScanFrame width={width} height={height} size={frame} centerY={centerY} scale={frameScale} />
+        </>
+      ) : null}
 
-      <ScanWindowOverlay size={SCAN_WINDOW_SIZE} bracketScale={bracketScale} />
-
-      <View
-        className="flex-row items-center justify-between px-4"
-        style={{ height: 44, paddingTop: insets.top }}
-      >
-        <Pressable
+      <View className="flex-row items-center justify-between" style={{ paddingTop: insets.top + 6, paddingLeft: 20, paddingRight: 10 }}>
+        <ThemedText variant="headlineMedium" accessibilityRole="header" style={{ color: ON_DARK, fontSize: 28 }}>{t('scan.heading')}</ThemedText>
+        <PressableScale
+          haptic="tap"
           onPress={() => { safeBack(); }}
           accessibilityRole="button"
-          style={{ width: 60, height: 44, justifyContent: 'center' }}
-        >
-          <Text className="text-text1 text-[15px]">{t('scan.close')}</Text>
-        </Pressable>
-        <Text className="text-text1 text-[17px] font-semibold">{t('scan.title')}</Text>
-        <View style={{ width: 60, height: 44 }} />
+          accessibilityLabel={t('scan.close')}
+          style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+          <SfIcon name="xmark" size={20} color={ON_DARK} />
+        </PressableScale>
       </View>
 
-      <View style={{ flex: 1 }} />
+      {live ? (
+        <PressableScale
+          haptic="tap"
+          onPress={() => { setFacing((now) => (now === 'back' ? 'front' : 'back')); }}
+          accessibilityRole="button"
+          className="flex-row items-center"
+          style={{ position: 'absolute', top: centerY + frame / 2 + 28, alignSelf: 'center', minHeight: 48, paddingHorizontal: 16, gap: 9 }}>
+          <SfIcon name="arrow.triangle.2.circlepath" size={17} color={ON_DARK} />
+          <ThemedText variant="bodyMedium" style={{ color: ON_DARK, fontWeight: '500' }}>
+            {t(facing === 'back' ? 'scan.frontCamera' : 'scan.backCamera')}
+          </ThemedText>
+        </PressableScale>
+      ) : null}
 
-      <View
-        style={{ paddingBottom: insets.bottom + 16, paddingHorizontal: 16, gap: 8 }}
-      >
-        {progress ? (
-          <View
-            className="rounded-group bg-mutedSurface px-4 py-3 items-center"
-          >
-            <Text className="text-text2 text-[13px]">
-              {t('scan.receiving', {
-                received: progress.received,
-                total: progress.total,
-              })}
-            </Text>
-          </View>
-        ) : (
-          <ThemedSurface variant="elevated" padded className="items-center gap-2">
-            <SfIcon name="qrcode.viewfinder" size={24} color={Colors.terminalGreen} />
-            <ThemedText variant="label">{t('scan.readyTitle')}</ThemedText>
-            <ThemedText variant="bodySmall" tone="secondary" style={{ textAlign: 'center' }}>
-              {t('scan.readyHint')}
-            </ThemedText>
-          </ThemedSurface>
-        )}
-        {isScanning ? (
-          <View className="flex-row items-center justify-center gap-1.5">
-            <ActivityIndicator size="small" />
-            <Text className="text-text2 text-[12px]">{t('scan.scanning')}</Text>
+      <View className="flex-1 items-center justify-center px-5">
+        {cameraFailed || permission === 'denied' ? (
+          <ThemedText variant="titleLarge" accessibilityRole="header" style={{ color: ON_DARK, fontSize: 24, lineHeight: 34, textAlign: 'center' }}>
+            {t(cameraFailed ? 'scan.cameraFailed' : 'scan.cameraOff')}
+          </ThemedText>
+        ) : null}
+      </View>
+
+      <View style={{ paddingBottom: insets.bottom + 10, paddingHorizontal: 20, gap: 10 }}>
+        {progress !== null ? (
+          <ThemedText variant="bodyMedium" tabularNums accessibilityLiveRegion="polite" style={{ color: ON_DARK, textAlign: 'center' }}>
+            {t('scan.receiving', { received: progress.received, total: progress.total })}
+          </ThemedText>
+        ) : error !== null ? (
+          <View accessibilityLiveRegion="polite" className="items-center">
+            <View><MarkerText marker={Colors.markerPink} variant="bodyMedium" numberOfLines={3} style={{ fontWeight: '600', textAlign: 'center' }}>{error}</MarkerText></View>
           </View>
         ) : null}
+        {permission === 'denied' ? (
+          <ThemedButton size="lg" fullWidth variant="inverted" label={t('scan.permission.openSettings')} onPress={() => { void Linking.openSettings(); }} />
+        ) : null}
+        <ThemedButton
+          size="lg"
+          fullWidth
+          variant={permission === 'denied' ? 'invertedOutline' : 'inverted'}
+          label={t('scan.showQr')}
+          onPress={() => { router.dismissTo(PRIMARY_TAB_HREFS.present); }}
+        />
       </View>
 
       {developerMode ? (

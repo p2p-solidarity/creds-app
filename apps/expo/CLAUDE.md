@@ -117,8 +117,15 @@ via `expo.install.exclude` (Expo's table pins 1.11). The pod caches its xcframew
 Never add a `ci_pre_xcodebuild.sh` that runs `xcodebuild -downloadComponent
 metalToolchain`: on Xcode Cloud it exits 70 ("Failed fetching catalog for assetType").
 
-Android release AABs build locally with `bun run build:android:local`
-(prebuild + `./gradlew bundleRelease`, signing from `secrets/`).
+Android release AABs build on GitHub Actions (`.github/workflows/android-release.yml`):
+`release.yml` dispatches it on `main` (so it can save and reuse the Gradle cache) after tagging X.Y.Z, and an `android-*` tag reruns Android
+alone (never a `2.*` tag: that also starts Xcode Cloud). It signs with the
+`android-release` environment's secrets, checks the upload-key SHA-1 and 16 KB
+alignment, and uploads to the Play internal track; production stays manual.
+versionCode = 1000 + the workflow's run number. The gitignored Semaphore `.so`
+files come from the pinned `native-semaphore-android-2026-08-30` release asset.
+`bun run build:android:local` still works for a local AAB, but its versionCodes
+(≤ 36) are below CI's, so don't upload a local build after CI has shipped.
 
 ## Error handling & crash diagnostics
 

@@ -1,6 +1,5 @@
 /**
- * The Settings hub's reset rows — destructive, product-facing reset actions
- * that used to sit one level down on a two-row "Reset Options" page.
+ * Settings › Reset & delete rows — destructive, product-facing actions.
  *
  * Reset App Data always requires biometric authentication: `rotateMasterKey`
  * is one of the RED_LINE_ACTIONS no Face ID mode can disarm
@@ -15,18 +14,16 @@ import {
   SettingsBlockDangerRow,
   SettingsBlockSection,
 } from '@/components/settings/SettingsBlocks';
-import { appAlert, showError } from '@/feedback/appAlert';
+import { showError } from '@/feedback/appAlert';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
-import { useIdentityData } from '@/identity';
 import { requireSensitiveAction } from '@/keychain';
+import { removeSavedPassport } from '@/passport/removeSavedPassport';
 import { resetAppDataKeepingKeys } from '@/settings/productionWipe';
-import { getMmkv } from '@/storage/mmkv';
 
 export function SettingsResetSection({ index }: { readonly index: number }) {
   const { t } = useTranslation();
-  const removePassportCredentials = useIdentityData((s) => s.removePassportCredentials);
   const [busy, setBusy] = useState(false);
 
   const onResetAppData = async () => {
@@ -57,14 +54,17 @@ export function SettingsResetSection({ index }: { readonly index: number }) {
 
   const onResetPassport = async () => {
     if (busy) return;
+    const ok = await confirmDialog({
+      title: t('passportHub.removeTitle'),
+      message: t('passportHub.removeMessage'),
+      confirmLabel: t('passportHub.remove'),
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
-      await removePassportCredentials();
-      const mmkv = getMmkv();
-      for (const k of mmkv.getAllKeys()) {
-        if (k.startsWith('passport:')) mmkv.remove(k);
-      }
-      appAlert({ title: t('advanced.settingsTitle'), message: t('advanced.resetPassport.done') });
+      await removeSavedPassport();
+      pushToast(t('advanced.resetPassport.done'), 'success');
     } catch (err) {
       showError({
         context: 'Settings › Delete Passport Attestations',
@@ -77,7 +77,7 @@ export function SettingsResetSection({ index }: { readonly index: number }) {
   };
 
   return (
-    <SettingsBlockSection index={index} title={t('settingsHub.reset')}>
+    <SettingsBlockSection index={index}>
       <SettingsBlockDangerRow
         icon="arrow.counterclockwise"
         title={t('advanced.resetAppData')}

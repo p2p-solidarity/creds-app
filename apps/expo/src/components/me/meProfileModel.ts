@@ -122,6 +122,29 @@ export function pickBestShareUrl(
   return offline ? { kind: 'unpublished', offline } : { kind: 'error' };
 }
 
+/**
+ * The address line beside the avatar on the Page and in the editor. The name
+ * the owner chose (Settings › Page address) shows before it is published, as
+ * Settings shows it; a published name wins over a rename still on its way.
+ * Without a name, the address the Page is shared at, or nothing.
+ */
+export function pageAddressLine(chosenName: string, shared: ProfileShareUrlCandidate | null): string | null {
+  if (shared?.kind === 'username') return displayProfileShareUrl(shared);
+  if (validatePublicPageUsername(chosenName).kind === 'valid') return linkDisplay('', publicNameUrl(chosenName)).text;
+  return shared === null ? null : displayProfileShareUrl(shared);
+}
+
+/**
+ * What the copy button beside that line puts on the clipboard: the address
+ * shown. Before the Page is out that is the name URL it will open at; the
+ * offline link is only for an owner with no name.
+ */
+export function pageAddressCopyUrl(chosenName: string, live: string | null, offline: string | null): string | null {
+  if (live !== null) return live;
+  if (validatePublicPageUsername(chosenName).kind === 'valid') return publicNameUrl(chosenName);
+  return offline;
+}
+
 export function displayProfileShareUrl(candidate: ProfileShareUrlCandidate): string {
   const url = candidate.kind === 'username' ? candidate.displayUrl : candidate.url;
   try {

@@ -46,7 +46,7 @@ import {
   loadContact,
   saveContact as persistContact,
 } from '@/storage/storageManager';
-import type { Contact } from '@solidarity/shared';
+import { businessCardSchema, type Contact } from '@solidarity/shared';
 
 import {
   CONTACTS_MANIFEST_SCOPE,
@@ -198,6 +198,11 @@ export const useContactStore = create<ContactStoreState>((set, get) => ({
  * Zustand v5's `useSyncExternalStore` snapshot caching without it. Keeping
  * the shallow comparator here lets callers chain `useMemo` filters safely.
  */
+/** Blank is fine; anything else must be an address the stored card accepts. */
+export function isSavableEmail(value: string): boolean {
+  return businessCardSchema.shape.email.safeParse(value.trim() || undefined).success;
+}
+
 export const useContactList = (): readonly ContactManifestEntry[] =>
   useContactStore(useShallow((s) => s.manifest));
 

@@ -38,6 +38,8 @@ export type SensitiveActionKey =
   | 'registerTrustAnchor'
   | 'deleteZKIdentity';
 export type AppColorScheme = 'system' | 'light' | 'dark';
+/** How dates are written: the language's own convention, or a fixed numeric order. */
+export type DateFormat = 'system' | 'ymd' | 'dmy' | 'mdy';
 
 export interface Preferences {
   readonly hasCompletedOnboarding: boolean;
@@ -78,6 +80,7 @@ export interface Preferences {
   readonly developerMode: boolean;
   readonly themeMode: 'auto' | 'light' | 'dark';
   readonly appColorScheme: AppColorScheme;
+  readonly dateFormat: DateFormat;
   /**
    * Per-action Face ID requirement flags (Swift SensitiveActionPolicyStore).
    *
@@ -147,6 +150,7 @@ const DEFAULTS: Preferences = {
   developerMode: false,
   themeMode: 'auto',
   appColorScheme: 'system',
+  dateFormat: 'ymd',
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- dormant key, kept so persisted blobs round-trip
   biometricPolicy: DEFAULT_BIOMETRIC_POLICY,
   backupEnabled: false,

@@ -5,7 +5,7 @@
  * witnessed it. 「幫他見證」 publishes a witness — only on tap, because a
  * witness is a public "I know this person".
  *
- * Renders rows for the card `VerifiedProfileView` opens with (under the
+ * Renders rows for the card `PageChecksCard` opens with (under the
  * signature row): one line per link, a tick when this phone found it.
  *
  * Every row is loading / ready / error (Rule 8): the rows paint at once as
@@ -37,6 +37,7 @@ import {
   summarizeWitnessEvents,
 } from '@/witness/witness';
 import { socialTargetForClaim, type ProfileRecord, type SocialTarget, type WitnessSummary } from '@solidarity/shared';
+import { formatDate } from '@/i18n/dateFormat';
 
 type Check = 'checking' | 'found' | 'missing' | 'unreachable';
 type Load<T> = { readonly kind: 'loading' } | { readonly kind: 'ready'; readonly value: T } | { readonly kind: 'error' };
@@ -59,7 +60,14 @@ function claimsOf(record: ProfileRecord): { claim: string; target: SocialTarget 
   });
 }
 
-export function WitnessSection({ record }: { readonly record: ProfileRecord }): ReactNode {
+export function WitnessSection({
+  record,
+  onFound,
+}: {
+  readonly record: ProfileRecord;
+  /** The claims this phone just confirmed on the account itself. */
+  readonly onFound?: (claims: readonly string[]) => void;
+}): ReactNode {
   const { t } = useTranslation();
   const claims = claimsOf(record);
   const [identity, setIdentity] = useState<Load<PageIdentity | null> | { readonly kind: 'unreachable' }>({ kind: 'loading' });
@@ -70,6 +78,10 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
   const [witnessed, setWitnessed] = useState<ReadonlySet<string>>(new Set());
   const [passports, setPassports] = useState<Load<number>>({ kind: 'loading' });
   const claimKey = claims.map((c) => c.claim).join('|');
+
+  useEffect(() => {
+    onFound?.(Object.entries(checks).flatMap(([claim, check]) => (check === 'found' ? [claim] : [])));
+  }, [checks, onFound]);
 
   useEffect(() => {
     let live = true;
@@ -247,7 +259,7 @@ export function WitnessSection({ record }: { readonly record: ProfileRecord }): 
   return (
     <>
       {page?.reboundAt != null ? (
-        <CardNote text={t('witness.nameRebound', { name: page.name, date: new Date(page.reboundAt * 1000).toLocaleDateString() })} />
+        <CardNote text={t('witness.nameRebound', { name: page.name, date: formatDate(new Date(page.reboundAt * 1000)) })} />
       ) : null}
       {rows}
       {passports.kind === 'ready' && passports.value > 0 ? (
@@ -262,6 +274,7 @@ const PLATFORM_BRAND: Readonly<Record<SocialTarget['platform'], BrandIconName>> 
   x: 'x',
   github: 'github',
   telegram: 'telegram',
+  threads: 'threads',
   website: 'globe',
 };
 

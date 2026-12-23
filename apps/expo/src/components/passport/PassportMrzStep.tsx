@@ -1,10 +1,5 @@
 /**
- * PassportMrzStep — extracted from app/passport/index.tsx so the page-level
- * orchestrator stays under the lint budget.
- *
- * Toggles between a
- * "Scan Passport / Manual Input" entry card and the manual-input field
- * stack pre-filled by the MRZ camera modal.
+ * PassportMrzStep — typing the details by hand, or correcting a camera read.
  *
  * Date entry: user types YYYY/MM/DD (auto-formatted). Stored on the draft
  * as the MRZ-native YYMMDD because the BAC/PACE key derivation hashes that
@@ -12,12 +7,12 @@
  * passport/pipeline.mrzDate (expiry and birth use different rules).
  */
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { PressableScale } from '@/components/common/PressableScale';
-import { SfIcon } from '@/components/icons/SfIcon';
-import { ThemedButton } from '@/components/themed';
+import { ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { textFont } from '@/constants/fonts';
 import { useTranslation } from '@/i18n';
 import { mrzDate, type MrzDateKind, type PassportMRZDraft } from '@/passport/pipeline';
 
@@ -44,19 +39,13 @@ function fromMrzYyMmDd(mrz: string, kind: MrzDateKind): string {
 }
 
 export function PassportMrzStep({
-  showManualInput,
-  setShowManualInput,
   draft,
-  developerMode,
   patch,
   onContinue,
   canScan,
   onScanPressed,
 }: {
-  readonly showManualInput: boolean;
-  readonly setShowManualInput: (v: boolean) => void;
   readonly draft: PassportMRZDraft;
-  readonly developerMode: boolean;
   readonly patch: (p: Partial<PassportMRZDraft>) => void;
   readonly onContinue: () => void;
   /** MRZ text recognition exists in this build (not in F-Droid). */
@@ -64,69 +53,13 @@ export function PassportMrzStep({
   readonly onScanPressed: () => void;
 }) {
   const { t } = useTranslation();
-  if (!showManualInput) {
-    return (
-      <View className="gap-6">
-        {/* Centred icon → focused copy, matching the ProofStep header so every
-            passport-setup screen shares the same calm, centred intro. */}
-        <View className="items-center gap-4 pt-2">
-          <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
-            <SfIcon name="doc.viewfinder" size={48} color={Colors.primaryBlue} />
-          </View>
-          <View className="items-center gap-2">
-            <Text className="text-text1 text-center text-[16px] font-medium">
-              {t('passportSetup.details.scanTitle')}
-            </Text>
-            <Text className="text-text2 px-8 text-center text-[14px]" style={{ lineHeight: 22 }}>
-              {developerMode
-                ? 'Position the photo page in the frame to read the MRZ — or enter the details by hand.'
-                : t('passportSetup.details.scanHint')}
-            </Text>
-          </View>
-        </View>
-
-        <View className="bg-mutedSurface gap-3 rounded-group p-3.5">
-          <ThemedButton
-            label={t('passportSetup.details.scan')}
-            fullWidth
-            leadingIcon={
-              <SfIcon
-                name="camera.viewfinder"
-                size={15}
-                weight="semibold"
-                color={Colors.invertedButtonText}
-              />
-            }
-            onPress={onScanPressed}
-          />
-          <PressableScale
-            haptic="tap"
-            onPress={() => { setShowManualInput(true); }}
-            accessibilityRole="button"
-            className="rounded-button"
-            style={{
-              paddingVertical: 12,
-              alignItems: 'center',
-              borderWidth: 1,
-              borderColor: Colors.text1,
-            }}
-          >
-            <Text className="text-text1 text-[15px]">
-              {t('passportSetup.details.manual')}
-            </Text>
-          </PressableScale>
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View className="bg-mutedSurface gap-2.5 rounded-group p-3.5">
+    <View className="gap-2.5">
       {/* F-Droid ships without ML Kit: say so instead of silently dropping the scan. */}
       {canScan ? null : (
-        <Text className="text-text2 text-[13px]" style={{ lineHeight: 19 }}>
+        <ThemedText variant="bodySmall" tone="secondary">
           {t('passportSetup.details.noScanInBuild')}
-        </Text>
+        </ThemedText>
       )}
       <Field
         label={t('passportSetup.details.passportNumber')}
@@ -157,7 +90,8 @@ export function PassportMrzStep({
       />
       <View className="pt-2">
         <ThemedButton
-          label={developerMode ? 'Continue to NFC' : t('passportSetup.details.continue')}
+          label={t('passportSetup.details.continue')}
+          size="lg"
           fullWidth
           onPress={onContinue}
         />
@@ -165,11 +99,11 @@ export function PassportMrzStep({
       {canScan ? (
         <PressableScale
           haptic="tap"
-          onPress={() => { setShowManualInput(false); }}
+          onPress={onScanPressed}
           accessibilityRole="button"
-          containerStyle={{ alignSelf: 'center' }}
+          containerStyle={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center' }}
         >
-          <Text className="text-text2 text-[12px]">{t('passportSetup.details.backToScan')}</Text>
+          <ThemedText variant="bodySmall" tone="secondary">{t('passportSetup.details.backToScan')}</ThemedText>
         </PressableScale>
       ) : null}
     </View>
@@ -230,7 +164,7 @@ function Field({
 }) {
   return (
     <View className="gap-1">
-      <Text className="text-text2 text-[12px]">{label}</Text>
+      <ThemedText variant="caption" tone="secondary">{label}</ThemedText>
       <TextInput
         autoCorrect={false}
         placeholderTextColor={Colors.text3}
@@ -240,6 +174,7 @@ function Field({
           paddingVertical: 10,
           borderWidth: 0.5,
           borderColor: Colors.divider,
+          fontFamily: textFont(),
         }}
         {...inputProps}
       />

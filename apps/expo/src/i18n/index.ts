@@ -8,9 +8,22 @@
 import { getLocales } from 'expo-localization';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { Platform } from 'react-native';
 
 import en from './locales/en.json';
 import zhHant from './locales/zh-Hant.json';
+
+/** The catalogues are written for iPhone; an Android phone has no Face ID. */
+function forPlatform(catalogue: Readonly<Record<string, string>>, lock: string): Readonly<Record<string, string>> {
+  if (Platform.OS !== 'android') return catalogue;
+  const opening = lock.charAt(0).toUpperCase() + lock.slice(1);
+  return Object.fromEntries(
+    Object.entries(catalogue).map(([key, text]) => [
+      key,
+      text.replace(/(^|[.。] ?)Face ID/g, `$1${opening}`).replaceAll('Face ID', lock),
+    ]),
+  );
+}
 
 export async function installI18n(preferred?: string): Promise<void> {
   if (i18n.isInitialized) {
@@ -35,8 +48,8 @@ export async function installI18n(preferred?: string): Promise<void> {
     lng,
     fallbackLng: 'en',
     resources: {
-      en: { translation: en },
-      'zh-Hant': { translation: zhHant },
+      en: { translation: forPlatform(en, 'screen lock') },
+      'zh-Hant': { translation: forPlatform(zhHant, '螢幕鎖定') },
     },
     interpolation: { escapeValue: false },
   });

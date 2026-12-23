@@ -12,33 +12,33 @@ module.exports = {
     extend: {
       colors: {
         // Surfaces — map to Color.Theme.cardSurface()/pageBg/searchBg/etc.
-        pageBg: 'var(--color-pageBg, #FBF9F2)',
+        pageBg: 'var(--color-pageBg, #FCF8F0)',
         cardBg: 'var(--color-cardBg, #FFFFFF)',
-        searchBg: 'var(--color-searchBg, #EEEEEE)',
-        divider: 'var(--color-divider, #D1D1D1)',
-        mutedSurface: 'var(--color-mutedSurface, rgba(238,238,238,0.8))',
-        pillSurface: 'var(--color-pillSurface, #EEEEEE)',
-        pillBg: 'var(--color-pillBg, #EEEEEE)',
-        pillBorder: 'var(--color-pillBorder, #D1D1D1)',
+        searchBg: 'var(--color-searchBg, #F1EADB)',
+        divider: 'var(--color-divider, #E3DCCB)',
+        mutedSurface: 'var(--color-mutedSurface, #F1EADB)',
+        pillSurface: 'var(--color-pillSurface, #F1EADB)',
+        pillBg: 'var(--color-pillBg, #F1EADB)',
+        pillBorder: 'var(--color-pillBorder, #E3DCCB)',
         featuredCardBg: 'var(--color-featuredCardBg, #F3EBDD)',
-        chipSurface: 'var(--color-chipSurface, #F7F2FA)',
+        chipSurface: 'var(--color-chipSurface, #F1EADB)',
         warmCream: 'var(--color-warmCream, #F3EBDD)',
         invertedButtonBg: 'var(--color-invertedButtonBg, #2F2F30)',
-        invertedButtonText: 'var(--color-invertedButtonText, #FBF9F2)',
+        invertedButtonText: 'var(--color-invertedButtonText, #FCF8F0)',
 
         // Text — map to Color.Theme.textPrimary/Secondary/Tertiary
         text1: 'var(--color-text1, #2F2F30)',
-        text2: 'var(--color-text2, #5F5E67)',
-        text3: 'var(--color-text3, #6E6B7B)',
+        text2: 'var(--color-text2, #6B6967)',
+        text3: 'var(--color-text3, #6B6967)',
 
         // Accents — map to Color.Theme.accentRose/primaryBlue/destructive
         // NOTE: `primaryBlue` is brand mauve, NOT iOS system blue — the
         // Solidarity palette has no blue. The token name is preserved
         // verbatim from the Swift source for grep-parity only.
         accentRose: 'var(--color-accentRose, #BF80A7)',
-        primaryBlue: 'var(--color-primaryBlue, #83537D)',
+        primaryBlue: 'var(--color-primaryBlue, #54043E)',
         primaryMauve: 'var(--color-primaryMauve, #83537D)',
-        destructive: 'var(--color-destructive, #CD556A)',
+        destructive: 'var(--color-destructive, #A83048)',
         terminalGreen: 'var(--color-terminalGreen, #4CAF51)',
         featureAccent: 'var(--color-featureAccent, #5856D6)',
 
@@ -49,7 +49,7 @@ module.exports = {
         warningText: 'var(--color-warningText, #9C5B00)',
         destructiveText: 'var(--color-destructiveText, #B7364D)',
         accentRoseText: 'var(--color-accentRoseText, #AA568A)',
-        text3Strong: 'var(--color-text3Strong, #6E6B7B)',
+        text3Strong: 'var(--color-text3Strong, #6B6967)',
 
         // Decorative — map to Color.Theme.dustyMauve/blobCenter
         dustyMauve: 'var(--color-dustyMauve, #B89BB1)',
@@ -62,8 +62,8 @@ module.exports = {
       // creds.id radius roles (src/constants/radius.ts) — keep the two in step.
       borderRadius: {
         button: '6px',
-        card: '12px',
-        group: '12px',
+        card: '6px',
+        group: '6px',
         field: '2px',
         xs: '2px',
         sheet: '16px',

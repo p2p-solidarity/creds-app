@@ -1,69 +1,70 @@
 /**
- * Verified Page result — presentation store for `VerifiedPageResultSheet`.
- * Mirrors `src/cards/receivedCard.ts`'s
- * "present(payload) -> a globally-mounted sheet reacts" pattern so the
- * sheet works identically whether the payload arrived via the in-app
- * scanner (`app/scan/index.tsx`) or a universal/deep link handled while the
- * app is already on some other screen (`src/deeplink/router.ts`) — neither
- * caller has to know or care where the sheet is mounted.
+ * What `app/scan/page.tsx` is showing. Filling this store is what opens that
+ * screen (`ScanResultRoutes`), so a Page opens the same way from the scanner
+ * and from a link that arrives while the app is anywhere else.
  */
 import { create } from 'zustand';
 
 import type { VerifiedPageResult } from './verifiedPageHandler';
 
+export interface PageSource {
+  /** What the code or link pointed at (`creds.id/name`); null for a self-contained code. */
+  readonly address: string | null;
+  /** From the camera, so a failure can offer to scan again. */
+  readonly scanned: boolean;
+}
+
 interface VerifiedPageResultState {
   readonly result: VerifiedPageResult | null;
-  /**
-   * True while a `#nostr:<npub>` short pointer is being resolved against
-   * relays (`resolveProfile.ts`) — an async round-trip the sync fragment
-   * path never needs. The sheet shows a spinner; `present(result)` then
-   * swaps in the resolved verdict. `false` for every fragment payload
-   * (those verify synchronously, so `result` is set in the same tick).
-   */
+  /** The Page is being fetched and nothing verified can be shown yet. */
   readonly resolving: boolean;
-  /** Bumped by every present/dismiss, so a late relay answer can tell it lost the sheet. */
+  readonly source: PageSource | null;
+  /** Fetch the same address again; null when there was nothing to fetch. */
+  readonly retry: (() => void) | null;
+  /** Bumped by every present/dismiss, so a late relay answer can tell it lost the screen. */
   readonly ticket: number;
-  readonly present: (result: VerifiedPageResult) => void;
-  readonly presentResolving: () => number;
-  readonly presentFor: (ticket: number, result: VerifiedPageResult) => void;
   readonly dismiss: () => void;
 }
 
 export const useVerifiedPageResult = create<VerifiedPageResultState>((set, get) => ({
   result: null,
   resolving: false,
+  source: null,
+  retry: null,
   ticket: 0,
-  present: (result) => {
-    set({ result, resolving: false, ticket: get().ticket + 1 });
-  },
-  presentResolving: () => {
-    const ticket = get().ticket + 1;
-    set({ result: null, resolving: true, ticket });
-    return ticket;
-  },
-  presentFor: (ticket, result) => {
-    if (get().ticket !== ticket) return;
-    set({ result, resolving: false });
-  },
   dismiss: () => {
-    set({ result: null, resolving: false, ticket: get().ticket + 1 });
+    set({ result: null, resolving: false, source: null, retry: null, ticket: get().ticket + 1 });
   },
 }));
 
-export function presentVerifiedPageResult(result: VerifiedPageResult): void {
-  useVerifiedPageResult.getState().present(result);
+export function presentVerifiedPageResult(result: VerifiedPageResult, scanned: boolean): void {
+  useVerifiedPageResult.setState((s) => ({
+    result,
+    resolving: false,
+    source: { address: null, scanned },
+    retry: null,
+    ticket: s.ticket + 1,
+  }));
 }
 
 /**
- * Open the sheet in its loading state while a `#nostr:` pointer or handle
- * resolves. Returns the presenter for this resolution: call it with the first
- * relay's page and again with the final verdict. Once the sheet is dismissed
- * or another code is presented, it does nothing — a slow relay never reopens
- * a sheet the user already closed.
+ * Open the screen loading, show the first relay's verified Page, then the final
+ * verdict. Once the screen is closed or another code is presented this run
+ * does nothing — a slow relay never reopens what the user already closed.
+ * `resolve` must not throw.
  */
-export function presentVerifiedPageResolving(): (result: VerifiedPageResult) => void {
-  const ticket = useVerifiedPageResult.getState().presentResolving();
-  return (result) => {
-    useVerifiedPageResult.getState().presentFor(ticket, result);
+export function resolveVerifiedPage(
+  source: PageSource,
+  resolve: (onInterim: (result: VerifiedPageResult) => void) => Promise<VerifiedPageResult>,
+): void {
+  const run = (): void => {
+    const ticket = useVerifiedPageResult.getState().ticket + 1;
+    useVerifiedPageResult.setState({ result: null, resolving: true, source, retry: run, ticket });
+    const present = (result: VerifiedPageResult): void => {
+      if (useVerifiedPageResult.getState().ticket !== ticket) return;
+      useVerifiedPageResult.setState({ result, resolving: false });
+    };
+    void resolve(present).then(present);
   };
+  run();
 }

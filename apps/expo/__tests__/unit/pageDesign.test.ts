@@ -180,3 +180,29 @@ describe('v2 Page lapsed-check alert', () => {
     expect(lapsedAgain.visible).toBe(true);
   });
 });
+
+describe('2026-12 Page keys (docs/ref/18)', () => {
+  it('signs a Page that never used them byte-identical, and carries them both ways once used', () => {
+    const plain = createInitialPageDesign();
+    expect(Object.keys(toPublicPageDesign(plain).appearance).sort()).toEqual(
+      ['background', 'customBackground', 'font', 'footerText', 'showBrand', 'template'],
+    );
+
+    const styled = {
+      ...plain,
+      appearance: {
+        ...plain.appearance,
+        font: 'kai' as const,
+        palette: 'pink' as const,
+        cover: { art: 'island' as const },
+        avatarShape: 'square' as const,
+        button: { title: 'Hire me', url: 'https://example.com' },
+        icons: 'mono' as const,
+      },
+    };
+    const signed = toPublicPageDesign(styled);
+    expect(signed.appearance as unknown).toEqual(styled.appearance);
+    expect(pageDesignFromPublicPage(signed).appearance).toEqual(styled.appearance);
+    expect(normalizePageDesign(styled).ok).toBe(true);
+  });
+});

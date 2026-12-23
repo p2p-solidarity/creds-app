@@ -16,13 +16,14 @@ import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
-import type { PresentedCredentialView } from '@/privateExchange/credentialAnswer';
+import type { PresentedCredentialView } from '@solidarity/shared';
 import { sendCredentialRequest } from '@/privateExchange/credentialExchange';
 import { recipientHexOf } from '@/privateExchange/send';
 import type { OutgoingCredentialRequest } from '@/privateExchange/store';
 
 import { shortDid } from './PassportConsentSheet';
 import { useCredentialOutgoingFor, usePrivateInboxSync } from './usePrivateExchange';
+import { formatDate, formatDateTime } from '@/i18n/dateFormat';
 
 export function CredentialRequestSection({ record }: { readonly record: ProfileRecord }): ReactNode {
   const { t } = useTranslation();
@@ -69,7 +70,7 @@ function CredentialRequestStatus({
       <ThemedSurface variant="inset" padded>
         <ThemedText variant="bodySmall" tone="secondary">
           {request.exp > now
-            ? t('privateExchange.credential.waiting', { date: new Date(request.exp * 1000).toLocaleDateString() })
+            ? t('privateExchange.credential.waiting', { date: formatDate(new Date(request.exp * 1000)) })
             : t('privateExchange.request.expired')}
         </ThemedText>
       </ThemedSurface>
@@ -82,7 +83,7 @@ function CredentialRequestStatus({
         <PresentedCredential key={`${credential.issuerDid}-${String(index)}`} credential={credential} />
       ))}
       <ThemedText variant="caption" tone="tertiary">
-        {t('privateExchange.answer.checkedAt', { time: new Date(answer.verifiedAt * 1000).toLocaleString() })}
+        {t('privateExchange.answer.checkedAt', { time: formatDateTime(new Date(answer.verifiedAt * 1000)) })}
       </ThemedText>
     </ThemedSurface>
   );

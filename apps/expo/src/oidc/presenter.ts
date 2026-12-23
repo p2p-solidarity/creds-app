@@ -36,7 +36,7 @@ import {
 import {
   classifyCredentialFormat,
   selectSdJwtDisclosures,
-} from '@/credentials/selectiveDisclosure';
+} from '@solidarity/shared';
 import type { ProvableClaimEntity } from '@/identity';
 
 import { oidcError, type OidcError } from './errors';

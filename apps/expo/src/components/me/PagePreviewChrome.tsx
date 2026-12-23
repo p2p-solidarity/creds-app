@@ -71,7 +71,7 @@ export function PagePreviewHeader({
             borderWidth: 3,
             borderColor: palette.cardBg,
           }}>
-          <ThemedText variant={headline} style={{ color: PagePalettes.cream.accent, fontFamily }}>
+          <ThemedText variant={headline} style={{ color: PagePalettes.butter.accent, fontFamily }}>
             {(record.displayName.trim().charAt(0) || '?').toUpperCase()}
           </ThemedText>
           {avatarUrl ? (
@@ -207,15 +207,9 @@ export function PagePreviewSectionTitle({
 }: Omit<PagePreviewChromeProps, 'metrics' | 'variant'> & { readonly title: string }): ReactNode {
   return (
     <ThemedText
-      variant="label"
+      variant="titleLarge"
       accessibilityRole="header"
-      style={{
-        color: palette.subtle,
-        opacity: palette.subtleOpacity,
-        fontFamily,
-        letterSpacing: 0.5,
-        marginBottom: 10,
-      }}>
+      style={{ color: palette.text, ...(fontFamily === undefined ? {} : { fontFamily }), marginBottom: 10 }}>
       {title}
     </ThemedText>
   );

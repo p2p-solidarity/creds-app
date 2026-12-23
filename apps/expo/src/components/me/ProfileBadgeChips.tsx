@@ -44,7 +44,7 @@ import {
   type ProfileRecord,
 } from '@solidarity/shared';
 
-import { PageEmptyState } from './PageEmptyState';
+import { pageFontStyle, usePageTheme } from './PageParts';
 import { ICON_TILE_GLYPH, fieldRowStyle, iconTileStyle } from './pageRowStyles';
 
 export interface ProfileBadgeChipsProps {
@@ -52,12 +52,8 @@ export interface ProfileBadgeChipsProps {
   readonly publicRecord: ProfileRecord;
   readonly jws: string;
   readonly nostrUploaded: boolean;
-  /** Only the empty state's reminder uses it — adding a proof otherwise goes
-   *  through the tab's single "＋ 新增" sheet. */
+  /** Nothing saved yet: opens the passport scan. */
   readonly onCreateProof: () => void;
-  /** Folded on the Page by default: the binding checks above keep running,
-   *  only the rows are left out. */
-  readonly expanded: boolean;
 }
 
 export function ProfileBadgeChips({
@@ -65,10 +61,10 @@ export function ProfileBadgeChips({
   publicRecord,
   nostrUploaded,
   onCreateProof,
-  expanded,
 }: ProfileBadgeChipsProps): ReactNode {
   const { t } = useTranslation();
   const c = useThemeColors();
+  const theme = usePageTheme();
   const claims = useDisplayClaims();
   const hydrated = useIdentityData((state) => state.hydrated);
   const hydrate = useIdentityData((state) => state.hydrate);
@@ -154,11 +150,9 @@ export function ProfileBadgeChips({
       });
   };
 
-  if (!expanded) return null;
-
   if (!hydrated) {
     return (
-      <View className="px-4">
+      <View>
         <ThemedSurface variant="inset" padded className="items-center gap-2">
           {loadError ? (
             <>
@@ -189,25 +183,23 @@ export function ProfileBadgeChips({
 
   if (displayableClaims.length === 0) {
     return (
-      <View className="gap-3 px-4">
-        <PageEmptyState
-          art="attestation"
-          title={t('mePage.noAttestations')}
-          message={t('mePage.noAttestationsHint')}
-          action={
-            <ThemedButton
-              label={t('mePage.createProof')}
-              fullWidth
-              onPress={onCreateProof}
-            />
-          }
-        />
-      </View>
+      <PressableScale
+        haptic="tap"
+        onPress={onCreateProof}
+        accessibilityRole="button"
+        accessibilityLabel={t('mePage.addPassport')}
+        className="flex-row items-center"
+        style={{ minHeight: 56, gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.line }}>
+        <SfIcon name="plus" size={16} color={theme.ink} fixedColor />
+        <ThemedText variant="bodyMedium" style={{ fontSize: 16, fontWeight: '500', color: theme.ink }}>
+          {t('mePage.addPassport')}
+        </ThemedText>
+      </PressableScale>
     );
   }
 
   return (
-    <View className="gap-3 px-4">
+    <View className="gap-3">
       {displayableClaims.map((claim) => {
         const presentation = claimPresentation(claim, t);
         const shownLocally = localSubjects.has(claim.claimType);
@@ -232,7 +224,7 @@ export function ProfileBadgeChips({
               <SfIcon name={presentation.icon} size={ICON_TILE_GLYPH} color={Colors.primaryBlue} />
             </View>
             <View className="flex-1" style={{ gap: 1 }}>
-              <ThemedText variant="bodyMedium" numberOfLines={1}>
+              <ThemedText variant="bodyMedium" numberOfLines={1} style={pageFontStyle(theme)}>
                 {presentation.label}
               </ThemedText>
               <ThemedText variant="caption" tone="tertiary" numberOfLines={1}>
@@ -251,7 +243,7 @@ export function ProfileBadgeChips({
   );
 }
 
-function useRefreshBindingCaches(
+export function useRefreshBindingCaches(
   record: ProfileRecord,
   publicRecord: ProfileRecord,
   nostrUploaded: boolean,

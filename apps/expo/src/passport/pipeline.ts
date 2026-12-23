@@ -51,6 +51,9 @@ export interface PassportChipSnapshot {
 
 export interface ValidationError {
   readonly kind: 'validation';
+  /** Which check failed; the screen words it in the user's language. */
+  readonly code: 'numberShort' | 'nationality' | 'expired';
+  /** English, for logs and tests. */
   readonly message: string;
 }
 
@@ -65,19 +68,24 @@ export function validateMrzDraft(
   const passport = draft.passportNumber.trim();
   const nationality = draft.nationalityCode.trim();
   if (passport.length < 6) {
-    return { kind: 'validation', message: 'Passport number is too short.' };
+    return { kind: 'validation', code: 'numberShort', message: 'Passport number is too short.' };
   }
   if (nationality.length !== 3) {
-    return { kind: 'validation', message: 'Nationality code must be 3 letters.' };
+    return { kind: 'validation', code: 'nationality', message: 'Nationality code must be 3 letters.' };
   }
-  const expiry = mrzDate(draft.expiryDate, 'expiry', now);
-  if (expiry && expiry.getTime() + DAY_MS <= now.getTime()) {
-    return { kind: 'validation', message: 'Passport appears to be expired.' };
+  if (isExpired(draft.expiryDate, now)) {
+    return { kind: 'validation', code: 'expired', message: 'Passport appears to be expired.' };
   }
   return null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A passport is valid through its expiry day; a malformed date is not "expired". */
+export function isExpired(expiryYyMmDd: string, now: Date = new Date()): boolean {
+  const expiry = mrzDate(expiryYyMmDd, 'expiry', now);
+  return expiry !== null && expiry.getTime() + DAY_MS <= now.getTime();
+}
 
 export type MrzDateKind = 'birth' | 'expiry';
 
@@ -192,30 +200,6 @@ export function passportPipelineReducer(
       return { ...state, errorMessage: action.message };
   }
 }
-
-/**
- * Step → screen ID + title + subtitle (mirrors Swift
- * `currentScreenID/currentTitle/currentSubtitle` on the view model).
- */
-export const PASSPORT_STEP_META: Readonly<
-  Record<PassportPipelineStep, { readonly id: string; readonly title: string; readonly subtitle: string }>
-> = {
-  mrz: {
-    id: 'PASS-1',
-    title: 'passportSetup.step.details.title',
-    subtitle: 'passportSetup.step.details.subtitle',
-  },
-  nfc: {
-    id: 'PASS-2',
-    title: 'passportSetup.step.read.title',
-    subtitle: 'passportSetup.step.read.subtitle',
-  },
-  persist: {
-    id: 'PASS-3',
-    title: 'passportSetup.step.save.title',
-    subtitle: 'passportSetup.step.save.subtitle',
-  },
-};
 
 /** Translate a Nitro PassportReadResult into the UI snapshot model. */
 export function chipFromNitro(
@@ -463,7 +447,7 @@ export function derivePassportName(dg1MRZData: string): string | null {
   return name.length > 0 ? name : null;
 }
 
-function sanitizeMRZ(raw: string): string {
+export function sanitizeMRZ(raw: string): string {
   const upper = raw.toUpperCase();
   let out = '';
   for (const ch of upper) {

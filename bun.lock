@@ -24,7 +24,7 @@
     },
     "apps/expo": {
       "name": "@solidarity/expo",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "dependencies": {
         "@noble/ciphers": "^2.4.0",
         "@noble/curves": "^2.4.0",
@@ -38,6 +38,7 @@
         "expo": "~58.1.2",
         "expo-application": "~58.1.2",
         "expo-asset": "~58.0.21",
+        "expo-blur": "~58.0.7",
         "expo-build-properties": "~58.0.12",
         "expo-camera": "~58.0.14",
         "expo-clipboard": "~58.0.4",
@@ -46,6 +47,7 @@
         "expo-document-picker": "~58.0.5",
         "expo-file-system": "~58.0.17",
         "expo-font": "~58.0.12",
+        "expo-glass-effect": "~58.0.6",
         "expo-haptics": "~58.0.8",
         "expo-iap": "^5.8.3",
         "expo-image": "~58.0.19",
@@ -137,7 +139,7 @@
     },
     "packages/shared": {
       "name": "@solidarity/shared",
-      "version": "3.3.2",
+      "version": "3.10.0",
       "dependencies": {
         "@noble/ciphers": "^2.5.0",
         "@noble/curves": "^2.5.0",
@@ -1156,6 +1158,8 @@
     "expo-application": ["expo-application@58.1.2", "", { "peerDependencies": { "expo": "*" } }, "sha512-WYFdNHGaxe/j69oYREhK0cKsKYszuIuz399WXYCP+M1grfO+FCWB/RbuMgaXJsLWlzqhNjA/zLgfJ+33FwrQvw=="],
 
     "expo-asset": ["expo-asset@58.0.21", "", { "dependencies": { "@expo/image-utils": "^0.12.7", "expo-constants": "~58.0.16" }, "peerDependencies": { "expo": "*", "react": "*", "react-native": "*" } }, "sha512-qaJmuTtswggXdBQfiUdpxrVGM7l+tH8iEDHwVDMuxyCF/kAau8sUGVuWrDKYNW4yAx7Z8ncgsT8s27pXjRH5GA=="],
+
+    "expo-blur": ["expo-blur@58.0.7", "", { "peerDependencies": { "expo": "*", "react": "*", "react-native": "*" } }, "sha512-QOgYIEPS5s9csY3//E2Q1TQWiFvjfRyGRqTh70Gy/niPP2SFs9NJX2czS+5aNXLSwUvJ4MA22D4SJPVPcC5kJg=="],
 
     "expo-build-properties": ["expo-build-properties@58.0.12", "", { "dependencies": { "@expo/schema-utils": "^58.0.3", "resolve-from": "^5.0.0", "semver": "^7.7.4" }, "peerDependencies": { "expo": "*" } }, "sha512-Wrs1X1iz0kigrBBDs3qILxvXmANccvbsjpR937KqX0Qq7ON6ISk2uJyfz7Tb7/GFhDuJ6MAfW0jR+oryYdOhcg=="],
 

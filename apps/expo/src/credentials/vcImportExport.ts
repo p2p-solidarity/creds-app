@@ -5,7 +5,7 @@ import {
   verifyJwtEs256,
 } from '@solidarity/shared';
 
-import { parseSdJwt } from './selectiveDisclosure';
+import { parseSdJwt } from '@solidarity/shared';
 import type { StoredCredential } from './store';
 
 export const VC_EXPORT_FILENAME = 'creds_vcs.json';

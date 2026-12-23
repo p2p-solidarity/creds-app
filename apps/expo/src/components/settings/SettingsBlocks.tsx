@@ -1,23 +1,21 @@
 /**
- * SettingsBlock primitives — shared by every settings screen so they look
- * the same.
- *
- * Settings are a square, continuous list: card background, 0.5pt hairlines,
- * and no floating cards. That keeps the low-frequency routes visually aligned
- * with the Page tab without changing the routes or actions they expose.
+ * SettingsBlock primitives — shared by every settings screen so they look the
+ * same: a large left title, then 56pt rows on 1px dividers, straight on the
+ * page background (HANDOFF 2026-12: lists use dividers, not cards).
  *
  * Copy budget: a section gets at most ONE short footer line. Anything longer
- * goes behind an ⓘ passed as the header `accessory` (`InfoButton`), unless
- * the user needs it to act safely — then it stays on screen, shortened.
+ * goes behind an ⓘ passed as the `accessory` (`InfoButton`), unless the user
+ * needs it to act safely — then it stays on screen, shortened.
  */
 import type { SFSymbol } from 'expo-symbols';
 import type { ReactNode } from 'react';
-import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { ThemedSwitch } from '@/components/themed/ThemedSwitch';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
+import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
+import { ThemedSwitch, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { fadeUpIn, SCALE } from '@/feedback/motion';
@@ -46,27 +44,7 @@ export function SettingsEnter({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Section header (14pt regular textPrimary, horiz pad 16) + optional ⓘ
-// ─────────────────────────────────────────────────────────────────────────────
-
-export function SettingsBlockSectionHeader({
-  title,
-  accessory,
-}: {
-  title: string;
-  /** Trailing control beside the title — typically an `InfoButton`. */
-  accessory?: ReactNode;
-}) {
-  return (
-    <View className="flex-row items-center px-4" style={{ gap: 6 }}>
-      <Text className="text-[14px] text-text1">{title}</Text>
-      {accessory}
-    </View>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Section container — header + continuous rows + optional footer
+// Section — optional heading + rows on 1px dividers + optional footer
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function SettingsBlockSection({
@@ -76,9 +54,11 @@ export function SettingsBlockSection({
   index,
   children,
 }: {
-  title: string;
+  /** Omit when the rows speak for themselves (the hub's groups). */
+  title?: string;
   /** One short line. Longer context belongs in `accessory` (an ⓘ). */
   footer?: string;
+  /** Trailing control beside the title — typically an `InfoButton`. */
   accessory?: ReactNode;
   /** Position in the screen's entrance cascade; omit for no entrance. */
   index?: number;
@@ -86,32 +66,72 @@ export function SettingsBlockSection({
 }) {
   const body = (
     <>
-      <SettingsBlockSectionHeader title={title} accessory={accessory} />
-      <View className="mx-4 overflow-hidden rounded-card border border-divider bg-cardBg">
-        {children}
-      </View>
-      {footer ? <Text className="px-4 text-[12px] text-text3">{footer}</Text> : null}
+      {title !== undefined ? (
+        <View className="flex-row items-center" style={{ gap: 6 }}>
+          <ThemedText variant="titleLarge" accessibilityRole="header">{title}</ThemedText>
+          {accessory}
+        </View>
+      ) : null}
+      <View className="border-b border-divider">{children}</View>
+      {footer ? <ThemedText variant="bodySmall" tone="secondary">{footer}</ThemedText> : null}
     </>
   );
-  if (index === undefined) return <View className="gap-2">{body}</View>;
+  const style: ViewStyle = { paddingHorizontal: SETTINGS_GUTTER, gap: 10 };
+  if (index === undefined) return <View style={style}>{body}</View>;
+  return <SettingsEnter index={index} style={style}>{body}</SettingsEnter>;
+}
+
+export const SETTINGS_GUTTER = 20;
+
+/** The one row frame: 56pt, a 1px line above, icon, title and what trails it. */
+function RowFrame({
+  icon,
+  leading,
+  title,
+  subtitle,
+  color,
+  disabled = false,
+  children,
+}: {
+  icon?: SFSymbol;
+  leading?: ReactNode;
+  title: string;
+  subtitle?: string;
+  color?: string;
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
+  const c = useThemeColors();
+  const ink = color ?? c.text1;
   return (
-    <SettingsEnter index={index} style={{ gap: 8 }}>
-      {body}
-    </SettingsEnter>
+    <View
+      className="flex-row items-center border-t border-divider"
+      style={{ minHeight: 56, paddingVertical: 8, gap: 12, opacity: disabled ? 0.5 : 1 }}>
+      <View style={{ width: 22, alignItems: 'center', justifyContent: 'center' }}>
+        {leading ?? (icon ? <SfIcon name={icon} size={18} color={ink} /> : null)}
+      </View>
+      <View className="flex-1">
+        <ThemedText variant="bodyMedium" style={{ fontSize: 16, color: ink }}>{title}</ThemedText>
+        {subtitle ? <ThemedText variant="bodySmall" tone="secondary">{subtitle}</ThemedText> : null}
+      </View>
+      {children}
+    </View>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Standard row — icon + title + (subtitle) + (trailing text) + (chevron)
+// Standard row — icon + title + (subtitle) + (value) + (chevron)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface SettingsBlockRowProps {
-  icon: SFSymbol;
+  icon?: SFSymbol;
   /** Drawn in the icon slot instead of `icon` — e.g. the creds mark on 方案. */
   leading?: ReactNode;
   title: string;
   subtitle?: string;
   trailingText?: string;
+  /** Puts the value on a marker stroke: something here still needs doing. */
+  trailingMarker?: string;
   showsChevron?: boolean;
   iconColor?: string;
   titleColor?: string;
@@ -125,6 +145,7 @@ export function SettingsBlockRow({
   title,
   subtitle,
   trailingText,
+  trailingMarker,
   showsChevron = true,
   iconColor,
   titleColor,
@@ -132,65 +153,32 @@ export function SettingsBlockRow({
   disabled = false,
 }: SettingsBlockRowProps) {
   const c = useThemeColors();
-  const resolvedIcon = iconColor ?? c.text1;
-  const resolvedTitle = titleColor ?? c.text1;
   const content = (
-    <View
-      className="flex-row items-center rounded-none border-b border-divider bg-cardBg"
-      style={{
-        paddingHorizontal: 14,
-        paddingVertical: 14,
-        opacity: disabled ? 0.5 : 1,
-        borderBottomWidth: 0.5,
-      }}>
-      <View
-        style={{
-          width: 20,
-          height: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginRight: 12,
-        }}>
-        {leading ?? <SfIcon name={icon} size={14} color={resolvedIcon} />}
-      </View>
-
-      <View className="flex-1">
-        <Text className="text-[15px]" style={{ color: resolvedTitle }}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text className="text-[12px] text-text3" style={{ marginTop: 2 }}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-
-      {trailingText ? (
-        <Text className="text-[13px] text-text2" style={{ marginLeft: 12 }}>
+    <RowFrame icon={icon} leading={leading} title={title} subtitle={subtitle} color={titleColor ?? iconColor} disabled={disabled}>
+      {trailingText === undefined ? null : trailingMarker !== undefined ? (
+        <View style={{ alignSelf: 'center' }}><MarkerText marker={trailingMarker}>{trailingText}</MarkerText></View>
+      ) : (
+        <ThemedText variant="bodySmall" tone="secondary" numberOfLines={1} style={{ fontSize: 14, maxWidth: '50%' }}>
           {trailingText}
-        </Text>
-      ) : null}
-
-      {showsChevron ? (
-        <View style={{ marginLeft: 12 }}>
-          <SfIcon name="chevron.right" size={12} weight="semibold" color={c.text3} />
-        </View>
-      ) : null}
-    </View>
+        </ThemedText>
+      )}
+      {showsChevron ? <SfIcon name="chevron.right" size={13} color={c.text2} /> : null}
+    </RowFrame>
   );
 
-  if (!onPress || disabled) {
-    return content;
-  }
+  if (!onPress || disabled) return content;
   return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={trailingText === undefined ? title : `${title}, ${trailingText}`}>
       {content}
     </PressableScale>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Danger row — destructive accent on icon + title, no chevron
+// Danger row — destructive ink on icon + title, no chevron
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function SettingsBlockDangerRow({
@@ -204,31 +192,7 @@ export function SettingsBlockDangerRow({
   subtitle?: string;
   onPress?: () => void;
 }) {
-  const content = (
-    <View
-      className="flex-row items-center rounded-none border-b border-divider bg-cardBg"
-      style={{ paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 0.5 }}>
-      <View
-        style={{
-          width: 20,
-          height: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginRight: 12,
-        }}>
-        <SfIcon name={icon} size={14} color={Colors.destructive} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-[15px] text-destructive">{title}</Text>
-        {subtitle ? (
-          <Text className="text-[12px] text-text3" style={{ marginTop: 2 }}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-    </View>
-  );
-
+  const content = <RowFrame icon={icon} title={title} subtitle={subtitle} color={Colors.destructive} />;
   if (!onPress) return content;
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
@@ -258,105 +222,15 @@ export function SettingsBlockToggleRow({
   onValueChange: (next: boolean) => void;
   disabled?: boolean;
 }) {
-  const c = useThemeColors();
   return (
-    <View
-      className="flex-row items-center rounded-none border-b border-divider bg-cardBg"
-      style={{
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        opacity: disabled ? 0.5 : 1,
-        borderBottomWidth: 0.5,
-      }}>
-      <View
-        style={{
-          width: 20,
-          height: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginRight: 12,
-        }}>
-        <SfIcon name={icon} size={14} color={iconColor ?? c.text1} />
-      </View>
-      <View className="flex-1">
-        <Text className="text-[15px] text-text1">{title}</Text>
-        {subtitle ? (
-          <Text className="text-[12px] text-text3" style={{ marginTop: 2 }}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
+    <RowFrame icon={icon} title={title} subtitle={subtitle} color={iconColor} disabled={disabled}>
       <ThemedSwitch value={value} onValueChange={onValueChange} disabled={disabled} accessibilityLabel={title} />
-    </View>
+    </RowFrame>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Segment row — icon + label + a 2–3 option segmented control, for a setting
-// small enough to live on the hub instead of its own sub-page
-// ─────────────────────────────────────────────────────────────────────────────
-
-export function SettingsBlockSegmentRow<T extends string>({
-  icon,
-  title,
-  options,
-  value,
-  onChange,
-}: {
-  icon: SFSymbol;
-  title: string;
-  options: readonly { readonly value: T; readonly label: string }[];
-  value: T;
-  onChange: (next: T) => void;
-}) {
-  const c = useThemeColors();
-  return (
-    <View
-      className="flex-row items-center rounded-none border-b border-divider bg-cardBg"
-      style={{ paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 0.5 }}>
-      <View
-        style={{
-          width: 20,
-          height: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginRight: 12,
-        }}>
-        <SfIcon name={icon} size={14} color={c.text1} />
-      </View>
-      <Text className="flex-1 text-[15px] text-text1">{title}</Text>
-      <View className="bg-mutedSurface rounded-button flex-row" style={{ padding: 2 }}>
-        {options.map((option) => {
-          const active = option.value === value;
-          return (
-            <PressableScale
-              key={option.value}
-              haptic="selection"
-              onPress={() => { onChange(option.value); }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={`${title}: ${option.label}`}
-              className="items-center justify-center rounded-button"
-              style={{
-                minHeight: 32,
-                paddingHorizontal: 10,
-                backgroundColor: active ? c.cardBg : 'transparent',
-              }}>
-              <Text
-                className="text-[13px]"
-                style={{ color: active ? c.text1 : c.text2, fontWeight: active ? '600' : '400' }}>
-                {option.label}
-              </Text>
-            </PressableScale>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Info row — icon + label + read-only value (textSecondary, 13pt)
+// Info row — icon + label + read-only value
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function SettingsBlockInfoRow({
@@ -370,31 +244,12 @@ export function SettingsBlockInfoRow({
   value: string;
   iconColor?: string;
 }) {
-  const c = useThemeColors();
-  return (
-    <View
-      className="flex-row items-center rounded-none border-b border-divider bg-cardBg"
-      style={{ paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 0.5 }}>
-      <View
-        style={{
-          width: 20,
-          height: 20,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginRight: 12,
-        }}>
-        <SfIcon name={icon} size={14} color={iconColor ?? c.text1} />
-      </View>
-      <Text className="flex-1 text-[15px] text-text1">{title}</Text>
-      <Text className="text-[13px] text-text2">{value}</Text>
-    </View>
-  );
+  return <SettingsBlockRow icon={icon} title={title} trailingText={value} iconColor={iconColor} showsChevron={false} />;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Screen title — inline nav title (17pt semibold textPrimary, centered).
-// Optional leading/trailing actions render pinned 44×44 icon buttons on the
-// same row so the title stays optically centered.
+// Screen title — a 44pt icon row, then the large title at the left gutter. A tab
+// root passes no leading action, so the title sits alone.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface SettingsScreenTitleLeadingAction {
@@ -418,59 +273,50 @@ export function SettingsScreenTitle({
   leadingAction?: SettingsScreenTitleLeadingAction;
   trailingAction?: SettingsScreenTitleTrailingAction;
 }) {
-  const c = useThemeColors();
-  const hasNavAction = leadingAction != null || trailingAction != null;
   return (
-    <View
-      className="items-center justify-center"
-      style={{
-        paddingHorizontal: hasNavAction ? 56 : 0,
-        paddingVertical: 4,
-        paddingBottom: 12,
-        minHeight: hasNavAction ? 44 : undefined,
-      }}>
-      {leadingAction ? (
-        <PressableScale
-          onPress={leadingAction.onPress}
-          scaleTo={SCALE.icon}
-          accessibilityRole="button"
-          accessibilityLabel={leadingAction.accessibilityLabel}
-          containerStyle={{ position: 'absolute', left: 8, top: 0, bottom: NAV_ACTION_BOTTOM, width: 44 }}
-          style={NAV_ACTION_HIT}>
-          <SfIcon
-            name={leadingAction.icon ?? 'chevron.left'}
-            size={22}
-            weight="semibold"
-            color={c.text1}
-          />
-        </PressableScale>
+    <View style={{ paddingHorizontal: SETTINGS_GUTTER, paddingBottom: 16 }}>
+      {leadingAction != null || trailingAction != null ? (
+        <View className="flex-row items-center justify-between" style={{ height: 44 }}>
+          {leadingAction ? (
+            <NavIcon {...leadingAction} icon={leadingAction.icon ?? 'chevron.left'} edge="left" />
+          ) : <View />}
+          {trailingAction ? <NavIcon {...trailingAction} edge="right" /> : null}
+        </View>
       ) : null}
-      <Text
-        className="text-[17px] font-semibold text-text1"
+      <ThemedText
+        variant="headlineLarge"
+        accessibilityRole="header"
         numberOfLines={1}
-        style={{ maxWidth: '100%' }}>
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={{ marginTop: 4 }}>
         {title}
-      </Text>
-      {trailingAction ? (
-        <PressableScale
-          onPress={trailingAction.onPress}
-          scaleTo={SCALE.icon}
-          accessibilityRole="button"
-          accessibilityLabel={trailingAction.accessibilityLabel}
-          containerStyle={{ position: 'absolute', right: 8, top: 0, bottom: NAV_ACTION_BOTTOM, width: 44 }}
-          style={NAV_ACTION_HIT}>
-          <SfIcon name={trailingAction.icon} size={22} color={c.text1} />
-        </PressableScale>
-      ) : null}
+      </ThemedText>
     </View>
   );
 }
 
-/**
- * The title row pads 4 above and 12 below; stopping the action column 8 short
- * of the bottom centres the icon on the title text, not on the padded box.
- */
-const NAV_ACTION_BOTTOM = 8;
-
-/** Fills the pinned 44pt column so the whole column is the touch target. */
-const NAV_ACTION_HIT: ViewStyle = { flex: 1, alignItems: 'center', justifyContent: 'center' };
+function NavIcon({
+  icon,
+  accessibilityLabel,
+  onPress,
+  edge,
+}: {
+  icon: SFSymbol;
+  accessibilityLabel: string;
+  onPress: () => void;
+  edge: 'left' | 'right';
+}) {
+  const c = useThemeColors();
+  return (
+    <PressableScale
+      onPress={onPress}
+      scaleTo={SCALE.icon}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      containerStyle={edge === 'left' ? { marginLeft: -12 } : { marginRight: -12 }}
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <SfIcon name={icon} size={20} color={c.text1} />
+    </PressableScale>
+  );
+}

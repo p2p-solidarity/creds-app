@@ -1,11 +1,11 @@
 /**
- * Corner radii and shadows by role — the creds.id web tokens 1:1
- * (airmeishi-web `theme.css` `--radius-*` / `--shadow-*`). When the app and
- * the web disagree, the web wins; change both together.
+ * Corner radii and shadows by role (HANDOFF 2026-12): buttons and panels 6,
+ * inputs and images 2, bottom sheets 16. Lists use 1px dividers, not cards, and
+ * only the floating tab bar has a shadow.
  *
  *   button  every CTA, segmented control and icon button          6
- *   card    a bordered content card, link row, QR plate          12
- *   group   a muted settings group / grouped list                12
+ *   card    a bordered content card, link row, QR plate           6
+ *   group   a muted settings group / grouped list                 6
  *   field   text inputs, inline code / marker chips               2
  *   xs      small inner pieces (segment thumb, tag)               2
  *   sheet   bottom sheets and modal panels                       16
@@ -21,8 +21,8 @@ import { Colors } from './Colors';
 
 export const Radius = {
   button: 6,
-  card: 12,
-  group: 12,
+  card: 6,
+  group: 6,
   field: 2,
   xs: 2,
   sheet: 16,
@@ -31,12 +31,13 @@ export const Radius = {
 
 export type RadiusRole = keyof typeof Radius;
 
-export type ShadowRole = 'avatar' | 'lift' | 'sheet';
+export type ShadowRole = 'avatar' | 'lift' | 'sheet' | 'tab';
 
 const SHADOW_KEY = {
   avatar: 'shadowAvatar',
   lift: 'shadowLift',
   sheet: 'shadowSheet',
+  tab: 'shadowTab',
 } as const satisfies Record<ShadowRole, string>;
 
 /** `boxShadow` for a role; reads through the Colors proxy so it follows light/dark. */

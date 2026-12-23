@@ -3,15 +3,17 @@
  * shows a row only when there is something waiting for the user.
  */
 import { router } from 'expo-router';
+import type { SFSymbol } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
-import { ThemedSurface, ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
-import { Radius } from '@/constants/radius';
+import { ThemedText } from '@/components/themed';
+import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
+import { useMarker } from '@/page/marker';
 
 import {
   usePendingCredentialIncoming,
@@ -30,29 +32,44 @@ export function PrivateRequestsRow(): ReactNode {
   if (count === 0) return null;
 
   return (
-    <View className="px-4 pb-3">
-      <ThemedSurface
-        variant="card"
-        style={{
-          borderRadius: Radius.group,
-          borderWidth: 0.5,
-          borderColor: Colors.primaryBlue,
-          backgroundColor: Colors.chipSurface,
-        }}
-      >
-        <PressableScale
-          onPress={() => { router.push('/inbox'); }}
-          accessibilityRole="button"
-          accessibilityLabel={t('privateExchange.inbox.row', { count })}
-          style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}
-        >
-          <SfIcon name="lock" size={18} color={Colors.primaryBlue} />
-          <ThemedText variant="bodyMedium" tabularNums style={{ flex: 1 }}>
-            {t('privateExchange.inbox.row', { count })}
-          </ThemedText>
-          <SfIcon name="chevron.right" size={12} color={Colors.text2} />
-        </PressableScale>
-      </ThemedSurface>
-    </View>
+    <WaitingRow
+      icon="bubble.left"
+      label={t('privateExchange.inbox.title')}
+      count={count}
+      accessibilityLabel={t('privateExchange.inbox.row', { count })}
+      onPress={() => { router.push('/inbox'); }}
+    />
+  );
+}
+
+/** One line for something waiting: icon, words, the count on the marker. */
+export function WaitingRow({
+  icon,
+  label,
+  count,
+  accessibilityLabel,
+  onPress,
+}: {
+  readonly icon: SFSymbol;
+  readonly label: string;
+  readonly count: number;
+  readonly accessibilityLabel: string;
+  readonly onPress: () => void;
+}): ReactNode {
+  const c = useThemeColors();
+  const marker = useMarker();
+  return (
+    <PressableScale
+      haptic="tap"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      className="flex-row items-center"
+      style={{ minHeight: 56, gap: 14, borderTopWidth: 1, borderBottomWidth: 1, marginTop: -1, borderColor: c.divider }}>
+      <SfIcon name={icon} size={19} color={c.text1} />
+      <ThemedText variant="bodyMedium" style={{ flex: 1, fontSize: 16 }}>{label}</ThemedText>
+      <View><MarkerText marker={marker}>{String(count)}</MarkerText></View>
+      <SfIcon name="chevron.right" size={13} color={c.text2} />
+    </PressableScale>
   );
 }

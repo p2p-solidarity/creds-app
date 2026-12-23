@@ -44,6 +44,14 @@ function xProfilePayload(body: string, handle: string): string | null {
   return null;
 }
 
+/** `&#064;` / `&#x2022;` → characters. Threads escapes every non-ASCII and `@` this way. */
+function decodeNumericEntities(text: string): string {
+  return text.replace(/&#(x[0-9a-f]+|[0-9]+);/giu, (whole, code: string) => {
+    const point = code.startsWith('x') || code.startsWith('X') ? Number.parseInt(code.slice(1), 16) : Number.parseInt(code, 10);
+    return Number.isInteger(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : whole;
+  });
+}
+
 /**
  * Does this page's owner field carry the marker? For X without its embedded
  * profile the answer needs the bio's t.co hops, returned for the caller to fetch.
@@ -58,6 +66,13 @@ export function markerInPage(
   switch (platform) {
     case 'website':
       return verdict(bioCarriesMarker(body, name));
+    case 'threads': {
+      // The field must be this account's: it ends "…with @<handle>." (&#064;-escaped).
+      const field = PROOF_PLATFORMS.threads.field?.(handle);
+      const bios = field === undefined ? [] : fieldValues(body, field.start, field.stop).map(decodeNumericEntities);
+      const own = (bio: string) => bio.toLowerCase().endsWith(`@${handle.toLowerCase()}.`);
+      return verdict(bios.some((bio) => own(bio) && bioCarriesMarker(bio, name)));
+    }
     case 'telegram':
     case 'github': {
       const field = PROOF_PLATFORMS[platform].field?.(handle);

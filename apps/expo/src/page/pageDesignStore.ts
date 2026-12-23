@@ -95,6 +95,8 @@ interface PageDesignState {
   readonly setBlockVisible: (id: string, visible: boolean) => void;
   readonly moveBlock: (id: string, direction: 'up' | 'down') => void;
   readonly setAppearance: (patch: Partial<PageAppearance>) => void;
+  /** For changes that remove a key (palette, icons, cover, button): a patch can only add. */
+  readonly replaceAppearance: (appearance: PageAppearance) => void;
   readonly syncLapsedEvidence: (evidence: readonly LapsedEvidence[]) => void;
   readonly dismissLapsedAlert: () => void;
   /** Seed the local editor from a signed Page after profile hydration, but
@@ -161,6 +163,9 @@ export const usePageDesignStore = create<PageDesignState>((set, get) => {
         ...get().design,
         appearance: { ...get().design.appearance, ...patch },
       });
+    },
+    replaceAppearance: (appearance) => {
+      commit({ ...get().design, appearance });
     },
     syncLapsedEvidence: (evidence) => {
       const current = get().design;

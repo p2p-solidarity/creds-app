@@ -47,7 +47,6 @@
  * policy).
  */
 import { create } from 'zustand';
-import { useShallow } from 'zustand/shallow';
 import { z } from 'zod';
 
 import { useRecentUpdatesStore } from '@/contacts/recentUpdates';
@@ -144,6 +143,11 @@ export interface VerifiedSnapshot {
   /** The manual contact the user merged into this Page (`contacts/repository`
    *  id). Device-owned; null when not merged. */
   readonly linkedContactId: string | null;
+  /** Device-owned labels, same rules as `note`. */
+  readonly tags: readonly string[];
+  /** ISO timestamp of the first save on this device; unlike `verifiedAt` it
+   *  never moves, so it can stand for when the user met this person. */
+  readonly savedAt: string;
   /** Same-timestamp, different-content forks kept as conflict markers. */
   readonly conflicts: readonly VerifiedConflict[];
 }
@@ -275,7 +279,7 @@ export function mergeVerifiedSnapshot(
   if (!existing) {
     return {
       kind: 'saved',
-      snapshot: { kind: 'verified', did: record.did, scope, record, jws, verifiedAt: nowIso, note: null, phone: null, email: null, handle: null, linkedContactId: null, conflicts: [] },
+      snapshot: { kind: 'verified', did: record.did, scope, record, jws, verifiedAt: nowIso, note: null, phone: null, email: null, handle: null, linkedContactId: null, tags: [], savedAt: nowIso, conflicts: [] },
     };
   }
 
@@ -306,6 +310,8 @@ export function mergeVerifiedSnapshot(
         email: existing.email,
         handle: existing.handle,
         linkedContactId: existing.linkedContactId,
+        tags: existing.tags,
+        savedAt: existing.savedAt,
         conflicts: [],
       },
     };
@@ -337,6 +343,8 @@ interface PersistedVerifiedEntry {
   readonly email?: unknown;
   readonly handle?: unknown; // absent on entries saved before usernames — back-compat
   readonly linkedContactId?: unknown;
+  readonly tags?: unknown; // absent on entries saved before 2.0.4 — back-compat
+  readonly savedAt?: unknown; // absent on entries saved before 2.0.4 → `verifiedAt`
   readonly conflicts?: unknown; // absent on pre-T5 entries — back-compat
 }
 
@@ -414,6 +422,8 @@ function readPersistedVerified(entry: PersistedVerifiedEntry): VerifiedSnapshot 
     email: persistedText(entry.email),
     handle: persistedText(entry.handle),
     linkedContactId: persistedText(entry.linkedContactId),
+    tags: Array.isArray(entry.tags) ? entry.tags.filter((tag): tag is string => persistedText(tag) !== null) : [],
+    savedAt: persistedText(entry.savedAt) ?? entry.verifiedAt,
     conflicts: readPersistedConflicts(entry.conflicts),
   };
 }
@@ -474,6 +484,8 @@ function writePersisted(
               email: snapshot.email,
               handle: snapshot.handle,
               linkedContactId: snapshot.linkedContactId,
+              tags: snapshot.tags,
+              savedAt: snapshot.savedAt,
               conflicts: snapshot.conflicts.map((c) => ({
                 record: c.record,
                 jws: c.jws,
@@ -534,6 +546,8 @@ interface ProfileSnapshotState {
   readonly setHandle: (did: string, handle: string | null) => void;
   /** Merge (contact id) or unmerge (null) a manual contact into this Page. */
   readonly linkContact: (did: string, contactId: string | null) => void;
+  /** Replace the device-owned tags of a saved Page. */
+  readonly setTags: (did: string, tags: readonly string[]) => void;
   /** Insert-or-replace by `stableDeclaredId(sourceUrl)` — re-pasting the
    * same link page updates the saved link list rather than duplicating. */
   readonly upsertDeclared: (
@@ -566,7 +580,13 @@ export const useProfileSnapshotStore = create<ProfileSnapshotState>((set, get) =
     const outcome: SnapshotMergeOutcome = sibling
       ? {
           ...merged,
-          snapshot: { ...merged.snapshot, handle: sibling.handle, linkedContactId: sibling.linkedContactId },
+          snapshot: {
+            ...merged.snapshot,
+            handle: sibling.handle,
+            linkedContactId: sibling.linkedContactId,
+            tags: sibling.tags,
+            savedAt: sibling.savedAt,
+          },
         }
       : merged;
     if (existing && outcome.kind === 'saved') {
@@ -615,6 +635,10 @@ export const useProfileSnapshotStore = create<ProfileSnapshotState>((set, get) =
     patchAllScopes(did, { linkedContactId: contactId });
   },
 
+  setTags: (did, tags) => {
+    patchAllScopes(did, { tags });
+  },
+
   upsertDeclared: (sourceUrl, title, links) => {
     const writeEpoch = captureLocalDataEpoch();
     const id = stableDeclaredId(sourceUrl);
@@ -654,7 +678,7 @@ export const useProfileSnapshotStore = create<ProfileSnapshotState>((set, get) =
 /** Patch person-level device fields on every stored scope of a did. */
 function patchAllScopes(
   did: string,
-  patch: Partial<Pick<VerifiedSnapshot, 'handle' | 'linkedContactId'>>,
+  patch: Partial<Pick<VerifiedSnapshot, 'handle' | 'linkedContactId' | 'tags'>>,
 ): void {
   const writeEpoch = captureLocalDataEpoch();
   const { snapshots } = useProfileSnapshotStore.getState();
@@ -665,7 +689,7 @@ function patchAllScopes(
     const current = next.get(key);
     if (current?.kind !== 'verified') continue;
     const updated = { ...current, ...patch };
-    if (updated.handle === current.handle && updated.linkedContactId === current.linkedContactId) continue;
+    if (updated.handle === current.handle && updated.linkedContactId === current.linkedContactId && updated.tags === current.tags) continue;
     next.set(key, updated);
     changed = true;
   }
@@ -754,9 +778,3 @@ export function sortedProfileSnapshots(
   declared.sort((a, b) => (a.importedAt < b.importedAt ? 1 : a.importedAt > b.importedAt ? -1 : 0));
   return [...verified, ...declared];
 }
-
-/** `useShallow` is required: this selector derives a fresh array every
- * call, and Zustand v5's `useSyncExternalStore` snapshot caching would
- * otherwise treat that new reference as a state change on every render. */
-export const useSortedProfileSnapshots = (): readonly ProfileSnapshot[] =>
-  useProfileSnapshotStore(useShallow((s) => sortedProfileSnapshots(s.snapshots)));

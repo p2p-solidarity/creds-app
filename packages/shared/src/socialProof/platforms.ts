@@ -7,7 +7,7 @@
  * Markup changes on a platform make checks fail closed, never pass.
  */
 
-export type ProofPlatform = 'x' | 'x-link' | 'x-profile' | 'telegram' | 'github' | 'website';
+export type ProofPlatform = 'x' | 'x-link' | 'x-profile' | 'telegram' | 'threads' | 'github' | 'website';
 
 export interface PlatformRule {
   readonly handlePattern: RegExp;
@@ -54,6 +54,14 @@ export const PROOF_PLATFORMS: Readonly<Record<ProofPlatform, PlatformRule>> = {
     path: (h) => `/${h}`,
     field: () => ({ start: '<meta property="og:description" content="', stop: '"' }),
   },
+  // Logged-out threads.com serves the bio in og:description (its `name="description"`
+  // is cut short), ending "…with &#064;<handle>." — checked in pageCheck.ts.
+  threads: {
+    handlePattern: /^[A-Za-z0-9._]{1,30}$/u,
+    host: () => 'www.threads.com',
+    path: (h) => `/@${h}`,
+    field: () => ({ start: '<meta property="og:description" content="', stop: '"' }),
+  },
   // Profile social links render with rel="nofollow me"; README links never carry "me".
   github: {
     handlePattern: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u,
@@ -71,7 +79,7 @@ export const PROOF_PLATFORMS: Readonly<Record<ProofPlatform, PlatformRule>> = {
 };
 
 /** Hosts a "website" proof may never target — they have their own rules or are ours. */
-const RESERVED_WEBSITE_HOSTS = new Set(['x.com', 'twitter.com', 't.co', 't.me', 'github.com', 'creds.id']);
+const RESERVED_WEBSITE_HOSTS = new Set(['x.com', 'twitter.com', 't.co', 't.me', 'threads.com', 'threads.net', 'github.com', 'creds.id']);
 
 export function isAllowedWebsiteHost(host: string): boolean {
   if (!PROOF_PLATFORMS.website.handlePattern.test(host)) return false;

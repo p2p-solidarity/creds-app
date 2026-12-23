@@ -2,12 +2,13 @@
  * Settings → Open-source licenses: every third-party component in this build,
  * grouped by where it comes from (JavaScript, iOS, Android, Rust, fonts), as
  * rounded setting groups. A row opens the component's license text. The list
- * is long (~800 rows), so it is a virtualised SectionList, not a ScrollView of
- * SettingsBlockSections.
+ * is long (~800 rows), so it is one FlashList of headers and rows (recycled), not
+ * a ScrollView of SettingsBlockSections.
  */
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
-import { Linking, SectionList, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { Linking, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/common/PressableScale';
@@ -25,20 +26,26 @@ interface Row {
   readonly key: string;
 }
 
+type Entry =
+  | { readonly kind: 'header'; readonly key: string; readonly id: LicenseGroupId; readonly count: number; readonly top: boolean }
+  | { readonly kind: 'row'; readonly key: string; readonly row: Row; readonly first: boolean; readonly last: boolean };
+
 export function OpenSourceLicensesList(): ReactNode {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const sections = LICENSE_GROUPS.filter((g) => g.items.length > 0).map((g) => ({
-    id: g.id,
-    data: g.items.map((item, i): Row => ({ item, key: licenseKey(g.id, i) })),
-  }));
+  const entries: Entry[] = LICENSE_GROUPS.filter((g) => g.items.length > 0).flatMap((g, gi): Entry[] => [
+    { kind: 'header', key: `h:${g.id}`, id: g.id, count: g.items.length, top: gi === 0 },
+    ...g.items.map((item, i): Entry => {
+      const key = licenseKey(g.id, i);
+      return { kind: 'row', key, row: { item, key }, first: i === 0, last: i === g.items.length - 1 };
+    }),
+  ]);
 
   return (
-    <SectionList
-      sections={sections}
-      keyExtractor={(row) => row.key}
-      stickySectionHeadersEnabled={false}
-      initialNumToRender={20}
+    <FlashList
+      data={entries}
+      keyExtractor={(entry) => entry.key}
+      getItemType={(entry) => entry.kind}
       contentContainerStyle={{ paddingTop: 16, paddingBottom: 48 + insets.bottom }}
       ListHeaderComponent={
         <View style={{ gap: 16, marginBottom: 24 }}>
@@ -55,15 +62,15 @@ export function OpenSourceLicensesList(): ReactNode {
           </ThemedSurface>
         </View>
       }
-      renderSectionHeader={({ section }) => (
-        <ThemedText variant="bodyMedium" className="px-4" style={{ marginBottom: 8 }}>
-          {`${t(`licenses.group.${section.id satisfies LicenseGroupId}`)} · ${section.data.length}`}
-        </ThemedText>
-      )}
-      renderSectionFooter={() => <View style={{ height: 24 }} />}
-      renderItem={({ item: row, index, section }) => (
-        <LicenseRow row={row} first={index === 0} last={index === section.data.length - 1} />
-      )}
+      renderItem={({ item: entry }) =>
+        entry.kind === 'header' ? (
+          <ThemedText variant="bodyMedium" className="px-4" style={{ marginBottom: 8, marginTop: entry.top ? 0 : 24 }}>
+            {`${t(`licenses.group.${entry.id}`)} · ${String(entry.count)}`}
+          </ThemedText>
+        ) : (
+          <LicenseRow row={entry.row} first={entry.first} last={entry.last} />
+        )
+      }
     />
   );
 }

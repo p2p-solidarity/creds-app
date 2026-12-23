@@ -138,7 +138,7 @@ export function LinksStep({
         footer={
           drafts.length > 0 ? (
             <ThemedButton
-              label={t('ob.links.signCount', { count: drafts.length })}
+              label={drafts.length === 1 ? t('ob.links.signOne') : t('ob.links.signCount', { count: drafts.length })}
               variant="primary"
               fullWidth
               loading={saving}

@@ -26,11 +26,12 @@
  * silently resolves false.
  */
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { create } from 'zustand';
 
 import { WindowOverlay } from '@/components/common/WindowOverlay';
-import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
+import { ThemedButton, ThemedText } from '@/components/themed';
+import { FeedbackSheet } from '@/feedback/FeedbackSheet';
 import { translate } from '@/i18n';
 
 interface ConfirmRequest {
@@ -50,9 +51,6 @@ interface ConfirmStore {
 }
 
 let nextId = 1;
-
-/** Absorbs taps on the card so they do not reach the dismiss backdrop. */
-const absorbPress = (): void => undefined;
 
 const useConfirmStore = create<ConfirmStore>((set, get) => ({
   queue: [],
@@ -104,66 +102,26 @@ export function ConfirmDialogOverlay(): ReactNode {
       onRequestClose={onDismiss}
     >
       {head ? (
-        <View style={styles.root}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={onDismiss}
-            accessibilityLabel="Dismiss"
-          />
-          <Pressable onPress={absorbPress} style={styles.cardWrap}>
-            <ThemedSurface variant="elevated" padded>
-              <ThemedText variant="titleMedium" style={styles.title}>
-                {head.title}
-              </ThemedText>
-              {head.message ? (
-                <ThemedText
-                  variant="bodyMedium"
-                  tone="secondary"
-                  style={styles.message}
-                >
-                  {head.message}
-                </ThemedText>
-              ) : null}
-              <View style={styles.actions}>
-                <ThemedButton
-                  label={head.cancelLabel}
-                  variant="secondary"
-                  onPress={onDismiss}
-                />
-                <ThemedButton
-                  label={head.confirmLabel}
-                  variant={head.destructive ? 'destructive' : 'primary'}
-                  onPress={onConfirm}
-                />
-              </View>
-            </ThemedSurface>
-          </Pressable>
-        </View>
+        <FeedbackSheet
+          key={head.id}
+          title={head.title}
+          action={{ label: head.cancelLabel, onPress: onDismiss }}
+          onDismiss={onDismiss}>
+          {head.message ? (
+            <ThemedText variant="bodyMedium" tone="secondary">
+              {head.message}
+            </ThemedText>
+          ) : null}
+          <View style={{ paddingTop: 8 }}>
+            <ThemedButton
+              label={head.confirmLabel}
+              variant={head.destructive ? 'destructive' : 'primary'}
+              fullWidth
+              onPress={onConfirm}
+            />
+          </View>
+        </FeedbackSheet>
       ) : null}
     </WindowOverlay>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  cardWrap: {
-    width: '100%',
-    paddingHorizontal: 32,
-  },
-  title: {
-    marginBottom: 8,
-  },
-  message: {
-    marginBottom: 20,
-  },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-  },
-});

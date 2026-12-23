@@ -51,7 +51,7 @@ import {
 import {
   PREVIEW_METRICS,
   blockItems,
-  fontFor,
+  usePageFont,
   paletteFor,
   type PageLivePreviewVariant,
   type PreviewItem,
@@ -80,6 +80,9 @@ export interface PageLivePreviewProps {
    *  paint (hidden ones dimmed and tagged) so they can be found. Visitors
    *  never pass it. */
   readonly editing?: PreviewBlockEditing;
+  /** Only the blocks after the links, straight on the caller's own ground: the
+   *  Page view and the editor draw the header and the links themselves. */
+  readonly blocksOnly?: boolean;
 }
 
 export interface PreviewBlockEditing {
@@ -100,11 +103,12 @@ export function PageLivePreview({
   variant = 'editor',
   handle = null,
   editing,
+  blocksOnly = false,
 }: PageLivePreviewProps): ReactNode {
   const { t } = useTranslation();
   const drag = useRowDragController();
   const palette = paletteFor(appearance);
-  const fontFamily = fontFor(appearance.font);
+  const fontFamily = usePageFont(appearance);
   const metrics = PREVIEW_METRICS[variant];
   const chrome = { palette, metrics, fontFamily, variant };
   const renderedBlocks = blocks.filter(
@@ -146,18 +150,21 @@ export function PageLivePreview({
     );
   };
 
+  const readOnlyBlocks = (editing === undefined ? renderedBlocks : renderedBlocks.filter((block) => block.type === 'links'))
+    .filter((block) => !blocksOnly || block.type !== 'links');
+
   const content = (
     <View
-      style={{
+      style={blocksOnly ? undefined : {
         paddingTop: metrics.padTop,
         paddingHorizontal: metrics.padX,
         paddingBottom: metrics.padBottom,
       }}>
-      <PagePreviewHeader record={record} handle={handle} {...chrome} />
+      {blocksOnly ? null : <PagePreviewHeader record={record} handle={handle} {...chrome} />}
 
-      {renderedBlocks.length === 0 ? <PagePreviewEmpty {...chrome} /> : null}
+      {renderedBlocks.length === 0 && !blocksOnly ? <PagePreviewEmpty {...chrome} /> : null}
 
-      {(editing === undefined ? renderedBlocks : renderedBlocks.filter((block) => block.type === 'links')).map((block) => (
+      {readOnlyBlocks.map((block) => (
         <View key={block.id} style={{ marginTop: metrics.sectionGap }}>
           {renderBody(block)}
         </View>
@@ -195,106 +202,34 @@ export function PageLivePreview({
         </View>
       ) : null}
 
-      <PagePreviewFooter appearance={appearance} {...chrome} />
+      {blocksOnly ? null : <PagePreviewFooter appearance={appearance} {...chrome} />}
     </View>
   );
 
+  if (blocksOnly) return content;
   return <PageGround appearance={appearance}>{content}</PageGround>;
 }
 
-/**
- * One block exactly as the Page paints it, on the Page's own ground — the
- * block editor's live card, so a title, item or style change shows at once.
- */
-export function PageBlockPreview({
-  block,
-  record,
+/** The palette's ground: one stop is flat, Sky runs top to bottom as on creds.id. */
+export function PageGround({
   appearance,
-  emptyHint,
-}: {
-  readonly block: PageBlock;
-  readonly record: ProfileRecord;
-  readonly appearance: PageAppearance;
-  /** Shown in the block's own shape while it has no items yet. */
-  readonly emptyHint?: string;
-}): ReactNode {
-  const palette = paletteFor(appearance);
-  const fontFamily = fontFor(appearance.font);
-  const metrics = PREVIEW_METRICS.public;
-  const items = blockItems(block, record);
-  return (
-    <PageGround appearance={appearance}>
-      <View style={{ padding: metrics.padX, gap: 4 }}>
-        {block.type === 'text' ? null : <PagePreviewSectionTitle title={block.title} palette={palette} fontFamily={fontFamily} />}
-        <PreviewBlockItems
-          block={block}
-          items={items}
-          palette={palette}
-          metrics={metrics}
-          textColor={palette.text}
-          fontFamily={fontFamily}
-          variant="public"
-          emptyHint={emptyHint}
-        />
-      </View>
-    </PageGround>
-  );
-}
-
-/**
- * Some items of a block on the Page's ground, without the section title — a
- * single link's card in its action sheet, at the size the block uses.
- */
-export function PageItemsPreview({
-  block,
-  items,
-  appearance,
-}: {
-  readonly block: PageBlock;
-  readonly items: readonly PreviewItem[];
-  readonly appearance: PageAppearance;
-}): ReactNode {
-  const palette = paletteFor(appearance);
-  const metrics = PREVIEW_METRICS.public;
-  return (
-    <PageGround appearance={appearance}>
-      <View style={{ padding: metrics.padX }}>
-        <PreviewBlockItems
-          block={block}
-          items={items}
-          palette={palette}
-          metrics={metrics}
-          textColor={palette.text}
-          fontFamily={fontFor(appearance.font)}
-          variant="public"
-        />
-      </View>
-    </PageGround>
-  );
-}
-
-/** The ground is the web palette's: one stop is flat; the gradient template
- *  runs 165° and sun 180°, as `GRADIENT_GROUND` / `SUN_GROUND` do. */
-function PageGround({
-  appearance,
+  fill = false,
   children,
 }: {
   readonly appearance: PageAppearance;
+  /** The whole screen instead of a rounded sample. */
+  readonly fill?: boolean;
   readonly children: ReactNode;
 }): ReactNode {
   const palette = paletteFor(appearance);
-  const frame = { borderRadius: PHONE_SCREEN_RADIUS, overflow: 'hidden' as const };
+  const frame = fill ? { flex: 1 } : { borderRadius: PHONE_SCREEN_RADIUS, overflow: 'hidden' as const };
   const [first = palette.cardBg, second, ...rest] = palette.stops;
   if (second === undefined) {
     return <View style={[frame, { backgroundColor: first }]}>{children}</View>;
   }
-  const diagonal = appearance.template === 'gradient';
+  const [l0 = 0, l1 = 1, ...lRest] = palette.locations;
   return (
-    <LinearGradient
-      colors={[first, second, ...rest]}
-      start={diagonal ? { x: 0.37, y: 0 } : { x: 0.5, y: 0 }}
-      end={diagonal ? { x: 0.63, y: 1 } : { x: 0.5, y: 1 }}
-      style={frame}>
+    <LinearGradient colors={[first, second, ...rest]} locations={[l0, l1, ...lRest]} style={frame}>
       {children}
     </LinearGradient>
   );

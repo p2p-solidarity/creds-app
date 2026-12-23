@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 
 import { resolveProfileByHandle } from '@/handles/resolveProfile';
 import { resolveProfileByNpub } from '@/nostr/resolveProfile';
-import { presentVerifiedPageResolving, presentVerifiedPageResult } from '@/scan/verifiedPageResult';
+import { shortNpub, pageAddressOf } from '@/scan/pageAddress';
+import { presentVerifiedPageResult, resolveVerifiedPage } from '@/scan/verifiedPageResult';
 import { verifyFragment } from '@/scan/verifiedPageHandler';
 import { isDeveloperOnlyDeepLinkKind } from '@/scan/technicalFlowGate';
 import { pushToast } from '@/feedback/toast';
@@ -47,10 +48,9 @@ export function handleDeepLink(raw: string): DeepLinkRoute {
       break;
     case 'verifiedProfile':
       // Same local-only verify pipeline the scanner uses, presented through
-      // the same globally-mounted `VerifiedPageResultSheet` (`_layout.tsx`)
-      // — no route push needed, the sheet reacts to the store regardless of
-      // which screen is currently focused.
-      presentVerifiedPageResult(verifyFragment(route.fragment));
+      // the same screen: `ScanResultRoutes` opens `app/scan/page.tsx` when
+      // the store fills, so no route push here.
+      presentVerifiedPageResult(verifyFragment(route.fragment), false);
       break;
     case 'verifiedPointer': {
       // Short `#nostr:<npub>` form — open the sheet in its loading state,
@@ -59,15 +59,21 @@ export function handleDeepLink(raw: string): DeepLinkRoute {
       // Fire-and-forget: the sheet is store-driven, so it doesn't matter that
       // `handleDeepLink` returns before resolution completes.
       // `resolveProfileByNpub` never throws.
-      const present = presentVerifiedPageResolving();
-      void resolveProfileByNpub(route.npub, { onInterim: present }).then(present);
+      resolveVerifiedPage({ address: shortNpub(route.npub), scanned: false }, (onInterim) =>
+        resolveProfileByNpub(route.npub, { onInterim }));
       break;
     }
     case 'verifiedHandle': {
-      const present = presentVerifiedPageResolving();
-      void resolveProfileByHandle(route.handle, { onInterim: present }).then(present);
+      resolveVerifiedPage({ address: pageAddressOf(route.handle), scanned: false }, (onInterim) =>
+        resolveProfileByHandle(route.handle, { onInterim }));
       break;
     }
+    case 'siteVerify':
+      router.push({ pathname: '/site-verify', params: { req: route.request } });
+      break;
+    case 'shownProof':
+      router.push({ pathname: '/scan/proof', params: { code: route.code } });
+      break;
     case 'webSign':
       // App↔Web per-action signing (research §4, G3). Stage the request (or an
       // honest decode error) and open the consent review screen. The review
