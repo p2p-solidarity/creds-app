@@ -8,7 +8,7 @@ import { useEffect, useMemo } from 'react';
 import { credentialTrustDisplayLevelFor } from '@/credentials/trustDisplay';
 import { useDisplayClaims, useIdentityData } from '@/identity';
 
-import { isAdultAt, privateClaimsExpiry, readPassportPrivateClaims } from './privateClaims';
+import { isAdultAt, privateClaimsExpiry, readPassportPrivateClaims, usePrivateClaimsRevision } from './privateClaims';
 
 export const PASSPORT_PROOF_KINDS = ['human', 'age', 'nationality', 'name'] as const;
 export type PassportProofKind = (typeof PASSPORT_PROOF_KINDS)[number];
@@ -47,6 +47,8 @@ export function usePassportSummary(): PassportSummary {
   const hydrate = useIdentityData((state) => state.hydrate);
   const cards = useIdentityData((state) => state.identityCards);
   const claims = useDisplayClaims();
+  // Read the private record again whenever it is written or forgotten.
+  const revision = usePrivateClaimsRevision((state) => state.revision);
   useEffect(() => {
     if (!hydrated) void hydrate().catch(() => undefined);
   }, [hydrate, hydrated]);
@@ -70,5 +72,6 @@ export function usePassportSummary(): PassportSummary {
         ...(privateClaims.sex === undefined ? {} : { sex: privateClaims.sex }),
       },
     };
-  }, [cards, claims, hydrated]);
+    // `revision` stands for the MMKV record read above.
+  }, [cards, claims, hydrated, revision]);
 }

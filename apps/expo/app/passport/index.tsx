@@ -397,6 +397,9 @@ export default function PassportSetup() {
         metadataTags,
       });
 
+      // Before the card: screens showing the passport redraw when the card arrives, and read this record then.
+      recordPassportPrivateClaims({ credentialId: cardId, chip, draft, chipVerified, expiry, now });
+
       await useIdentityData.getState().upsertIdentityCard({
         id: cardId,
         type: 'passport',
@@ -428,7 +431,6 @@ export default function PassportSetup() {
       for (const c of claims) {
         await useIdentityData.getState().upsertProvableClaim(c);
       }
-      recordPassportPrivateClaims({ credentialId: cardId, chip, draft, chipVerified, expiry, now });
 
       pushToast(
         developerMode && chip.isSimulated
