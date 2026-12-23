@@ -1,9 +1,8 @@
 /** Delete one person from their detail screen: the name as the title, one red
  *  action. Mount it to open it. */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { BottomSheet } from '@/components/common/BottomSheet';
-import { ThemedButton } from '@/components/themed';
+import { ConfirmDestructiveSheet } from '@/components/common/ConfirmDestructiveSheet';
 import { useTranslation } from '@/i18n';
 
 export function DeletePersonSheet({
@@ -17,26 +16,12 @@ export function DeletePersonSheet({
   readonly onClose: () => void;
 }): ReactNode {
   const { t } = useTranslation();
-  const [pressed, setPressed] = useState(false);
   return (
-    <BottomSheet
-      visible
+    <ConfirmDestructiveSheet
       title={t('peopleList.deleteNameTitle', { name })}
-      actionLabel={t('common.cancel')}
-      onClose={onClose}>
-      {(close) => (
-        <ThemedButton
-          fullWidth
-          size="lg"
-          variant="destructiveFill"
-          label={t('peopleList.delete')}
-          disabled={pressed}
-          onPress={() => {
-            setPressed(true);
-            close(onDelete);
-          }}
-        />
-      )}
-    </BottomSheet>
+      confirmLabel={t('peopleList.delete')}
+      onConfirm={onDelete}
+      onClose={onClose}
+    />
   );
 }

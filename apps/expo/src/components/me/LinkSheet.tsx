@@ -9,6 +9,7 @@ import { Linking, View } from 'react-native';
 import { CredsMark } from '@/components/brand/CredsMark';
 import { VerifiedArcs } from '@/components/brand/VerifiedArcs';
 import { BottomSheet } from '@/components/common/BottomSheet';
+import { ConfirmDestructiveSheet } from '@/components/common/ConfirmDestructiveSheet';
 import { MarkerSegment } from '@/components/common/MarkerSegment';
 import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
@@ -18,7 +19,6 @@ import { Colors } from '@/constants/Colors';
 import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { appAlert } from '@/feedback/appAlert';
-import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
@@ -75,6 +75,7 @@ function LinkEditor({
   const { index, link, verification, target } = edited;
   const [draft, setDraft] = useState(() => initialDraft({ ...link, preset: null, visibility: edited.visibility }));
   const [saving, setSaving] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const input = linkInputModelFor(draft.preset);
   const url = detailsUrl(draft.preset, draft.input);
   const urlValid = isHttpsLinkUrl(url);
@@ -161,12 +162,7 @@ function LinkEditor({
               haptic="warning"
               disabled={saving}
               onPress={() => {
-                void confirmDialog({
-                  // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
-                  title: t('meEdit.removeLinkTitle', { link: linkDisplay(link.label, link.url).text }),
-                  confirmLabel: t('meEdit.removeLink'),
-                  destructive: true,
-                }).then((ok) => { if (ok) commit(null, close); });
+                setConfirmingRemove(true);
               }}
               accessibilityRole="button"
               accessibilityLabel={t('meEdit.removeLink')}
@@ -176,6 +172,15 @@ function LinkEditor({
               </ThemedText>
             </PressableScale>
           </View>
+          {confirmingRemove ? (
+            <ConfirmDestructiveSheet
+              // eslint-disable-next-line @typescript-eslint/no-deprecated -- i18next 26.7 types resolve the `link` interpolation key to String.prototype.link
+              title={t('meEdit.removeLinkTitle', { link: linkDisplay(link.label, link.url).text })}
+              confirmLabel={t('linkSheet.remove')}
+              onConfirm={() => { commit(null, close); }}
+              onClose={() => { setConfirmingRemove(false); }}
+            />
+          ) : null}
         </>
       )}
     </BottomSheet>

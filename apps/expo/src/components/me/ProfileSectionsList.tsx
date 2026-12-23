@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
+import { ConfirmDestructiveSheet } from '@/components/common/ConfirmDestructiveSheet';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedButton, ThemedChoiceChip, ThemedSurface, ThemedText, ThemedTextInput } from '@/components/themed';
@@ -10,7 +11,6 @@ import { Colors } from '@/constants/Colors';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
 import { haptic } from '@/feedback/haptics';
-import { confirmDialog } from '@/feedback/confirmDialog';
 import { isHttpsLinkUrl, normalizeLinkUrl } from '@/profile/linkUrl';
 import {
   PAGE_BLOCK_CATALOG,
@@ -52,6 +52,7 @@ export function ProfileSectionsList({
   const removeBlock = usePageDesignStore((state) => state.removeBlock);
   const { locked } = useProGate();
   const [editing, setEditing] = useState<PageBlock | null>(null);
+  const [removing, setRemoving] = useState<PageBlock | null>(null);
   const movableBlocks = blocks.filter((block) => block.type !== 'links');
 
   /** Pro-only section on a lapsed plan: its controls go to the plan, never edit. */
@@ -74,17 +75,7 @@ export function ProfileSectionsList({
       const direction = destination < from ? 'up' : 'down';
       for (let step = 0; step < Math.abs(destination - from); step += 1) moveBlock(block.id, direction);
     },
-    onRemove: (block) => {
-      void confirmDialog({
-        title: t('pageDesign.removeSectionConfirmTitle', { title: block.title }),
-        confirmLabel: t('pageDesign.removeShort'),
-        destructive: true,
-      }).then((ok) => {
-        if (!ok) return;
-        removeBlock(block.id);
-        haptic('success');
-      });
-    },
+    onRemove: (block) => { setRemoving(block); },
   };
 
   return (
@@ -120,6 +111,17 @@ export function ProfileSectionsList({
       )}
 
       <PageBlockEditorSheet block={editing} onClose={() => { setEditing(null); }} onRemove={blockEditing.onRemove} />
+      {removing !== null ? (
+        <ConfirmDestructiveSheet
+          title={t('pageDesign.removeSectionConfirmTitle', { title: removing.title })}
+          confirmLabel={t('pageDesign.removeShort')}
+          onConfirm={() => {
+            removeBlock(removing.id);
+            haptic('success');
+          }}
+          onClose={() => { setRemoving(null); }}
+        />
+      ) : null}
     </View>
   );
 }

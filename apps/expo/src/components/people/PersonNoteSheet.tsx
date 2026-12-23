@@ -103,7 +103,7 @@ export function PersonNoteSheet({ target, onClose }: { readonly target: NoteTarg
       <ThemedTextInput
         value={note}
         onChangeText={setNote}
-        label={t('personDetail.noteLabel')}
+        accessibilityLabel={t('personDetail.noteLabel')}
         placeholder={t('personDetail.notePlaceholder')}
         multiline
       />

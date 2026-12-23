@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ModalSheet, sheetTopInset } from '@/components/common/ModalSheet';
 import { PressableScale } from '@/components/common/PressableScale';
-import { LinkIcon } from '@/components/icons/LinkIcon';
+import { BrandIcon } from '@/components/icons/BrandIcon';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedButton, ThemedSurface, ThemedText, ThemedTextInput } from '@/components/themed';
 import { SocialVerifyPanel } from '@/components/verify/SocialVerifyPanel';
@@ -48,13 +48,14 @@ import {
   normalizeLinkUrl,
   type LinkLabelPreset,
 } from '@/profile/linkUrl';
-import { brandIconForLink, linkDisplay } from '@/profile/linkPresentation';
+import { brandIconForHost, brandIconForLink, linkDisplay } from '@/profile/linkPresentation';
 import type { LinkVisibility } from '@/profile/projection';
 import { usePreferences } from '@/settings/preferences';
 import { deviceAttestSupported } from '@/witness/deviceKey';
 import { socialTargetForLink, type SocialTarget } from '@solidarity/shared';
 
 import { RowGroup } from './AddListRow';
+import { linkRowText } from './PageParts';
 import { LinkVisibilityControl } from './PublishPreviewSheet';
 
 export interface LinkSheetValue {
@@ -435,24 +436,22 @@ function ClipboardChip({ url, onUse }: { readonly url: string; readonly onUse: (
   );
 }
 
-/** The row the link will become, with the tile the Page will draw. */
+/** The row the link will become: the platform's mark and name, the account on
+ *  the right (the same row as adding an account to a contact). */
 function DetectedPreview({ url, label }: { readonly url: string; readonly label: string }): ReactNode {
   const c = useThemeColors();
   const reduceMotion = useReducedMotion();
-  const display = linkDisplay(label, url);
+  const row = linkRowText({ label, url });
   return (
-    <Animated.View entering={reduceMotion ? undefined : zoomFadeIn(DURATION.enter)}>
-      <ThemedSurface variant="card" className="flex-row items-center" style={{ gap: 12, padding: 12 }}>
-        <LinkIcon label={label} url={url} size={40} glyph={20} surface={c.chipSurface} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle">
-            {display.text}
-          </ThemedText>
-          <ThemedText variant="caption" tone="tertiary" numberOfLines={1}>
-            {label}
-          </ThemedText>
-        </View>
-      </ThemedSurface>
+    <Animated.View
+      entering={reduceMotion ? undefined : zoomFadeIn(DURATION.enter)}
+      className="flex-row items-center"
+      style={{ minHeight: 58, gap: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.divider }}>
+      <View style={{ width: 20, alignItems: 'center' }}><BrandIcon name={brandIconForHost(url)} size={18} color={c.text1} /></View>
+      <ThemedText variant="bodyMedium" numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontWeight: '500' }}>{row.title}</ThemedText>
+      <ThemedText variant="bodySmall" tone="secondary" numberOfLines={1} ellipsizeMode="middle" style={{ flex: 1, textAlign: 'right', fontSize: 14 }}>
+        {row.value ?? ''}
+      </ThemedText>
     </Animated.View>
   );
 }
@@ -573,8 +572,9 @@ function AvatarRow({
         accessibilityIgnoresInvertColors
         style={{ width: 36, height: 36, borderRadius: Radius.pill, backgroundColor: c.chipSurface }}
       />
+      {/* Offered: the photo and one button that says what it does. */}
       <ThemedText variant="bodySmall" tone="secondary" style={{ flex: 1 }}>
-        {t(state === 'used' ? 'meEdit.linkSheet.avatarUsed' : 'meEdit.linkSheet.avatarOffer')}
+        {state === 'used' ? t('meEdit.linkSheet.avatarUsed') : ''}
       </ThemedText>
       {state !== 'used' && onUse !== null ? (
         <ThemedButton

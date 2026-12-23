@@ -60,6 +60,7 @@ export function AccountSheet({ contact, onClose }: { readonly contact: Contact; 
             value={input}
             onChangeText={setInput}
             kind="url"
+            mono={false}
             label={t('personDetail.accountLink')}
             placeholder="https://"
             autoFocus
