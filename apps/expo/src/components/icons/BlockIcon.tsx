@@ -2,7 +2,6 @@
  * The nine Page block icons as one set (handoff 2026-12 §4): a 24-unit grid,
  * one rounded line weight, and one solid mark in each. Drawn here because the
  * system symbols differ between iOS and Android and from the creds.id art.
- * First version, awaiting the owner's approval.
  */
 import type { ReactNode } from 'react';
 import Svg, { Circle, Path } from 'react-native-svg';

@@ -58,4 +58,5 @@ only; a store free month rolls into a paid subscription unless cancelled.
 - iPad: Contacts split view (390 list + detail); iPhone Duo: layouts closed / half open / open. Neither is on this
   machine's one-simulator budget by default; run each when its simulator is allowed.
 - Share extension (save a link or vCard from other apps): new native targets on iOS and Android.
-- Block icon set: waits for the owner to approve a set (handoff "Before release").
+- Block icon set: drawn as one set (`src/components/icons/BlockIcon.tsx`), approved by the owner 2026-12-24. The six
+  proof icons on Present are still the system symbols and letters.
