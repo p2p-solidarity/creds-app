@@ -39,8 +39,10 @@ import {
   type PassportSketchState,
 } from '@/components/scan/PassportSketch';
 import { ThemedButton, ThemedText } from '@/components/themed';
+import { ON_DARK } from '@/components/themed/contrast';
 import { Colors } from '@/constants/Colors';
 import { useTranslation } from '@/i18n';
+import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { mrzDate, type MrzDateKind } from '@/passport/pipeline';
 import { useCameraPermission } from '@/scan/useCameraPermission';
 import { MONO } from '@/constants/fonts';
@@ -184,6 +186,7 @@ export function MRZCameraStep({
   developerMode = false,
 }: MRZCameraStepProps): ReactNode {
   const { t } = useTranslation();
+  useStatusBarStyle('light');
   const permission = useCameraPermission();
   const device = useCameraDevice('back');
   const [draft, setDraft] = useState<PassportMRZDraft | null>(null);
@@ -545,47 +548,31 @@ export function MRZCameraStep({
 
   if (permission !== 'granted') {
     return (
-      <View style={styles.permissionScreen}>
-        <View style={styles.permissionNav}>
-          <NavBar developerMode={developerMode} onCancel={onCancel} />
-        </View>
-        <Text style={styles.permissionText}>
-          {developerMode
+      <CameraOff
+        developerMode={developerMode}
+        message={
+          developerMode
             ? permission === 'pending'
               ? 'Requesting camera…'
               : 'Camera permission required.'
             : permission === 'pending'
               ? t('passportSetup.camera.permissionRequesting')
-              : t('passportSetup.camera.permissionRequired')}
-        </Text>
-        <View style={{ marginTop: 16 }}>
-          <ThemedButton
-            label={developerMode ? 'Enter Manually' : t('passportSetup.camera.enterManual')}
-            variant="inverted"
-            onPress={onSwitchToManual}
-          />
-        </View>
-      </View>
+              : t('passportSetup.camera.permissionRequired')
+        }
+        onCancel={onCancel}
+        onSwitchToManual={onSwitchToManual}
+      />
     );
   }
 
   if (!device) {
     return (
-      <View style={styles.permissionScreen}>
-        <View style={styles.permissionNav}>
-          <NavBar developerMode={developerMode} onCancel={onCancel} />
-        </View>
-        <Text style={styles.permissionText}>
-          {developerMode ? 'No camera available.' : t('passportSetup.camera.noCamera')}
-        </Text>
-        <View style={{ marginTop: 16 }}>
-          <ThemedButton
-            label={developerMode ? 'Enter Manually' : t('passportSetup.camera.enterManual')}
-            variant="inverted"
-            onPress={onSwitchToManual}
-          />
-        </View>
-      </View>
+      <CameraOff
+        developerMode={developerMode}
+        message={developerMode ? 'No camera available.' : t('passportSetup.camera.noCamera')}
+        onCancel={onCancel}
+        onSwitchToManual={onSwitchToManual}
+      />
     );
   }
 
@@ -667,6 +654,31 @@ function ScanStatus({
   );
 }
 
+/** No camera to show: the same frame as the live screen, the way on at the bottom. */
+function CameraOff({
+  developerMode,
+  message,
+  onCancel,
+  onSwitchToManual,
+}: {
+  developerMode: boolean;
+  message: string;
+  onCancel: () => void;
+  onSwitchToManual: () => void;
+}) {
+  return (
+    <View style={styles.offScreen}>
+      <NavBar developerMode={developerMode} onCancel={onCancel} />
+      <View style={styles.offBody}>
+        <ThemedText variant="bodyLarge" style={styles.offText}>{message}</ThemedText>
+      </View>
+      <View style={styles.footer}>
+        <InstructionFooter developerMode={developerMode} onSwitchToManual={onSwitchToManual} />
+      </View>
+    </View>
+  );
+}
+
 function NavBar({
   developerMode,
   onCancel,
@@ -686,7 +698,7 @@ function NavBar({
         accessibilityRole="button"
         accessibilityLabel={t('common.close')}
         style={styles.navBarButton}>
-        <SfIcon name="xmark" size={20} color="#FFFFFF" />
+        <SfIcon name="xmark" size={20} color={ON_DARK} />
       </Pressable>
     </View>
   );
@@ -728,9 +740,9 @@ function ConfirmationCard({
     <View style={styles.confirmationCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <SfIcon name="checkmark.seal.fill" size={18} color={Colors.terminalGreen} />
-        <Text style={styles.confirmationTitle}>
+        <ThemedText variant="titleMedium">
           {developerMode ? 'MRZ Detected' : t('passportSetup.camera.confirmed')}
-        </Text>
+        </ThemedText>
       </View>
 
       <View style={{ gap: 6 }}>
@@ -777,8 +789,8 @@ function ConfirmationCard({
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+      <ThemedText variant="caption" tone="tertiary" style={styles.infoLabel}>{label}</ThemedText>
+      <ThemedText variant="caption" style={styles.infoValue}>{value}</ThemedText>
     </View>
   );
 }
@@ -800,16 +812,16 @@ const styles = StyleSheet.create({
     minHeight: 96,
   },
   navBarButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  navBarTitle: { color: '#FFFFFF' },
+  navBarTitle: { color: ON_DARK },
   manualButton: {
     height: 52,
     borderRadius: Radius.button,
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: ON_DARK,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  manualText: { color: '#FFFFFF' },
+  manualText: { color: ON_DARK },
   overlayContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   statusGroup: { alignItems: 'center', gap: 4, paddingHorizontal: 24 },
   statusPrimary: {
@@ -832,16 +844,9 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
   },
-  confirmationTitle: { color: Colors.text1, fontSize: 17, fontWeight: '600' },
-  infoLabel: { color: Colors.text3, fontSize: 12, fontWeight: '600', width: 100 },
-  infoValue: { color: Colors.text1, fontSize: 12, fontFamily: MONO },
-  permissionScreen: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#000000',
-    paddingHorizontal: 24,
-  },
-  permissionNav: { position: 'absolute', top: 0, left: 0, right: 0 },
-  permissionText: { color: '#FFFFFF', fontSize: 15, textAlign: 'center' },
+  infoLabel: { width: 100 },
+  infoValue: { fontFamily: MONO },
+  offScreen: { flex: 1, backgroundColor: Colors.pageBgDark },
+  offBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  offText: { color: ON_DARK, textAlign: 'center' },
 });

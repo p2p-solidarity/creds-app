@@ -7,11 +7,12 @@
  * passport/pipeline.mrzDate (expiry and birth use different rules).
  */
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { PressableScale } from '@/components/common/PressableScale';
-import { ThemedButton } from '@/components/themed';
+import { ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { textFont } from '@/constants/fonts';
 import { useTranslation } from '@/i18n';
 import { mrzDate, type MrzDateKind, type PassportMRZDraft } from '@/passport/pipeline';
 
@@ -56,9 +57,9 @@ export function PassportMrzStep({
     <View className="gap-2.5">
       {/* F-Droid ships without ML Kit: say so instead of silently dropping the scan. */}
       {canScan ? null : (
-        <Text className="text-text2 text-[13px]" style={{ lineHeight: 19 }}>
+        <ThemedText variant="bodySmall" tone="secondary">
           {t('passportSetup.details.noScanInBuild')}
-        </Text>
+        </ThemedText>
       )}
       <Field
         label={t('passportSetup.details.passportNumber')}
@@ -102,7 +103,7 @@ export function PassportMrzStep({
           accessibilityRole="button"
           containerStyle={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center' }}
         >
-          <Text className="text-text2 text-[12px]">{t('passportSetup.details.backToScan')}</Text>
+          <ThemedText variant="bodySmall" tone="secondary">{t('passportSetup.details.backToScan')}</ThemedText>
         </PressableScale>
       ) : null}
     </View>
@@ -163,7 +164,7 @@ function Field({
 }) {
   return (
     <View className="gap-1">
-      <Text className="text-text2 text-[12px]">{label}</Text>
+      <ThemedText variant="caption" tone="secondary">{label}</ThemedText>
       <TextInput
         autoCorrect={false}
         placeholderTextColor={Colors.text3}
@@ -173,6 +174,7 @@ function Field({
           paddingVertical: 10,
           borderWidth: 0.5,
           borderColor: Colors.divider,
+          fontFamily: textFont(),
         }}
         {...inputProps}
       />
