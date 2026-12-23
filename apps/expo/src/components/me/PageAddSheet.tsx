@@ -5,7 +5,6 @@
  * button returns here. Choices that leave the Page run after the sheet is gone,
  * so the next screen never slides in under one still leaving.
  */
-import type { SFSymbol } from 'expo-symbols';
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
@@ -16,7 +15,7 @@ import { ModalSheet } from '@/components/common/ModalSheet';
 import { PressableScale } from '@/components/common/PressableScale';
 import { BrandIcon } from '@/components/icons/BrandIcon';
 import type { BrandIconName } from '@/components/icons/brandGlyphs';
-import { SfIcon } from '@/components/icons/SfIcon';
+import { BlockIcon } from '@/components/icons/BlockIcon';
 import type { SheetClose } from '@/components/me/SlideUpSheet';
 import { SettingsBlockRow } from '@/components/settings/SettingsBlocks';
 import { ThemedText, ThemedTextInput } from '@/components/themed';
@@ -46,16 +45,16 @@ type Step =
 
 type Tile = { readonly block: SectionType } | { readonly embed: EmbedKind };
 
-const TILES: readonly { readonly tile: Tile; readonly icon: SFSymbol }[] = [
-  { tile: { block: 'text' }, icon: 'text.alignleft' },
-  { tile: { block: 'portfolio' }, icon: 'photo' },
-  { tile: { block: 'featured' }, icon: 'star' },
-  { tile: { block: 'video' }, icon: 'play.rectangle' },
-  { tile: { embed: 'music' }, icon: 'music.note' },
-  { tile: { embed: 'form' }, icon: 'list.bullet.clipboard' },
-  { tile: { block: 'shop' }, icon: 'tag' },
-  { tile: { block: 'booking' }, icon: 'calendar' },
-  { tile: { block: 'leave-card' }, icon: 'person.text.rectangle' },
+const TILES: readonly Tile[] = [
+  { block: 'text' },
+  { block: 'portfolio' },
+  { block: 'featured' },
+  { block: 'video' },
+  { embed: 'music' },
+  { embed: 'form' },
+  { block: 'shop' },
+  { block: 'booking' },
+  { block: 'leave-card' },
 ];
 
 const PLATFORMS: readonly {
@@ -296,7 +295,7 @@ function BlockGrid({ close, pick }: { readonly close: SheetClose; readonly pick:
       {note !== null ? <ThemedText variant="bodySmall" tone="secondary">{note}</ThemedText> : null}
       {[0, 3, 6].map((start) => (
         <View key={start} className="flex-row" style={{ gap: 10 }}>
-          {TILES.slice(start, start + 3).map(({ tile, icon }) => {
+          {TILES.slice(start, start + 3).map((tile) => {
             const label = 'embed' in tile ? t(`pageAdd.tile.${tile.embed}`) : t(`pageDesign.block.${tile.block}`);
             const pro = 'block' in tile && (PAGE_BLOCK_CATALOG.find((entry) => entry.type === tile.block)?.pro ?? false);
             const proLocked = locked(pro);
@@ -322,7 +321,7 @@ function BlockGrid({ close, pick }: { readonly close: SheetClose; readonly pick:
                   backgroundColor: c.cardBg,
                   opacity: unavailable ? 0.4 : 1,
                 }}>
-                <SfIcon name={icon} size={21} color={c.text1} />
+                <BlockIcon name={'embed' in tile ? tile.embed : tile.block} size={24} color={c.text1} />
                 <ThemedText variant="label" numberOfLines={1}>{label}</ThemedText>
                 {proLocked ? (
                   <View style={{ position: 'absolute', top: 6, right: 6 }}><MarkerText marker={marker} variant="caption">Pro</MarkerText></View>

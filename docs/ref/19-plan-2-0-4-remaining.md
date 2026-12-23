@@ -41,18 +41,17 @@ Sex is read from the chip but dropped today (`src/passport/privateClaims.ts:63`)
 **Built 2026-12-23** (`docs/e2e/2026-12-23-shown-proof/result.md`), not yet run between two real phones. Phase 0
 answer: the attestation alone is 7.2 kB, so the code carries statement + signature (about 500 characters for four
 results) and the reader fetches the holder's device key record once (nostr kind 30078, `d=creds.devicekey`), then
-reads that phone with no connection. Open: `creds.id/verify#show=*` in the web AASA, country names, `creds.id/name`
-for "shown by".
+reads that phone with no connection. Added 2026-12-24 (shared 3.10.0): the statement carries the holder's creds.id
+name, shown as "shown by" only after creds.id confirms it belongs to that account (kept afterwards); nationality
+reads as a country name; the web AASA opens `creds.id/verify#show=*` in the App and the page says so otherwise.
 
-## C. §17 Invitation codes (L, money)
+## C. §17 Invitation codes — deferred (Kidney, 2026-12-24)
 
-Defaults from the handoff, confirmed by the owner: three codes per user; accepting gives both sides one month of Pro; the
-inviter's months add up to three; a paying user gets the month after the current period; only a new account can
-accept, one code per account; a deleted account starting over gets nothing (server keeps a hash of the account key
-and device attestation). Invitation codes and their state live in creds-api; when one is accepted, creds-api hands each side one unused
-store offer code from a pool the owner uploads (App Store Connect offer codes / Play promo codes), and the App opens
-the store's redeem sheet. Pro then comes from the store purchase path that already exists (doc 09). The pool,
-its refill and the per-quarter store limits are the owner's to manage.
+Not in the App for 2.0.4: no invitation screen, no code entry, nothing in creds-api for it yet. It comes back later
+as a web flow. What was learned, for then: unlocking Pro from the App's own code breaks App Store guideline 3.1.1, so
+the month has to come from store offer codes; Apple allows one code per offer per customer (three months for an
+inviter needs three one-month offers); Play promo codes are free trials and custom codes are for new subscribers
+only; a store free month rolls into a paid subscription unless cancelled.
 
 ## D. Smaller
 
