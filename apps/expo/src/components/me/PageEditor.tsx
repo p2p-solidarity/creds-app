@@ -100,7 +100,9 @@ export function PageEditor({
     <View className="flex-1" style={{ paddingTop: insets.top, backgroundColor: chrome.pageBg }}>
       <EditorHeader publish={publish} scheme={scheme} />
       {state !== null ? <PageStateLine state={state} /> : null}
-      <View style={{ flex: 1 }}>
+      {/* Clipped, so nothing scrolled up under the header can draw or take a
+          tap there: the header's close button always gets it. */}
+      <View style={{ flex: 1, overflow: 'hidden' }}>
         <PageThemeProvider appearance={appearance}>
           <PageGround appearance={appearance} fill>
             {/* Room for the half-height style sheet, so the Page can scroll above it. */}
