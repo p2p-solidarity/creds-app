@@ -38,7 +38,7 @@ import { SfIcon } from '@/components/icons/SfIcon';
 import { CardFaceBackground, finishPalette } from '@/components/present/cardFinish';
 import { PresentMoreSheet } from '@/components/present/PresentMoreSheet';
 import { ProofRow } from '@/components/shownProof/ProofRow';
-import { ON_DARK, ThemedButton, ThemedText } from '@/components/themed';
+import { ON_DARK, ON_LIGHT, ThemedButton, ThemedText } from '@/components/themed';
 import { Colors, type ThemeScheme } from '@/constants/Colors';
 import { TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
@@ -122,6 +122,8 @@ function PresentPage({
   // (header buttons, the button below, the tab bar) is drawn for that. On a
   // cover the top follows the illustration and the bottom the Page's palette.
   const { ink, groundInk, surface, groundSurface } = backgroundLook(background, appearance);
+  // On a cover the status bar follows the illustration: a light one is faded
+  // into the Page's ground under the bar, a dark one keeps its own sky.
   useStatusBarStyle(surface === 'dark' ? 'light' : 'dark');
   useTabSurface('verify/index', groundSurface);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -198,11 +200,47 @@ function PresentPage({
   };
 
   // Header row, name block, button and tab bar all stay on screen on a small phone.
-  const plate = Math.min(326, width - 64, height - insets.top - TAB_BAR_CLEARANCE - 260 - (passport === null ? 0 : PROOF_ROW_HEIGHT));
+  const room = height - insets.top - TAB_BAR_CLEARANCE - 260 - (passport === null ? 0 : PROOF_ROW_HEIGHT);
+  const onCover = background === 'cover';
+  // On a cover the code sits lower so the art shows between the header and the
+  // code; a short phone gives up some of that band before it shrinks the code.
+  const contentTop = onCover ? Math.min(COVER_BAND, Math.max(COVER_BAND_MIN, room - 220)) : CONTENT_TOP;
+  const plate = Math.min(326, width - 64, room - (contentTop - CONTENT_TOP));
+  // The art ends behind the top part of the code, so the code covers its lower edge.
+  const underCode = Math.round(plate * 0.4);
+  const coverHeight = insets.top + HEADER_TOP + HEADER_HEIGHT + contentTop + underCode;
+  // The name, or what the picked proofs say: above the code, under it on a cover.
+  const nameBlock = showingProof ? (
+    <View style={{ alignItems: 'center', gap: 2 }}>
+      <ThemedText
+        variant="headlineLarge"
+        accessibilityRole="header"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
+        {results.map((r) => r.label).join(' · ')}
+      </ThemedText>
+      <ThemedText variant="bodyMedium" numberOfLines={1} style={{ color: ink }}>
+        {results.length > 1 ? t('shownProof.count', { count: results.length }) : ' '}
+      </ThemedText>
+    </View>
+  ) : (
+    <View style={{ alignItems: 'center', gap: 2 }}>
+      <ThemedText
+        variant="headlineLarge"
+        accessibilityRole="header"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
+        {ownerName.length > 0 ? ownerName : t('mePage.unnamed')}
+      </ThemedText>
+      <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle" style={{ color: ink }}>{line}</ThemedText>
+    </View>
+  );
 
   return (
-    <PresentGround background={background}>
-      <View className="flex-row" style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, gap: 8 }}>
+    <PresentGround background={background} coverHeight={coverHeight} fadeHeight={underCode} statusBarHeight={insets.top}>
+      <View className="flex-row" style={{ paddingTop: insets.top + HEADER_TOP, paddingHorizontal: 16, gap: 8 }}>
         <PageHeaderAction icon="ellipsis" label={t('present.more')} scheme={surface} onPress={() => { setMoreOpen(true); }} />
         {showingProof ? null : <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} scheme={surface} onPress={share} />}
         <View style={{ flex: 1 }} />
@@ -211,45 +249,20 @@ function PresentPage({
         ) : null}
       </View>
 
-      <View style={{ flex: 1, alignItems: 'center', paddingTop: 20, gap: 20, paddingHorizontal: 20 }}>
+      <View style={{ flex: 1, alignItems: 'center', paddingTop: contentTop, gap: onCover ? 24 : 20, paddingHorizontal: 20 }}>
+        {onCover ? null : nameBlock}
         {showingProof ? (
-          <>
-            <View style={{ alignItems: 'center', gap: 2 }}>
-              <ThemedText
-                variant="headlineLarge"
-                accessibilityRole="header"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
-                {results.map((r) => r.label).join(' · ')}
-              </ThemedText>
-              <ThemedText variant="bodyMedium" numberOfLines={1} style={{ color: ink }}>
-                {results.length > 1 ? t('shownProof.count', { count: results.length }) : ' '}
-              </ThemedText>
-            </View>
-            <ProofCode state={proof.state} remaining={proof.remaining} size={plate} ink={groundInk} />
-          </>
+          <ProofCode state={proof.state} remaining={proof.remaining} size={plate} ink={groundInk} />
         ) : (
-          <>
-            <View style={{ alignItems: 'center', gap: 2 }}>
-              <ThemedText
-                variant="headlineLarge"
-                accessibilityRole="header"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{ color: ink, fontSize: 30, lineHeight: 40, textAlign: 'center' }}>
-                {ownerName.length > 0 ? ownerName : t('mePage.unnamed')}
-              </ThemedText>
-              <ThemedText variant="bodyMedium" numberOfLines={1} ellipsizeMode="middle" style={{ color: ink }}>{line}</ThemedText>
-            </View>
-            <QrPlate
-              key={showOnline ? 'online' : 'offline'}
-              value={active === null ? null : profileShareQrUrl(active)}
-              size={plate}
-              avatar={showOnline ? { url: avatar, name: ownerName } : null}
-            />
-          </>
+          <QrPlate
+            key={showOnline ? 'online' : 'offline'}
+            value={active === null ? null : profileShareQrUrl(active)}
+            size={plate}
+            avatar={showOnline ? { url: avatar, name: ownerName } : null}
+          />
         )}
+        {/* On a cover the name sits on the ground under the code, never on the art. */}
+        {onCover ? nameBlock : null}
       </View>
 
       {!showingProof && (online === null || finishName) ? (
@@ -291,6 +304,14 @@ function PresentPage({
     </PresentGround>
   );
 }
+
+const HEADER_TOP = 8;
+/** `PageHeaderAction` is 44 high. */
+const HEADER_HEIGHT = 44;
+const CONTENT_TOP = 20;
+/** Header to code on a cover: the art's subject shows in this band. */
+const COVER_BAND = 130;
+const COVER_BAND_MIN = 56;
 
 const NO_PROOFS: ReadonlySet<ShownProofKind> = new Set();
 /** The row's discs and labels, with the gap above them. */
@@ -361,7 +382,7 @@ const PROOF_ERROR = {
 } as const;
 
 interface BackgroundLook {
-  /** The name and address, at the top. */
+  /** The name and address: above the code, or under it on a cover. */
   readonly ink: string;
   /** The proof row and the countdown, below a cover. */
   readonly groundInk: string;
@@ -371,14 +392,15 @@ interface BackgroundLook {
   readonly groundSurface: ThemeScheme;
 }
 
-/** Dark ink on a marker colour, the finish's own lettering colour on metal,
- *  and on a cover whatever reads on the illustration. */
+/** Dark ink on a marker colour, the finish's own lettering colour on metal.
+ *  On a cover the header follows the illustration and the name, under the
+ *  code, the Page's own text colour. */
 function backgroundLook(background: PresentBackground, appearance: PageAppearance): BackgroundLook {
   if (background === 'cover') {
     const darkArt = appearance.cover !== undefined && COVER_ART[appearance.cover.art].dark === true;
-    const ink = darkArt ? ON_DARK : Colors.markerInk;
-    const groundInk = paletteFor(appearance).text;
-    return { ink, groundInk, surface: surfaceSchemeForInk(ink), groundSurface: surfaceSchemeForInk(groundInk) };
+    // The name and the proof row both sit on the Page's ground under the code.
+    const ink = paletteFor(appearance).text;
+    return { ink, groundInk: ink, surface: darkArt ? 'dark' : 'light', groundSurface: surfaceSchemeForInk(ink) };
   }
   const ink = background === 'plain' ? Colors.markerInk : finishPalette(background).ink.color;
   const surface = surfaceSchemeForInk(ink);
@@ -387,29 +409,51 @@ function backgroundLook(background: PresentBackground, appearance: PageAppearanc
 
 function PresentGround({
   background,
+  coverHeight,
+  fadeHeight,
+  statusBarHeight,
   children,
 }: {
   readonly background: PresentBackground;
+  readonly coverHeight: number;
+  /** The art under the code: the fade into the ground happens there. */
+  readonly fadeHeight: number;
+  readonly statusBarHeight: number;
   readonly children: ReactNode;
 }): ReactNode {
   const marker = useMarker();
   const appearance = usePageDesignStore((state) => state.design.appearance);
-  const { height } = useWindowDimensions();
   if (background === 'plain') return <View style={{ flex: 1, backgroundColor: marker }}>{children}</View>;
   if (background === 'cover') {
     const art = appearance.cover === undefined ? null : COVER_ART[appearance.cover.art];
     const ground = paletteFor(appearance).stops[0];
-    const coverHeight = Math.round(height * 0.32);
+    const fades = ground !== undefined && OPAQUE_HEX.test(ground);
     return (
       <PageGround appearance={appearance} fill>
         {art !== null ? (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: coverHeight }}>
             <Image source={art.source} contentFit="cover" contentPosition={art.position} style={{ flex: 1 }} accessibilityIgnoresInvertColors />
-            {/* The illustration fades into the Page's ground instead of ending on a line. */}
-            {ground !== undefined && OPAQUE_HEX.test(ground) ? (
+            {/* Under the status bar: a light illustration fades into the Page's
+                ground so dark icons stay readable; a dark one keeps its sky and
+                only darkens a little under the light icons. */}
+            {art.dark === true ? (
               <LinearGradient
-                colors={[`${ground}00`, ground]}
-                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: coverHeight * 0.45 }}
+                colors={[`${ON_LIGHT}47`, `${ON_LIGHT}00`]}
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: statusBarHeight + 24 }}
+              />
+            ) : fades ? (
+              <LinearGradient
+                colors={[ground, `${ground}E6`, `${ground}00`]}
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: statusBarHeight + 24 }}
+              />
+            ) : null}
+            {/* The lower edge fades into the ground behind the code, eased so a
+                dark sky meets a light ground without a band of haze. */}
+            {fades ? (
+              <LinearGradient
+                colors={[`${ground}00`, `${ground}26`, `${ground}99`, `${ground}E6`, ground]}
+                locations={[0, 0.3, 0.6, 0.82, 1]}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: fadeHeight + (art.dark === true ? 12 : 48) }}
               />
             ) : null}
           </View>
