@@ -9,7 +9,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BottomSheet } from '@/components/common/BottomSheet';
 import { MarkerSegment } from '@/components/common/MarkerSegment';
@@ -51,8 +51,8 @@ export function PageAppearanceSheet({
   return (
     <BottomSheet visible={visible} title={t('pageDesign.style.sheet')} onClose={onClose} maxHeight={0.56} dim={false}>
       <StyleGroup label={t('pageDesign.colors')}><PaletteControls /></StyleGroup>
-      <StyleGroup label={t('pageDesign.fonts')}><FontControls displayName={displayName} faces={PAGE_FACES.filter((face) => !PRO_PAGE_FACES.includes(face))} /></StyleGroup>
-      <StyleGroup label={t('pageDesign.moreFonts')}><FontControls displayName={displayName} faces={PRO_PAGE_FACES} /></StyleGroup>
+      <StyleGroup label={t('pageDesign.fonts')}><FontControls displayName={displayName} faces={PAGE_FACES.filter((face) => !PRO_PAGE_FACES.includes(face))} columns={4} /></StyleGroup>
+      <StyleGroup label={t('pageDesign.moreFonts')}><FontControls displayName={displayName} faces={PRO_PAGE_FACES} columns={3} /></StyleGroup>
       <StyleGroup label={t('pageDesign.icons')}><IconControls /></StyleGroup>
       <StyleGroup label={t('pageDesign.tab.footer')}><FooterControls /></StyleGroup>
     </BottomSheet>
@@ -74,7 +74,8 @@ function PaletteControls(): ReactNode {
   const replaceAppearance = usePageDesignStore((state) => state.replaceAppearance);
   const current = resolvePagePalette(appearance);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+    // All six in one row: they share the width, so none hides past the edge.
+    <View className="flex-row" style={{ gap: 8 }}>
       {PAGE_PALETTES.map((palette) => (
         <PaletteSwatch
           key={palette}
@@ -87,18 +88,27 @@ function PaletteControls(): ReactNode {
           }}
         />
       ))}
-    </ScrollView>
+    </View>
   );
 }
 
-function FontControls({ displayName, faces }: { readonly displayName: string; readonly faces: readonly PageFace[] }): ReactNode {
+function FontControls({
+  displayName,
+  faces,
+  columns,
+}: {
+  readonly displayName: string;
+  readonly faces: readonly PageFace[];
+  /** Cells per row; a short row keeps the same cell width. */
+  readonly columns: number;
+}): ReactNode {
   const { t } = useTranslation();
   const { designUnlocked, openUpgrade } = useProGate();
   const appearance = usePageDesignStore((state) => state.design.appearance);
   const current = resolvePageFace(appearance.font);
   const sample = displayName.trim().length > 0 ? displayName.trim() : 'creds.id';
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <View className="flex-row" style={{ gap: 8 }}>
       {faces.map((face) => {
         const locked = PRO_PAGE_FACES.includes(face) && !designUnlocked;
         return (
@@ -116,7 +126,8 @@ function FontControls({ displayName, faces }: { readonly displayName: string; re
           />
         );
       })}
-    </ScrollView>
+      {Array.from({ length: Math.max(0, columns - faces.length) }, (_, index) => <View key={`spare-${String(index)}`} style={{ flex: 1 }} />)}
+    </View>
   );
 }
 
@@ -144,11 +155,12 @@ function FontOption({
       accessibilityRole="button"
       accessibilityLabel={locked ? `${label}, Pro` : label}
       accessibilityState={{ selected }}
-      style={{ width: 104, gap: 6 }}>
+      fill
+      style={{ gap: 6 }}>
       <View
         style={{
           height: 60,
-          paddingHorizontal: 8,
+          paddingHorizontal: 6,
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: Radius.field,
@@ -156,9 +168,12 @@ function FontOption({
           borderColor: selected ? c.primaryBlue : c.divider,
           backgroundColor: c.cardBg,
         }}>
+        {/* The whole name, smaller if it must: a cut-off name is not a preview. */}
         <ThemedText
           variant="titleMedium"
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.5}
           style={family === undefined ? undefined : { fontFamily: family, ...(faceHasWeights(face) ? {} : { fontWeight: 'normal' as const }) }}>
           {sample}
         </ThemedText>
@@ -297,11 +312,13 @@ function PaletteSwatch({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      style={{ alignItems: 'center', gap: 6, width: 56 }}>
+      fill
+      style={{ alignItems: 'center', gap: 6 }}>
       <View
         style={{
-          width: 56,
-          height: 56,
+          width: '100%',
+          maxWidth: 56,
+          aspectRatio: 1,
           padding: selected ? 2 : 1,
           borderRadius: Radius.button,
           borderWidth: selected ? 2 : 1,

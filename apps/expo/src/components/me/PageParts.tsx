@@ -41,6 +41,8 @@ export const PAGE_GUTTER = 20;
 export const PAGE_COLUMN = 600;
 export const COVER_HEIGHT = 236;
 const AVATAR = 92;
+/** Where the avatar's top edge sits on a Page with the default cover. */
+export const PAGE_AVATAR_TOP = COVER_HEIGHT - AVATAR / 2;
 
 interface PageTheme {
   readonly ground: string;

@@ -5,7 +5,7 @@
  * bio and links are signed as each sheet closes.
  */
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,16 +18,17 @@ import { useTranslation } from '@/i18n';
 import { safeBack } from '@/navigation/safeBack';
 import { usePageDesignStore } from '@/page/pageDesignStore';
 import { visibilityAt } from '@/profile/projection';
+import { usePreferences } from '@/settings/preferences';
 
 import { LinkEditSheet, type EditedLink } from './LinkSheet';
-import { displayProfileShareUrl } from './meProfileModel';
+import { displayProfileShareUrl, pageAddressLine } from './meProfileModel';
 import { OwnAvatar } from './OwnAvatar';
 import { PageAddSheet } from './PageAddSheet';
 import { PageAppearanceSheet } from './PageAppearanceSheet';
 import { PageBasicsSheet } from './PageBasicsSheet';
 import { PageGround } from './PageLivePreview';
 import { PageCoverSheet } from './PageCoverSheet';
-import { PageCover, PageIdentity, PageMainButton, PageSectionHeading, PageThemeProvider, pageColumn, usePageTheme } from './PageParts';
+import { PAGE_AVATAR_TOP, PageCover, PageIdentity, PageMainButton, PageSectionHeading, PageThemeProvider, pageColumn, usePageTheme } from './PageParts';
 import { PageStateLine, type PageState } from './PageStateLine';
 import { ProfileBadgeChips } from './ProfileBadgeChips';
 import { ProfileLinksList } from './ProfileLinksList';
@@ -60,8 +61,21 @@ export function PageEditor({
   const address = selection.kind === 'ready' ? selection.selected : null;
   const displayAddress = address === null ? null : displayProfileShareUrl(address);
   const publish = usePagePublish(displayAddress);
+  // The chosen name shows before the first publish too (HANDOFF §3).
+  const addressLine = pageAddressLine(usePreferences((s) => s.publicPageUsername), address);
   const state = editorState(publish, t);
   const close = () => { setSheet(null); };
+
+  // The Style sheet covers the lower half: bring the photo, name and bio up
+  // into the half left open, so the sheet's edge never cuts through them.
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
+  useEffect(() => {
+    if (sheet !== 'style' || scrollY.current >= STYLE_SCROLL_TO) return;
+    // After the commit that adds the bottom room the scroll needs.
+    const frame = requestAnimationFrame(() => { scroll.current?.scrollTo({ y: STYLE_SCROLL_TO, animated: true }); });
+    return () => { cancelAnimationFrame(frame); };
+  }, [sheet]);
 
   const editLink = (index: number) => {
     const link = page.record.links[index];
@@ -83,7 +97,11 @@ export function PageEditor({
         <PageThemeProvider appearance={appearance}>
           <PageGround appearance={appearance} fill>
             {/* Room for the half-height style sheet, so the Page can scroll above it. */}
-            <ScrollView contentContainerStyle={{ paddingBottom: sheet === 'style' ? 420 : 40 }}>
+            <ScrollView
+              ref={scroll}
+              scrollEventThrottle={32}
+              onScroll={(event) => { scrollY.current = event.nativeEvent.contentOffset.y; }}
+              contentContainerStyle={{ paddingBottom: sheet === 'style' ? 420 : 40 }}>
               <PageCover>
                 <View style={{ position: 'absolute', right: 16, bottom: 56 }}>
                   <ThemedButton label={t('pageCover.change')} icon="photo" variant="secondary" size="sm" onPress={() => { setSheet('cover'); }} />
@@ -114,7 +132,7 @@ export function PageEditor({
                   )}
                   name={page.record.displayName}
                   bio={page.record.bio}
-                  address={displayAddress}
+                  address={addressLine}
                   nameAction={<EditIcon label={t('pageBasics.edit')} onPress={() => { setSheet('basics'); }} />}
                 />
                 <PageMainButton onPress={() => { setSheet('basics'); }} />
@@ -240,3 +258,6 @@ function editorState(publish: PagePublish, t: ReturnType<typeof useTranslation>[
   if (cardState.kind === 'blocked') return { tone: 'fix', text: cardState.problem };
   return null;
 }
+
+/** The avatar's top 16pt under the editor's header. */
+const STYLE_SCROLL_TO = PAGE_AVATAR_TOP - 16;
