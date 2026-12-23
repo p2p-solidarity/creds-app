@@ -251,7 +251,7 @@ function editorState(publish: PagePublish, t: ReturnType<typeof useTranslation>[
     return {
       tone: 'fix',
       text: t(cardState.reason === 'save' ? 'pageDesign.publishError' : 'pageState.publishFailed'),
-      action: { label: t('mePage.retry'), onPress: publish.publish },
+      action: { label: t('pageState.retry'), onPress: publish.publish },
     };
   }
   // The problem names what to fix; there is no single place to send them.

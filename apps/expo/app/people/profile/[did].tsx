@@ -174,7 +174,7 @@ function NoteBar({ note, onPress }: { readonly note: string; readonly onPress: (
       scaleTo={1}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={empty ? t('personDetail.tapToAddNote') : `${t('personDetail.noteLabel')}, ${note}`}
+      accessibilityLabel={empty ? t('personDetail.addNote') : `${t('personDetail.noteLabel')}, ${note}`}
       className="flex-row items-center"
       style={{
         gap: 14,
@@ -189,7 +189,7 @@ function NoteBar({ note, onPress }: { readonly note: string; readonly onPress: (
       <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
         {empty ? null : <ThemedText variant="bodySmall" tone="secondary">{t('personDetail.noteLabel')}</ThemedText>}
         <ThemedText variant="bodyMedium" numberOfLines={1} tone={empty ? 'secondary' : 'primary'} style={{ fontSize: 16 }}>
-          {empty ? t('personDetail.tapToAddNote') : note}
+          {empty ? t('personDetail.addNote') : note}
         </ThemedText>
       </View>
       <SfIcon name="chevron.right" size={13} color={c.text2} />

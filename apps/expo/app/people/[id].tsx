@@ -180,10 +180,10 @@ function ContactDetail({
               haptic="tap"
               onPress={() => { setPanel('note'); }}
               accessibilityRole="button"
-              accessibilityLabel={note === null ? t('personDetail.tapToAddNote') : `${t('personDetail.editNote')}, ${note}`}
+              accessibilityLabel={note === null ? t('personDetail.addNote') : `${t('personDetail.editNote')}, ${note}`}
               style={{ minHeight: 58, paddingVertical: 14, justifyContent: 'center', borderTopWidth: 1, borderTopColor: c.divider }}>
               <ThemedText variant="bodyMedium" tone={note === null ? 'secondary' : 'primary'} style={{ fontSize: 16, lineHeight: 24 }}>
-                {note ?? t('personDetail.tapToAddNote')}
+                {note ?? t('personDetail.addNote')}
               </ThemedText>
             </PressableScale>
             <FactRow label={t('personDetail.met')} value={dateOf(contact.receivedAt)} />
