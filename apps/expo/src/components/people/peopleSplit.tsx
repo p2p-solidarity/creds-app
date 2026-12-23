@@ -2,12 +2,24 @@ import { useLocalSearchParams } from 'expo-router';
 import { createContext, useContext, type ReactNode } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-/** iPad and an open iPhone Duo show the list (390pt) and one person side by side (handoff "iPad"). */
-export const PEOPLE_SPLIT_MIN_WIDTH = 768;
-export const PEOPLE_LIST_WIDTH = 390;
+/**
+ * A wide window shows the list and one person side by side (handoff "iPad").
+ * iPad (768pt and up) gives the list 390pt. An open iPhone Duo is 669pt wide
+ * (closed: 466 x 678), so there the list takes 44% and the person keeps a
+ * phone's width (375pt). Decided by the window, never by the device, so an
+ * iPad window made narrow goes back to one column.
+ */
+const PEOPLE_SPLIT_MIN_WIDTH = 640;
+const PEOPLE_LIST_WIDTH = 390;
+const PEOPLE_LIST_WIDE_FROM = 768;
 
 export function usePeopleSplit(): boolean {
   return useWindowDimensions().width >= PEOPLE_SPLIT_MIN_WIDTH;
+}
+
+export function usePeopleListWidth(): number {
+  const { width } = useWindowDimensions();
+  return width >= PEOPLE_LIST_WIDE_FROM ? PEOPLE_LIST_WIDTH : Math.round(width * 0.44);
 }
 
 /** Which person the right pane shows; the routes it embeds read their params from here instead of the URL. */

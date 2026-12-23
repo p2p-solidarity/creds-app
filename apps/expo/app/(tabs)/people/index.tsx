@@ -36,7 +36,7 @@ import { MergeSuggestionCard } from '@/components/people/MergeSuggestionCard';
 import { TagFilter } from '@/components/people/TagFilter';
 import { TagPeopleSheet } from '@/components/people/TagPeopleSheet';
 import { PersonRow } from '@/components/people/PersonRow';
-import { EmbeddedDetail, PEOPLE_LIST_WIDTH, usePeopleSplit, type PeopleSelection } from '@/components/people/peopleSplit';
+import { EmbeddedDetail, usePeopleListWidth, usePeopleSplit, type PeopleSelection } from '@/components/people/peopleSplit';
 import SavedPageDetail from '../../people/profile/[did]';
 import DeclaredDetail from '../../people/declared/[id]';
 import ContactDetailScreen from '../../people/[id]';
@@ -141,6 +141,7 @@ export default function PeopleTab() {
   }, [editMode, navigation]);
 
   const split = usePeopleSplit();
+  const listWidth = usePeopleListWidth();
   const [splitSelection, setSplitSelection] = useState<PeopleSelection | null>(null);
 
   const exitEditMode = () => {
@@ -444,7 +445,7 @@ export default function PeopleTab() {
   if (!split) return list;
   return (
     <View className="flex-1 flex-row bg-pageBg">
-      <View style={{ width: PEOPLE_LIST_WIDTH, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: c.divider }}>{list}</View>
+      <View style={{ width: listWidth, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: c.divider }}>{list}</View>
       <View style={{ flex: 1 }}>
         <SplitDetail selection={splitSelection} />
       </View>
