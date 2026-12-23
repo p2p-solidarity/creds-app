@@ -29,13 +29,14 @@ import { useMarker } from '@/page/marker';
 import { MAX_PAGE_SECTIONS, PAGE_BLOCK_CATALOG, pageSectionCount, type PageBlockType } from '@/page/pageDesign';
 import { usePageDesignStore } from '@/page/pageDesignStore';
 import { classifyMediaUrl } from '@/page/richMedia';
-import { brandIconForLink, linkDisplay } from '@/profile/linkPresentation';
+import { brandIconForLink } from '@/profile/linkPresentation';
 import type { LinkLabelPreset } from '@/profile/linkUrl';
 import { applyPagePhoto, quickAddLink } from '@/profile/quickAddLink';
 import { useProGate } from '@/pro/useProGate';
 
 import { AddLinkFlow, detectPasted, type AddLinkOutcome, type LinkSheetValue } from './AddLinkSheet';
 import { PageEmbedFlow, type EmbedKind } from './PageEmbedFlow';
+import { linkRowText } from './PageParts';
 
 type SectionType = Exclude<PageBlockType, 'links'>;
 
@@ -172,6 +173,8 @@ function MenuBody({
   const trimmed = input.trim();
   const pasted = trimmed.includes('.') ? detectPasted(trimmed) : null;
   const media = pasted === null ? null : classifyMediaUrl(pasted.url);
+  // Same row as the add-account sheet: platform name, then the handle.
+  const pastedRow = pasted === null ? null : linkRowText({ label: '', url: pasted.url });
   const pickPasted = () => {
     if (pasted !== null) pick({ kind: 'link', preset: null, url: pasted.url });
   };
@@ -191,12 +194,12 @@ function MenuBody({
           returnKeyType="go"
           onSubmitEditing={pickPasted}
         />
-        {pasted !== null ? (
+        {pasted !== null && pastedRow !== null ? (
           <View style={{ borderBottomWidth: 1, borderBottomColor: c.divider }}>
             <SettingsBlockRow
               leading={<BrandIcon name={brandIconForLink(pasted.label, pasted.url)} size={18} color={c.text1} />}
-              title={linkDisplay(pasted.label, pasted.url).text}
-              trailingText={t('pageAdd.addAsLink')}
+              title={pastedRow.title}
+              trailingText={pastedRow.value ?? undefined}
               onPress={pickPasted}
             />
             {media !== null ? (

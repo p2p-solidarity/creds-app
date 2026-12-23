@@ -113,7 +113,7 @@ export function ProfileSectionsList({
       <PageBlockEditorSheet block={editing} onClose={() => { setEditing(null); }} onRemove={blockEditing.onRemove} />
       {removing !== null ? (
         <ConfirmDestructiveSheet
-          title={t('pageDesign.removeSectionConfirmTitle', { title: removing.title })}
+          title={t('pageDesign.removeSectionConfirmTitle', { title: removing.type === 'text' ? t('pageDesign.block.text') : removing.title })}
           confirmLabel={t('pageDesign.removeShort')}
           onConfirm={() => {
             removeBlock(removing.id);
@@ -235,7 +235,7 @@ function PageBlockEditorContent({ block, onClose, onRemove }: BlockEditorProps &
         <>
           {visible ? null : (
             <ThemedButton
-              label={t('pageDesign.showSection', { title: block.title })}
+              label={t('pageDesign.showSection', { title: isText ? t('pageDesign.block.text') : block.title })}
               icon="eye"
               variant="secondary"
               fullWidth

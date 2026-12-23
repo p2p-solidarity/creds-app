@@ -37,7 +37,7 @@ import { useProfileShareSelection } from '@/components/me/useProfileShareSelecti
 import { SfIcon } from '@/components/icons/SfIcon';
 import { CardFaceBackground, finishPalette } from '@/components/present/cardFinish';
 import { PresentMoreSheet } from '@/components/present/PresentMoreSheet';
-import { ON_DARK, ThemedButton, ThemedText } from '@/components/themed';
+import { ON_DARK, ON_LIGHT, ThemedButton, ThemedText } from '@/components/themed';
 import { Colors, type ThemeScheme } from '@/constants/Colors';
 import { TAB_BAR_CLEARANCE } from '@/constants/layout';
 import { Radius } from '@/constants/radius';
@@ -117,9 +117,9 @@ function PresentPage({
   // (header buttons, the button below, the tab bar) is drawn for that. On a
   // cover the top follows the illustration and the bottom the Page's palette.
   const { ink, surface, groundSurface } = backgroundLook(background, appearance);
-  // On a cover the status bar sits on the Page's ground, faded in over the art.
-  const barSurface = background === 'cover' ? groundSurface : surface;
-  useStatusBarStyle(barSurface === 'dark' ? 'light' : 'dark');
+  // On a cover the status bar follows the illustration: a light one is faded
+  // into the Page's ground under the bar, a dark one keeps its own sky.
+  useStatusBarStyle(surface === 'dark' ? 'light' : 'dark');
   useTabSurface('verify/index', groundSurface);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineChosen, setOfflineChosen] = useState(false);
@@ -168,10 +168,15 @@ function PresentPage({
   };
 
   // Header row, name block, button and tab bar all stay on screen on a small phone.
-  const plate = Math.min(326, width - 64, height - insets.top - TAB_BAR_CLEARANCE - 260);
+  const room = height - insets.top - TAB_BAR_CLEARANCE - 260;
   const onCover = background === 'cover';
+  // On a cover the code sits lower so the art shows between the header and the
+  // code; a short phone gives up some of that band before it shrinks the code.
+  const contentTop = onCover ? Math.min(COVER_BAND, Math.max(COVER_BAND_MIN, room - 220)) : CONTENT_TOP;
+  const plate = Math.min(326, width - 64, room - (contentTop - CONTENT_TOP));
   // The art ends behind the top part of the code, so the code covers its lower edge.
-  const coverHeight = insets.top + HEADER_TOP + HEADER_HEIGHT + CONTENT_TOP + Math.round(plate * 0.4);
+  const underCode = Math.round(plate * 0.4);
+  const coverHeight = insets.top + HEADER_TOP + HEADER_HEIGHT + contentTop + underCode;
   const nameBlock = (
     <View style={{ alignItems: 'center', gap: 2 }}>
       <ThemedText
@@ -187,7 +192,7 @@ function PresentPage({
   );
 
   return (
-    <PresentGround background={background} coverHeight={coverHeight} statusBarHeight={insets.top}>
+    <PresentGround background={background} coverHeight={coverHeight} fadeHeight={underCode} statusBarHeight={insets.top}>
       <View className="flex-row" style={{ paddingTop: insets.top + HEADER_TOP, paddingHorizontal: 16, gap: 8 }}>
         <PageHeaderAction icon="ellipsis" label={t('present.more')} scheme={surface} onPress={() => { setMoreOpen(true); }} />
         <PageHeaderAction icon="square.and.arrow.up" label={t('mePage.share')} scheme={surface} onPress={share} />
@@ -197,7 +202,7 @@ function PresentPage({
         ) : null}
       </View>
 
-      <View style={{ flex: 1, alignItems: 'center', paddingTop: CONTENT_TOP, gap: onCover ? 24 : 20, paddingHorizontal: 20 }}>
+      <View style={{ flex: 1, alignItems: 'center', paddingTop: contentTop, gap: onCover ? 24 : 20, paddingHorizontal: 20 }}>
         {onCover ? null : nameBlock}
         <QrPlate
           key={showOnline ? 'online' : 'offline'}
@@ -239,6 +244,9 @@ const HEADER_TOP = 8;
 /** `PageHeaderAction` is 44 high. */
 const HEADER_HEIGHT = 44;
 const CONTENT_TOP = 20;
+/** Header to code on a cover: the art's subject shows in this band. */
+const COVER_BAND = 130;
+const COVER_BAND_MIN = 56;
 
 interface BackgroundLook {
   /** The name and address: above the code, or under it on a cover. */
@@ -266,11 +274,14 @@ function backgroundLook(background: PresentBackground, appearance: PageAppearanc
 function PresentGround({
   background,
   coverHeight,
+  fadeHeight,
   statusBarHeight,
   children,
 }: {
   readonly background: PresentBackground;
   readonly coverHeight: number;
+  /** The art under the code: the fade into the ground happens there. */
+  readonly fadeHeight: number;
   readonly statusBarHeight: number;
   readonly children: ReactNode;
 }): ReactNode {
@@ -286,19 +297,28 @@ function PresentGround({
         {art !== null ? (
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: coverHeight }}>
             <Image source={art.source} contentFit="cover" contentPosition={art.position} style={{ flex: 1 }} accessibilityIgnoresInvertColors />
-            {/* The illustration fades into the Page's ground instead of ending on a
-                line, and out under the status bar so its icons stay readable. */}
+            {/* Under the status bar: a light illustration fades into the Page's
+                ground so dark icons stay readable; a dark one keeps its sky and
+                only darkens a little under the light icons. */}
+            {art.dark === true ? (
+              <LinearGradient
+                colors={[`${ON_LIGHT}47`, `${ON_LIGHT}00`]}
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: statusBarHeight + 24 }}
+              />
+            ) : fades ? (
+              <LinearGradient
+                colors={[ground, `${ground}E6`, `${ground}00`]}
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: statusBarHeight + 24 }}
+              />
+            ) : null}
+            {/* The lower edge fades into the ground behind the code, eased so a
+                dark sky meets a light ground without a band of haze. */}
             {fades ? (
-              <>
-                <LinearGradient
-                  colors={[ground, `${ground}E6`, `${ground}00`]}
-                  style={{ position: 'absolute', left: 0, right: 0, top: 0, height: statusBarHeight + 24 }}
-                />
-                <LinearGradient
-                  colors={[`${ground}00`, ground]}
-                  style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: coverHeight * 0.5 }}
-                />
-              </>
+              <LinearGradient
+                colors={[`${ground}00`, `${ground}26`, `${ground}99`, `${ground}E6`, ground]}
+                locations={[0, 0.3, 0.6, 0.82, 1]}
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: fadeHeight + (art.dark === true ? 12 : 48) }}
+              />
             ) : null}
           </View>
         ) : null}

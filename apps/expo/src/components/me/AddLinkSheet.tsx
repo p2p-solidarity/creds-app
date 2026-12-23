@@ -277,6 +277,7 @@ export function AddLinkFlow({
           <>
             <ThemedTextInput
               kind="url"
+              mono={false}
               label={t('meEdit.linkSheet.pasteLabel')}
               value={draft.input}
               onChangeText={(input) => {
@@ -298,7 +299,7 @@ export function AddLinkFlow({
                 }}
               />
             ) : null}
-            {detected !== null ? <DetectedPreview url={detected.url} label={detected.label} /> : null}
+            {detected !== null ? <DetectedPreview url={detected.url} /> : null}
             <ThemedButton
               label={t('meEdit.linkSheet.add')}
               variant="primary"
@@ -438,9 +439,10 @@ function ClipboardChip({ url, onUse }: { readonly url: string; readonly onUse: (
 
 /** The row the link will become: the platform's mark and name, the account on
  *  the right (the same row as adding an account to a contact). */
-function DetectedPreview({ url, label }: { readonly url: string; readonly label: string }): ReactNode {
+function DetectedPreview({ url, label = '' }: { readonly url: string; readonly label?: string }): ReactNode {
   const c = useThemeColors();
   const reduceMotion = useReducedMotion();
+  // Without a label: a known platform by name (X, GitHub), anything else by its host.
   const row = linkRowText({ label, url });
   return (
     <Animated.View
