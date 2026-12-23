@@ -141,7 +141,7 @@ export default function PassportSetup() {
       setManual(true);
       dispatch({
         type: 'setError',
-        message: developerMode ? err.message : t('passportSetup.error.details'),
+        message: t(`passportSetup.error.${err.code}`),
       });
       return;
     }
