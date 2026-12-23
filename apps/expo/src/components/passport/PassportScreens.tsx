@@ -83,7 +83,7 @@ export function PassportMessageScreen({
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 10 }}>
       <PassportHeader onClose={onClose} />
       <ScrollView contentContainerStyle={styles.centre}>
-        <Marked>{title}</Marked>
+        <PassportMarked>{title}</PassportMarked>
         {body === undefined ? null : (
           <ThemedText variant="bodyMedium" tone="secondary" style={{ textAlign: 'center' }}>
             {body}
@@ -120,12 +120,12 @@ export function PassportNfcScreen({
   const artWidth = Math.min(width - 60, 330, height * 0.34);
   return (
     <View className="flex-1 bg-pageBg" style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 10 }}>
-      {glow ? <Glow /> : null}
+      {glow ? <PassportGlow /> : null}
       <PassportHeader onClose={onClose} />
       <ScrollView contentContainerStyle={styles.centre}>
         <PassportNfcArt width={artWidth} />
         {failed ? (
-          <Marked>{t('passportNfc.failed')}</Marked>
+          <PassportMarked>{t('passportNfc.failed')}</PassportMarked>
         ) : (
           <ThemedText variant="headlineMedium" accessibilityRole="header" style={{ textAlign: 'center' }}>
             {t('passportNfc.hold')}
@@ -153,7 +153,7 @@ export function PassportNfcScreen({
   );
 }
 
-function Marked({ children }: { readonly children: string }) {
+export function PassportMarked({ children }: { readonly children: string }) {
   return (
     <View style={{ alignSelf: 'center' }}>
       <MarkerText marker={Colors.markerPink} variant="headlineMedium" numberOfLines={2} header>
@@ -163,7 +163,8 @@ function Marked({ children }: { readonly children: string }) {
   );
 }
 
-function Glow() {
+/** The passport flow's warm ground; fills its parent. */
+export function PassportGlow() {
   return (
     // The View spans the padding box; a percentage-sized Svg alone stops short of it.
     <View style={StyleSheet.absoluteFill} pointerEvents="none">

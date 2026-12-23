@@ -5,14 +5,17 @@
  */
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useColorScheme, View } from 'react-native';
 
 import { CredsMark } from '@/components/brand/CredsMark';
 import { PressableScale } from '@/components/common/PressableScale';
+import { PassportNfcArt } from '@/components/passport/PassportNfcArt';
+import { PassportGlow, PassportMarked } from '@/components/passport/PassportScreens';
 import { SETTINGS_GUTTER } from '@/components/settings/SettingsBlocks';
 import { SettingsPage } from '@/components/settings/SettingsPage';
 import { ThemedButton, ThemedSwitch, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
+import { Radius } from '@/constants/radius';
 import { useThemeColors } from '@/constants/useThemeColors';
 import { showError } from '@/feedback/appAlert';
 import { confirmDialog } from '@/feedback/confirmDialog';
@@ -24,7 +27,7 @@ import { setPassportCounting } from '@/passport/npubBinding';
 import { removeSavedPassport } from '@/passport/removeSavedPassport';
 import { countingState, type CountingState } from '@/passport/statementLifecycle';
 import { readWithdrawal } from '@/passport/statementStore';
-import { usePassportSummary } from '@/passport/usePassportSummary';
+import { PASSPORT_PROOF_KINDS, usePassportSummary } from '@/passport/usePassportSummary';
 
 export default function PassportSettings() {
   const { t } = useTranslation();
@@ -57,9 +60,7 @@ export default function PassportSettings() {
     <SettingsPage title={t('settingsHub.passport')}>
       <View style={{ paddingHorizontal: SETTINGS_GUTTER, gap: 16 }}>
         {passport.kind === 'loading' ? <ActivityIndicator color={c.text2} /> : null}
-        {passport.kind === 'none' ? (
-          <ThemedButton label={t('passportHub.scan')} size="lg" fullWidth arrow onPress={() => { router.push('/passport'); }} />
-        ) : null}
+        {passport.kind === 'none' ? <PassportIntro /> : null}
         {passport.kind === 'saved' ? (
           <>
             <View className="flex-row items-center" style={{ gap: 7 }}>
@@ -165,6 +166,33 @@ function CountingRow() {
 /** `expiresAt` is the END of the expiry day in UTC, so step back into it. */
 function formatDay(expiresAt: number): string {
   return new Date((expiresAt - 1) * 1000).toISOString().slice(0, 10).replaceAll('-', '.');
+}
+
+/** No passport yet: what scanning one gives, in the passport flow's look, then the one action. */
+function PassportIntro() {
+  const { t } = useTranslation();
+  const glow = useColorScheme() !== 'dark';
+  return (
+    <View style={{ gap: 20 }}>
+      <View style={{ borderRadius: Radius.card, overflow: 'hidden', alignItems: 'center', paddingVertical: 28, gap: 18 }}>
+        {glow ? <PassportGlow /> : null}
+        <PassportNfcArt width={200} />
+        <PassportMarked>{t('passportIntro.title')}</PassportMarked>
+        <ThemedText variant="bodyMedium" tone="secondary" style={{ textAlign: 'center', paddingHorizontal: 16 }}>
+          {t('passportIntro.body')}
+        </ThemedText>
+      </View>
+      <View className="border-b border-divider">
+        <Fact label={t('passportHub.proofs')} value={PASSPORT_PROOF_KINDS.map((kind) => t(`proofKind.${kind}`)).join(t('passportHub.joiner'))} />
+        <Fact label={t('passportHub.onDevice')} value={t('passportHub.onDeviceValue')} />
+        <Fact label={t('passportIntro.published')} value={t('passportIntro.publishedValue')} />
+      </View>
+      <View style={{ gap: 10 }}>
+        <ThemedButton label={t('passportHub.scan')} size="lg" fullWidth arrow onPress={() => { router.push('/passport'); }} />
+        <ThemedText variant="caption" tone="secondary" style={{ textAlign: 'center' }}>{t('passportIntro.chip')}</ThemedText>
+      </View>
+    </View>
+  );
 }
 
 function Fact({ label, value }: { readonly label: string; readonly value: string }) {
