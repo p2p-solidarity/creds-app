@@ -37,7 +37,9 @@ import { useTranslation } from '@/i18n';
 import { useDisplayClaims, useIdentityData, type ProvableClaimEntity } from '@/identity';
 import { makeKind0Fetcher } from '@/nostr/fetchKind0';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
+import { KIND_BY_CLAIM, ownProofValue, usePassportSummary } from '@/passport/usePassportSummary';
 import { useProfileStore } from '@/profile/store';
+import { usePreferences } from '@/settings/preferences';
 import {
   PUBLIC_DISCLOSURE_BADGE_TYPE,
   verifyNostrBinding,
@@ -62,7 +64,9 @@ export function ProfileBadgeChips({
   nostrUploaded,
   onCreateProof,
 }: ProfileBadgeChipsProps): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const passport = usePassportSummary();
+  const developerMode = usePreferences((state) => state.developerMode);
   const c = useThemeColors();
   const theme = usePageTheme();
   const claims = useDisplayClaims();
@@ -116,9 +120,9 @@ export function ProfileBadgeChips({
       ),
     );
     if (badges.length === record.badges.length) {
-      // Hidden: showing it again needs a fresh signed disclosure (never an
-      // invented badge reference), which lives on the proofs screen.
-      router.push('/credentials');
+      // Not public. The proofs screen, where a claim can be signed and
+      // published, is developer-only; everyone else goes to the passport.
+      router.push(developerMode ? '/credentials' : '/settings/passport');
       return;
     }
     const confirmed = await confirmDialog({
@@ -201,7 +205,12 @@ export function ProfileBadgeChips({
   return (
     <View className="gap-3">
       {displayableClaims.map((claim) => {
-        const presentation = claimPresentation(claim, t);
+        const { icon, label: name } = claimPresentation(claim, t);
+        const kind = claim.source === 'Passport' ? KIND_BY_CLAIM[claim.claimType] : undefined;
+        const value = kind === undefined || passport.kind !== 'saved' || claim.identityCardId !== passport.id
+          ? undefined
+          : ownProofValue(kind, passport.details, t, i18n.language);
+        const label = value === undefined ? name : `${name} · ${value}`;
         const shownLocally = localSubjects.has(claim.claimType);
         const shownToVisitors = visitorSubjects.has(claim.claimType);
         const visibility: ProofVisibility = shownLocally === shownToVisitors
@@ -216,16 +225,16 @@ export function ProfileBadgeChips({
             onPress={() => { void hideClaimFromPage(claim); }}
             accessibilityRole="button"
             accessibilityLabel={t('mePage.proofVisibilityLabel', {
-              claim: presentation.label,
+              claim: label,
               status: t(visibilityLabelKey(visibility)),
             })}
             style={fieldRowStyle(c)}>
             <View style={iconTileStyle(c.chipSurface)}>
-              <SfIcon name={presentation.icon} size={ICON_TILE_GLYPH} color={Colors.primaryBlue} />
+              <SfIcon name={icon} size={ICON_TILE_GLYPH} color={Colors.primaryBlue} />
             </View>
             <View className="flex-1" style={{ gap: 1 }}>
               <ThemedText variant="bodyMedium" numberOfLines={1} style={pageFontStyle(theme)}>
-                {presentation.label}
+                {label}
               </ThemedText>
               <ThemedText variant="caption" tone="tertiary" numberOfLines={1}>
                 {t(visibilitySubtitleKey(visibility, shownLocally))}
@@ -334,7 +343,7 @@ function visibilitySubtitleKey(
   shownLocally: boolean,
 ): string {
   if (visibility !== 'pending') {
-    return visibility === 'public' ? 'mePage.shownOnPage' : 'mePage.notShownOnPageReshow';
+    return visibility === 'public' ? 'mePage.shownOnPage' : 'mePage.onlyYouSee';
   }
   // Say what the visitor sees RIGHT NOW, not what the owner intended.
   return shownLocally ? 'mePage.proofPendingShown' : 'mePage.proofPendingHidden';

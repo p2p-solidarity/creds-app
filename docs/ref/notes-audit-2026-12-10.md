@@ -195,3 +195,11 @@ Product calls taken (Kidney may overturn):
 Codex read-only review (task `task-mxh8ur7y-5yv4wx`) found 7 medium + 3 low items in this work; all fixed except the last low one: `/id/history`'s holder check covers the moment of the read only. A target that changes hands between the read and the viewer's resolve could still redirect; the fix is a redirect that carries the expected pubkey, checked on resolve (app + web + api). Left as a follow-up.
 
 Still not done (not in this task's list): R5 (register response pubkey check), R6 (skip the name in onboarding), U3, U4, V7 UI copy, V8 (`appAccountToken`), V9, D3–D5, and the `/id/history` read-time race above.
+
+## 2.0.6 (2026-12-26)
+
+- **U3**: a witness that too few relays accepted says so, and the next tap resends the same signed event (no new signature, no new attestation).
+- **U4**: a failed iCloud Keychain copy offers Try Again or Continue Without It; Ready says "Recovery copy saved" only when it was.
+- **R5**: a registration whose pubkey is not the key that signed the request is refused.
+- **V8 not changed**: the store account token would have to refuse a new did, and a person who reset their identity legitimately has one. It would also send a value derived from the did to Apple and Google. Rated L; the 30-day cooldown stays the control.
+- Still open: R6 (skip the name in onboarding), V7 copy, V9 (developer-only), D3–D5, the `/id/history` read-time race.

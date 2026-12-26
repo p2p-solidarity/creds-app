@@ -12,7 +12,7 @@
  * "checking", no count is shown until every relay answered, and a failed
  * check says so rather than showing a stale tick.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { BrandIcon } from '@/components/icons/BrandIcon';
@@ -22,6 +22,7 @@ import { ThemedButton, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import type { NostrEvent } from '@/nostr/nostrAdapter';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { getNostrPubkey, npubDecode } from '@/nostr/userKey';
 import { countPassportHolders } from '@/passport/npubBinding';
@@ -36,7 +37,7 @@ import {
   resolveCredsName,
   summarizeWitnessEvents,
 } from '@/witness/witness';
-import { socialTargetForClaim, type ProfileRecord, type SocialTarget, type WitnessSummary } from '@solidarity/shared';
+import { ok, socialTargetForClaim, type ProfileRecord, type SocialTarget, type WitnessSummary } from '@solidarity/shared';
 import { formatDate } from '@/i18n/dateFormat';
 
 type Check = 'checking' | 'found' | 'missing' | 'unreachable';
@@ -77,6 +78,8 @@ export function WitnessSection({
   const [witnessing, setWitnessing] = useState<string | null>(null);
   const [witnessed, setWitnessed] = useState<ReadonlySet<string>>(new Set());
   const [passports, setPassports] = useState<Load<number>>({ kind: 'loading' });
+  // Signed but not accepted by enough relays: the next tap sends the same event again, with no new signature.
+  const unsent = useRef(new Map<string, NostrEvent>());
   const claimKey = claims.map((c) => c.claim).join('|');
 
   useEffect(() => {
@@ -178,7 +181,9 @@ export function WitnessSection({
   const witness = async (claim: string, target: SocialTarget) => {
     if (page === null) return;
     setWitnessing(claim);
-    const event = await createWitness(target, page.name, page.subject);
+    const unsentKey = `${page.subject}|${claim}`;
+    const kept = unsent.current.get(unsentKey);
+    const event = kept === undefined ? await createWitness(target, page.name, page.subject) : ok(kept);
     if (!event.ok) {
       setWitnessing(null);
       pushToast(t(`socialProof.error.${event.error === 'noNostrKey' ? 'noNostrKey' : event.error}`, { platform: target.platform }), 'error');
@@ -187,10 +192,13 @@ export function WitnessSection({
     const report = await publishWitness(event.value, DEFAULT_RELAYS);
     setWitnessing(null);
     if (report.success) {
+      unsent.current.delete(unsentKey);
       rememberMyWitness(claim, page.subjectHex, event.value.created_at);
       setWitnessed((prev) => new Set(prev).add(claim));
+    } else {
+      unsent.current.set(unsentKey, event.value);
     }
-    pushToast(t(report.success ? 'witness.published' : 'socialProof.publishPending'), report.success ? 'success' : 'error');
+    pushToast(t(report.success ? 'witness.published' : 'witness.publishFailed'), report.success ? 'success' : 'error');
   };
 
   const offered: string[] = [];

@@ -13,6 +13,7 @@ import { ThemedButton, ThemedSurface, ThemedSwitch, ThemedText } from '@/compone
 import { Colors } from '@/constants/Colors';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { countryName } from '@/i18n/countryName';
 import { sendPassportRequest } from '@/privateExchange/passportExchange';
 import { recipientHexOf } from '@/privateExchange/send';
 import type { OutgoingPassportRequest } from '@/privateExchange/store';
@@ -68,7 +69,7 @@ function RequestStatus({
   readonly name: string;
   readonly now: number;
 }): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { answer } = request;
   if (answer === null) {
     return (
@@ -89,7 +90,7 @@ function RequestStatus({
         <Row label={t('privateExchange.claim.passport.name')} value={answer.claims.name} />
       ) : null}
       {answer.claims.nationality !== undefined ? (
-        <Row label={t('privateExchange.claim.passport.nationality')} value={answer.claims.nationality} />
+        <Row label={t('privateExchange.claim.passport.nationality')} value={countryName(answer.claims.nationality, i18n.language)} />
       ) : null}
       <ThemedText variant="caption" tone={answer.tier === 'L3' ? 'accent' : 'tertiary'}>
         {t(`privateExchange.tier.${tierKey}`)}

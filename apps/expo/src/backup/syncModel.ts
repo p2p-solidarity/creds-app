@@ -91,6 +91,17 @@ export function adoptRecords(
     [...new Set(keys)].filter((key) => previous[key] !== snapshot[key]));
 }
 
+/**
+ * Forget records entirely, without a tombstone: a tombstone would delete the
+ * other device's own copy. The document's clock is untouched, so the rest of
+ * the history still merges.
+ */
+export function dropRecords(doc: SyncDocument, drop: (key: string, value: string) => boolean): SyncDocument {
+  const kept = Object.entries(doc.records).filter(([key, versions]) =>
+    !versions.some((version) => version.value !== null && drop(key, version.value)));
+  return kept.length === Object.keys(doc.records).length ? doc : { ...doc, records: Object.fromEntries(kept) };
+}
+
 /** Split a snapshot into what this build understands and what it does not.
  *
  * A newer app version may publish a record type this build has never heard of.

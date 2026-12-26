@@ -15,6 +15,25 @@ export function isEncryptedPortableKey(key: string): boolean {
       'contacts:recent-updates:v1',
     ].includes(key);
 }
+/**
+ * Passport records stay on the phone that read the chip (#51): never in an
+ * archive, never in the sync document, never restored from an older archive.
+ * The key does not say what a record is, so this reads the value.
+ */
+export function isPassportRecord(key: string, serialized: string): boolean {
+  if (!/^(vc|idcard|provable):/u.test(key)) return false;
+  const raw: unknown = JSON.parse(serialized);
+  if (raw === null || typeof raw !== 'object') return false;
+  const { type, source } = raw as { readonly type?: unknown; readonly source?: unknown };
+  const mark = key.startsWith('provable:') ? source : type;
+  return typeof mark === 'string' && mark.toLowerCase() === 'passport';
+}
+
+export function withoutPassportRecords(data: PortableData): PortableData {
+  const records = Object.fromEntries(Object.entries(data.records).filter(([key, value]) => !isPassportRecord(key, value)));
+  return { ...data, records };
+}
+
 export function isPortableRecordKey(key: string): boolean {
   return isEncryptedPortableKey(key) || ['profile', 'page', 'avatar'].includes(key) ||
     key.startsWith('snapshot:') || (key.startsWith('preference:') &&

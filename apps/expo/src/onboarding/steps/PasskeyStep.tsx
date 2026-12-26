@@ -6,6 +6,7 @@ import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
 import { Colors } from '@/constants/Colors';
 import { Radius } from '@/constants/radius';
 import { showError } from '@/feedback/appAlert';
+import { confirmDialog } from '@/feedback/confirmDialog';
 import { haptic } from '@/feedback/haptics';
 import { useTranslation } from '@/i18n';
 import { capabilities } from '@/platform/distribution';
@@ -34,6 +35,20 @@ import { V2OnboardingScaffold } from './V2OnboardingScaffold';
  */
 function rootKeyFailure(error: RootKeyError): Error {
   return new Error(error.kind === 'storageFailed' ? `${error.kind}: ${error.message}` : error.kind);
+}
+
+async function saveRecoveryCopy(t: (key: string) => string): Promise<boolean> {
+  for (;;) {
+    const backedUp = await enableICloudBackup();
+    if (backedUp.ok) return true;
+    const retry = await confirmDialog({
+      title: t('ob.passkey.copyFailed.title'),
+      message: t('ob.passkey.copyFailed.message'),
+      confirmLabel: t('ob.passkey.copyFailed.retry'),
+      cancelLabel: t('ob.passkey.copyFailed.skip'),
+    });
+    if (!retry) return false;
+  }
 }
 
 export function PasskeyStep({
@@ -73,11 +88,9 @@ export function PasskeyStep({
             if (!created.ok) throw rootKeyFailure(created.error);
           }
 
-          // Recovery remains mandatory identity setup; Web Passkey sync does not.
+          // A failed iCloud copy must not trap the user here: they retry, or go on knowing the phrase is theirs to save.
           if (Platform.OS === 'ios') {
-            const backedUp = await enableICloudBackup();
-            if (!backedUp.ok) throw rootKeyFailure(backedUp.error);
-            setPref('rootKeySyncChoice', 'icloud');
+            if (await saveRecoveryCopy(t)) setPref('rootKeySyncChoice', 'icloud');
           }
 
           await ensureSigningKey();
