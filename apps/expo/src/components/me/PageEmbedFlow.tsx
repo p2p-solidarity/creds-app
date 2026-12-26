@@ -154,9 +154,6 @@ export function PageEmbedFlow({ kind, initialUrl = null, onBack, onDone }: PageE
           <ThemedText variant="caption" tone="tertiary">{blocked}</ThemedText>
         ) : null}
         <ThemedButton label={t('pageAdd.addToPage')} icon="plus" fullWidth disabled={!ready} onPress={add} />
-        {kind === 'form' ? (
-          <ThemedText variant="caption" tone="tertiary">{t('pageAdd.form.privacy')}</ThemedText>
-        ) : null}
       </KeyboardAwareScrollView>
     </View>
   );
