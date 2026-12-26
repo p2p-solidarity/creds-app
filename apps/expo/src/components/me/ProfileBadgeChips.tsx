@@ -207,7 +207,7 @@ export function ProfileBadgeChips({
       {displayableClaims.map((claim) => {
         const { icon, label: name } = claimPresentation(claim, t);
         const kind = claim.source === 'Passport' ? KIND_BY_CLAIM[claim.claimType] : undefined;
-        const value = kind === undefined || passport.kind !== 'saved'
+        const value = kind === undefined || passport.kind !== 'saved' || claim.identityCardId !== passport.id
           ? undefined
           : ownProofValue(kind, passport.details, t, i18n.language);
         const label = value === undefined ? name : `${name} · ${value}`;

@@ -27,6 +27,7 @@ export type PassportSummary =
   | { readonly kind: 'none' }
   | {
       readonly kind: 'saved';
+      readonly id: string;
       readonly verified: boolean;
       readonly proofs: readonly PassportProofKind[];
       /** Unix seconds, or null when the record never kept one. */
@@ -71,13 +72,16 @@ export function usePassportSummary(): PassportSummary {
 
   return useMemo(() => {
     if (!hydrated) return { kind: 'loading' };
-    const passport = cards.find((card) => card.type === 'passport');
+    const stored = readPassportPrivateClaims();
+    const passports = cards.filter((card) => card.type === 'passport');
+    // An older record can still be saved beside the current one; the private record names the current one.
+    const passport = passports.find((card) => card.id === stored?.credentialId) ?? passports[0];
     if (passport === undefined) return { kind: 'none' };
     const held = new Set(claims.map((claim) => KIND_BY_CLAIM[claim.claimType]));
-    const stored = readPassportPrivateClaims();
     const privateClaims = stored?.credentialId === passport.id ? stored : null;
     return {
       kind: 'saved',
+      id: passport.id,
       verified: credentialTrustDisplayLevelFor(passport) !== 'L1',
       proofs: PASSPORT_PROOF_KINDS.filter((kind) => held.has(kind)),
       expiresAt: privateClaims === null ? null : privateClaimsExpiry(privateClaims),

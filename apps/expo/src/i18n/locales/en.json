@@ -1749,7 +1749,7 @@
   "shownProof.needsConnection": "Connection needed",
   "shownProof.needsConnectionBody": "Checking this phone for the first time needs a connection.",
   "common.continue": "Continue",
-  "mePage.onlyYouSee": "Only you see this. It isn’t on your public Page.",
+  "mePage.onlyYouSee": "Not on your public Page",
   "mePage.ownProofsNote": "Only you see these. Others get an answer only when you show or approve one.",
   "passportCounting.finalTitle": "Make this public?",
   "passportCounting.finalMessage": "These become public: “read a passport” and whether you are over 18. Your name and nationality do not. You can withdraw it later, but copies others have already saved can’t be recalled.",

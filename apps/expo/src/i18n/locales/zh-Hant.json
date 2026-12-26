@@ -1749,7 +1749,7 @@
   "shownProof.needsConnection": "需要連線",
   "shownProof.needsConnectionBody": "第一次查驗這支手機需要網路。",
   "common.continue": "繼續",
-  "mePage.onlyYouSee": "只有你看得到，公開頁上沒有。",
+  "mePage.onlyYouSee": "未放上公開頁",
   "mePage.ownProofsNote": "只有你看得到。你出示或同意之後，對方才會得到答案。",
   "passportCounting.finalTitle": "確定要公開？",
   "passportCounting.finalMessage": "公開的內容：「讀過一本護照」和是否滿 18 歲，不含姓名和國籍。之後可以收回，但別人已存下的副本無法收回。",
