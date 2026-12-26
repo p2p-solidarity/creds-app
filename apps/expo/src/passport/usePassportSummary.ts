@@ -8,12 +8,14 @@ import { useEffect, useMemo } from 'react';
 import { credentialTrustDisplayLevelFor } from '@/credentials/trustDisplay';
 import { useDisplayClaims, useIdentityData } from '@/identity';
 
+import { countryName } from '@/i18n/countryName';
+
 import { isAdultAt, privateClaimsExpiry, readPassportPrivateClaims, usePrivateClaimsRevision } from './privateClaims';
 
 export const PASSPORT_PROOF_KINDS = ['human', 'age', 'nationality', 'name'] as const;
 export type PassportProofKind = (typeof PASSPORT_PROOF_KINDS)[number];
 
-const KIND_BY_CLAIM: Readonly<Record<string, PassportProofKind>> = {
+export const KIND_BY_CLAIM: Readonly<Record<string, PassportProofKind>> = {
   is_human: 'human',
   age_over_18: 'age',
   nationality: 'nationality',
@@ -40,6 +42,20 @@ export interface PassportDetails {
   /** null when the record predates 2.0.4 (rescan to answer). */
   readonly adult: boolean | null;
   readonly sex?: 'F' | 'M' | 'X';
+}
+
+/** What the holder reads next to each proof; undefined when there is nothing to add. */
+export function ownProofValue(
+  kind: PassportProofKind,
+  details: PassportDetails | null,
+  t: (key: string) => string,
+  language: string,
+): string | undefined {
+  if (details === null) return undefined;
+  if (kind === 'name') return details.name;
+  if (kind === 'nationality') return details.nationality === undefined ? undefined : countryName(details.nationality, language);
+  if (kind === 'age') return details.adult === null ? undefined : t(details.adult ? 'shownProof.result.over18' : 'shownProof.result.under18');
+  return undefined;
 }
 
 export function usePassportSummary(): PassportSummary {

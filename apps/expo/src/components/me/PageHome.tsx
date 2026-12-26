@@ -25,7 +25,7 @@ import { useTabSurface } from '@/navigation/tabSurface';
 import { useStatusBarStyle } from '@/navigation/useStatusBarStyle';
 import { useMarker } from '@/page/marker';
 import { usePageDesignStore } from '@/page/pageDesignStore';
-import { usePassportSummary, type PassportProofKind } from '@/passport/usePassportSummary';
+import { ownProofValue, usePassportSummary, type PassportProofKind } from '@/passport/usePassportSummary';
 import { usePreferences } from '@/settings/preferences';
 import { startLinkCheck } from '@/socialProof/checkJobs';
 import type { ProfileLink } from '@solidarity/shared';
@@ -189,31 +189,40 @@ function AddressActions({ url, page, addressLive }: { readonly url: string; read
   );
 }
 
-/** Which passport proofs exist, never their results. Owner only: visitors get
- *  one when the owner shows or approves it. */
+/** The owner's passport proofs with what the chip said. Owner only: visitors
+ *  get one when the owner shows or approves it. */
 function OwnProofs(): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = usePageTheme();
   const passport = usePassportSummary();
   if (passport.kind !== 'saved' || !passport.verified || passport.proofs.length === 0) return null;
+  const rows = passport.proofs.map((kind) => ({
+    kind,
+    label: t(`proofKind.${kind}`),
+    value: ownProofValue(kind, passport.details, t, i18n.language),
+  }));
   return (
     <PressableScale
       haptic="tap"
       onPress={() => { router.push('/settings/passport'); }}
       accessibilityRole="button"
-      accessibilityLabel={`${t('mePage.attestations')}, ${passport.proofs.map((kind) => t(`proofKind.${kind}`)).join(', ')}`}
+      accessibilityLabel={`${t('mePage.attestations')}, ${rows.map(({ label, value }) => (value === undefined ? label : `${label} ${value}`)).join(', ')}. ${t('mePage.ownProofsNote')}`}
       style={{ gap: 10 }}>
       <PageSectionHeading title={t('mePage.attestations')} note={t('mePage.onRequest')} />
-      <View className="flex-row" style={{ gap: 20, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.line }}>
-        {passport.proofs.map((kind) => (
-          <View key={kind} style={{ alignItems: 'center', gap: 8, minWidth: 56 }}>
-            <View style={{ width: 48, height: 48, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.marker }}>
+      <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.line, paddingVertical: 8 }}>
+        {rows.map(({ kind, label, value }) => (
+          <View key={kind} className="flex-row items-center" style={{ minHeight: 52, gap: 12 }}>
+            <View style={{ width: 36, height: 36, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.marker }}>
               <ProofGlyph kind={kind} />
             </View>
-            <ThemedText variant="bodySmall" style={{ color: theme.ink, ...pageFontStyle(theme) }}>{t(`proofKind.${kind}`)}</ThemedText>
+            <ThemedText variant="bodyMedium" style={{ color: theme.ink, ...pageFontStyle(theme) }}>{label}</ThemedText>
+            {value === undefined ? null : (
+              <ThemedText variant="bodyMedium" style={{ flex: 1, textAlign: 'right', color: theme.ink, ...pageFontStyle(theme) }}>{value}</ThemedText>
+            )}
           </View>
         ))}
       </View>
+      <ThemedText variant="caption" style={{ color: theme.subtle }}>{t('mePage.ownProofsNote')}</ThemedText>
     </PressableScale>
   );
 }
