@@ -196,7 +196,7 @@ function ContactDetail({
       {panel === 'note' ? <PersonNoteSheet target={{ kind: 'contact', contact }} onClose={close} /> : null}
       {panel === 'account' ? <AccountSheet contact={contact} onClose={close} /> : null}
       {panel === 'tags' ? <TagPeopleSheet known={known} initial={contact.tags} onClose={close} onSave={onTags} /> : null}
-      <PersonMergeSheet visible={panel === 'merge'} target={{ kind: 'contact', contactId: contact.id, name: card.name }} onClose={close} />
+      {panel === 'merge' ? <PersonMergeSheet target={{ kind: 'contact', contactId: contact.id, name: card.name }} onClose={close} /> : null}
       <EditContactSheet visible={panel === 'edit'} contact={contact} onClose={close} />
     </>
   );
