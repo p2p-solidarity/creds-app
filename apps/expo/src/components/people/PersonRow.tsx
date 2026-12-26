@@ -96,7 +96,7 @@ export function PersonAvatar({ person, size }: { readonly person: Person; readon
 
 /** The Page address for a Page person, else what the user knows them by (title,
  *  company), else how a card-exchange contact arrived. Never a timestamp. */
-function usePersonSubtitle(person: Person): string | undefined {
+export function usePersonSubtitle(person: Person): string | undefined {
   const { t } = useTranslation();
   if (person.declared) {
     return `${linkDisplay('', person.declared.sourceUrl).text} · ${t('peopleList.declaredBadge')}`;

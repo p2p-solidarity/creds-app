@@ -136,7 +136,7 @@ function SavedPage({ snapshot }: { readonly snapshot: VerifiedSnapshot }): React
       <BottomSheet visible={panel === 'request'} title={t('personDetail.requestInfo')} actionLabel={t('common.close')} onClose={close}>
         <PassportRequestSection record={record} />
       </BottomSheet>
-      <PersonMergeSheet visible={panel === 'merge'} target={{ kind: 'page', page: snapshot }} onClose={close} />
+      {panel === 'merge' ? <PersonMergeSheet target={{ kind: 'page', page: snapshot }} onClose={close} /> : null}
       {contact ? <EditContactSheet visible={panel === 'edit'} contact={contact} onClose={close} /> : null}
     </>
   );

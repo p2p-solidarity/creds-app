@@ -250,7 +250,7 @@ function EditContactSheetContent({
   );
 }
 
-export function SheetToolbar({
+function SheetToolbar({
   title,
   onCancel,
   onSave,
