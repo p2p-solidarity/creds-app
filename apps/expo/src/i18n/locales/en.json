@@ -1182,6 +1182,7 @@
   "meEdit.linkSheet.saving": "Adding…",
   "meEdit.linkSheet.useClipboard": "Paste {{url}}",
   "meEdit.linkSheet.checkPrompt": "Paste the link in your bio to get a green check.",
+  "meEdit.linkSheet.checkPromptWebsite": "Add the link to your homepage to get a green check.",
   "meEdit.linkSheet.checkNow": "Add a green check",
   "meEdit.linkSheet.later": "Later",
   "meEdit.linkSheet.done": "Done",

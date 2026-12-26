@@ -1182,6 +1182,7 @@
   "meEdit.linkSheet.saving": "加入中…",
   "meEdit.linkSheet.useClipboard": "貼上 {{url}}",
   "meEdit.linkSheet.checkPrompt": "在簡介貼上連結即可加上綠勾。",
+  "meEdit.linkSheet.checkPromptWebsite": "在首頁放上連結即可加上綠勾。",
   "meEdit.linkSheet.checkNow": "加上綠勾",
   "meEdit.linkSheet.later": "稍後",
   "meEdit.linkSheet.done": "完成",

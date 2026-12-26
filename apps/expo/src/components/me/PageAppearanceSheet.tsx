@@ -357,7 +357,7 @@ function PaletteSwatch({
           <View style={{ width: 28, height: 15, backgroundColor: palette.marker }} />
         </LinearGradient>
       </View>
-      {/* A word per line, each shrunk to fit if it must: "Night Voyage" never ends in "…". */}
+      {/* A word per line, each shrunk to fit if it must: a long name never ends in "…". */}
       <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
         {label.split(' ').map((word, index) => (
           <ThemedText
