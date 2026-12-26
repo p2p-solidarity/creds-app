@@ -6,7 +6,7 @@ import { decryptJsonWithKey, encryptJsonWithKey } from '../storage/jsonCrypto';
 import { canCommitLocalData, captureLocalDataEpoch } from '../settings/localDataWipeBarrier';
 import type { StoredCredential } from '../credentials/store';
 import type { IdentityCardEntity, ProvableClaimEntity } from '../identity/entities';
-import { MAX_AVATAR_BYTES, PORTABLE_PREFERENCES, claimSchema, credentialSchema, identityCardSchema, isEncryptedPortableKey, materializePortablePage, serializePortablePage, serializePortablePreference, serializePortableProfile, validateSnapshot, type PortableData } from './portableData';
+import { MAX_AVATAR_BYTES, PORTABLE_PREFERENCES, claimSchema, credentialSchema, identityCardSchema, isEncryptedPortableKey, isPassportRecord, materializePortablePage, serializePortablePage, serializePortablePreference, serializePortableProfile, validateSnapshot, type PortableData } from './portableData';
 import type { Snapshot } from './syncModel';
 
 export const SYNC_STATE_KEY = 'cloud-sync:state:v1';
@@ -32,11 +32,13 @@ function parseJsonRecord(raw: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function gatherEncryptedRecords(
+/** `portable` leaves this phone; `deviceOnly` (the passport's records) never does. */
+function readEncryptedRecords(
   storage: PortableStorage,
   masterKey: Uint8Array,
-  records: Record<string, string>,
-): void {
+): { readonly portable: Record<string, string>; readonly deviceOnly: Record<string, string> } {
+  const portable: Record<string, string> = {};
+  const deviceOnly: Record<string, string> = {};
   for (const key of storage.getAllKeys().filter(encryptedKey).sort()) {
     const raw = storage.getString(key);
     if (raw === undefined) throw new Error('sync-local-record-changed');
@@ -44,8 +46,10 @@ function gatherEncryptedRecords(
     // See serializeClaim: scrub the device-local field an earlier build on
     // this branch persisted, so it can never travel to another device.
     if (key.startsWith('provable:')) Reflect.deleteProperty(value, 'isPresentableOnDevice');
-    records[key] = stableJSON(value);
+    const serialized = stableJSON(value);
+    (isPassportRecord(key, serialized) ? deviceOnly : portable)[key] = serialized;
   }
+  return { portable, deviceOnly };
 }
 
 function gatherSingletonRecords(storage: PortableStorage, records: Record<string, string>): void {
@@ -113,8 +117,7 @@ export async function gatherPortableData(
   const epoch = captureLocalDataEpoch();
   const masterKey = await getMasterKey();
   const mmkv = getMmkv();
-  const records: Record<string, string> = {};
-  gatherEncryptedRecords(mmkv, masterKey, records);
+  const records = readEncryptedRecords(mmkv, masterKey).portable;
   gatherSingletonRecords(mmkv, records);
   gatherProfileSnapshots(mmkv, records);
   await gatherAvatar(mmkv, records, unavailable);
@@ -316,7 +319,7 @@ export async function applyPortableData(
       mmkv.remove(JOURNAL_KEY);
       commitState.complete = true;
     } catch (error) { recoverPortableCommit(); throw error; }
-    refresh(data.records, before, options.replace);
+    refresh(data.records, before, options.replace, readEncryptedRecords(mmkv, masterKey).deviceOnly);
     if (oldAvatar && oldAvatar.startsWith(AVATAR_DIR) && AVATAR_KEY in writes && writes[AVATAR_KEY] !== oldAvatar) {
       await FileSystem.deleteAsync(oldAvatar, { idempotent: true }).catch(() => undefined);
     }
@@ -363,8 +366,8 @@ async function prepareStoreRefresh() {
     import('../cards/cardManifest'), import('../credentials/credentialManifest'),
   ]);
   await page.warmPageDesignStorage();
-  return (incoming: Snapshot, before: Snapshot, replace: boolean): void => {
-    const all = replace ? incoming : { ...before, ...incoming };
+  return (incoming: Snapshot, before: Snapshot, replace: boolean, deviceOnly: Snapshot): void => {
+    const all = { ...(replace ? incoming : { ...before, ...incoming }), ...deviceOnly };
     const values = (prefix: string): unknown[] => Object.entries(all)
       .filter(([key]) => key.startsWith(prefix))
       .map(([, value]) => parseJson(value));
