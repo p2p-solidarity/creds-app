@@ -5,7 +5,7 @@ Branches: app `feat/page-format-2.0.4` (off `feat/ui-redesign-2.0.4`), web `feat
 
 ## Decisions (Kidney, 2026-12-23)
 
-- Palette names: 花信 Blossom (pink) · 晨霧 Mist (blue) · 燈火 Lamplight (butter) · 霞光 Afterglow (sky) · 夜航 Night Voyage (night) · 留白 Blank Page (white).
+- Palette names: 胭脂 Rouge (pink) · 月白 Moonstone (blue) · 鵝黃 Primrose (butter) · 落霞 Twilight (sky) · 星漢 Nocturne (night) · 素箋 Vellum (white) (renamed 2026-12-26).
 - Old templates → palettes: cream, journal, sun → butter; ink, night → night; gradient → sky; mint → blue; minimal → white. Nothing maps to pink.
   A Page with a custom or non-native `background` gets the nearest palette by colour.
 - Old fonts → new: sans, mono → Sans; serif, mincho → Serif; rounded → Rounded (handoff, decided earlier).

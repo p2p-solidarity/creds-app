@@ -868,7 +868,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 "creds Pro currently includes:",
                 {
                   "list": [
-                    "advanced Page sections: Shop, Booking and Leave a Card;",
+                    "advanced Page sections: Shop, Booking and Leave card;",
                     "custom fonts and background colors;",
                     "removal of creds.id branding and a custom footer; and",
                     "where eligible, a request to our notary service for its statement when you confirm a check of your own link."
@@ -1901,7 +1901,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 "creds Pro 目前包括：",
                 {
                   "list": [
-                    "頁面進階區塊：「商店」、「預約」及「訪客留卡」；",
+                    "頁面進階區塊：「商品」、「預約」及「留名片」；",
                     "自訂字體與背景色；",
                     "移除 creds.id 品牌標記並自訂頁尾；及",
                     "符合條件時，於您確認自己連結之查驗後，向我們的 Notary 見證服務請求其聲明。"
@@ -1951,7 +1951,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
               "title": "13. 非金融服務",
               "blocks": [
                 "creds 並非銀行、支付機構、保管機構、交易所或投資顧問。身分金鑰、名稱、頁面及查驗，均不為您保管資金或其他資產，不構成財務、法律或投資建議，亦不擔保任何交易或交易相對人。creds Pro 訂閱款項係支付予相關應用程式商店。",
-                "頁面上之「商店」及「預約」區塊，顯示頁面擁有者選擇之商品、價格、時段及連結。任何購買、預約或其他交易，均於您與相關第三人之間進行，我們並非交易當事人。請勿僅依查驗結果匯款、揭露機密或進行交易。"
+                "頁面上之「商品」及「預約」區塊，顯示頁面擁有者選擇之商品、價格、時段及連結。任何購買、預約或其他交易，均於您與相關第三人之間進行，我們並非交易當事人。請勿僅依查驗結果匯款、揭露機密或進行交易。"
               ]
             },
             {
