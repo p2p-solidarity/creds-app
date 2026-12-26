@@ -1405,8 +1405,6 @@
   "peopleMerge.unmergeTitle": "取消合併？",
   "peopleMerge.unmergeMessage": "頁面與手動新增的聯絡人會恢復為兩筆，資料不會刪除。",
   "peopleMerge.unmerged": "已分開",
-  "peopleMerge.confirmTitle": "合併成一位？",
-  "peopleMerge.confirmMessage": "會以「{{page}}」的頁面顯示，你輸入的電話、Email 和備註也會保留。",
   "peopleMerge.pickContact": "選一位聯絡人",
   "peopleMerge.pickPage": "選一個頁面",
   "peopleMerge.noContacts": "沒有可合併的聯絡人",
