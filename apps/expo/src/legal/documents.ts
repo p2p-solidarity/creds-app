@@ -869,7 +869,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 {
                   "list": [
                     "advanced Page sections: Shop, Booking and Leave card;",
-                    "custom fonts and background colors;",
+                    "custom fonts;",
                     "removal of creds.id branding and a custom footer; and",
                     "where eligible, a request to our notary service for its statement when you confirm a check of your own link."
                   ]
@@ -1902,7 +1902,7 @@ export const LEGAL_DOCUMENTS: LegalDocuments = {
                 {
                   "list": [
                     "頁面進階區塊：「商品」、「預約」及「留名片」；",
-                    "自訂字體與背景色；",
+                    "自訂字體；",
                     "移除 creds.id 品牌標記並自訂頁尾；及",
                     "符合條件時，於您確認自己連結之查驗後，向我們的 Notary 見證服務請求其聲明。"
                   ]
