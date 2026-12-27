@@ -810,7 +810,6 @@
   "nostrConnect.nsecInvalid": "nsec 金鑰無效。",
   "input.reveal": "顯示",
   "input.hide": "隱藏",
-  "input.paste": "貼上",
   "input.clear": "清除",
   "nostrConnect.back": "返回",
   "nostrConnect.provisioning": "正在確認發布…",

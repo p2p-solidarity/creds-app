@@ -810,7 +810,6 @@
   "nostrConnect.nsecInvalid": "That doesn't look like a valid nsec key.",
   "input.reveal": "Show",
   "input.hide": "Hide",
-  "input.paste": "Paste",
   "input.clear": "Clear",
   "nostrConnect.back": "Back",
   "nostrConnect.provisioning": "Confirming publication…",

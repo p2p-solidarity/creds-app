@@ -286,7 +286,6 @@ export function AddLinkFlow({
               placeholder={t('meEdit.linkSheet.pastePlaceholder')}
               error={inputError}
               autoFocus
-              showPaste
               showClear
               returnKeyType="done"
               onSubmitEditing={canSubmit ? submit : undefined}
