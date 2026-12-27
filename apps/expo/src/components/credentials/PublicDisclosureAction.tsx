@@ -12,6 +12,7 @@ import { confirmDialog } from '@/feedback/confirmDialog';
 import { useTranslation } from '@/i18n';
 import { useIdentityCoordinator } from '@/identity/coordinator';
 import { useIdentityData } from '@/identity/dataStore';
+import { requireSensitiveAction } from '@/keychain/biometricGatekeeper';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { hasNostrKey } from '@/nostr/userKey';
 import { useProfileStore } from '@/profile/store';
@@ -188,10 +189,20 @@ export function PublicDisclosureAction() {
         claim: t(claimLabelKey(claim.claimType)),
         relays: DEFAULT_RELAYS.join(', '),
       }),
-      confirmLabel: t('publicDisclosure.confirm.publish'),
+      confirmLabel: t('common.continue'),
       cancelLabel: t('publicDisclosure.confirm.cancel'),
     });
     if (!approved) return;
+    const sure = await confirmDialog({
+      title: t('publicDisclosure.final.title', { claim: t(claimLabelKey(claim.claimType)) }),
+      message: t('publicDisclosure.final.message', { claim: t(claimLabelKey(claim.claimType)) }),
+      confirmLabel: t('publicDisclosure.confirm.publish'),
+      cancelLabel: t('publicDisclosure.confirm.cancel'),
+      destructive: true,
+    });
+    if (!sure) return;
+    const gate = await requireSensitiveAction('sendPrivate', t('security.prompt.publishPassport'));
+    if (!gate.success) return;
 
     setPublishState({ kind: 'publishing' });
     const result = await publishPassportClaimPublicly({

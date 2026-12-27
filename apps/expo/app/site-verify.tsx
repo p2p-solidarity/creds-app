@@ -17,6 +17,7 @@ import { useThemeColors } from '@/constants/useThemeColors';
 import { haptic } from '@/feedback/haptics';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { countryName } from '@/i18n/countryName';
 import { safeBack } from '@/navigation/safeBack';
 import { useMarker } from '@/page/marker';
 import { sendSiteAnswer, siteAnswerFor, type SiteSendFailure } from '@/siteVerify/answerSiteRequest';
@@ -44,14 +45,14 @@ export default function SiteVerifyScreen(): ReactNode {
 }
 
 function Review({ request, onClose }: { readonly request: SiteRequest; readonly onClose: () => void }): ReactNode {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const c = useThemeColors();
   const marker = useMarker();
   const [phase, setPhase] = useState<Phase>({ kind: 'review' });
   const state = siteAnswerFor(request, Math.floor(Date.now() / 1000));
   const host = request.origin.replace(/^https?:\/\//u, '');
-  const question = questionLabel(request, t);
+  const question = questionLabel(request, t, i18n.language);
 
   const send = (decision: 'approve' | 'decline') => {
     setPhase({ kind: 'sending', decision });
@@ -133,10 +134,10 @@ function Facts({ title, rows, line }: { readonly title: string; readonly rows: r
   );
 }
 
-function questionLabel(request: SiteRequest, t: (key: string, options?: Record<string, string>) => string): string {
+function questionLabel(request: SiteRequest, t: (key: string, options?: Record<string, string>) => string, language: string): string {
   if (request.q === 'over18') return t('siteVerify.q.over18');
   if (request.q === 'human') return t('siteVerify.q.human');
-  return t('siteVerify.q.nationality', { country: request.q.slice('nationality:'.length) });
+  return t('siteVerify.q.nationality', { country: countryName(request.q.slice('nationality:'.length), language) });
 }
 
 const FAILURE: Readonly<Record<Exclude<SiteSendFailure, 'faceIdDenied'>, string>> = {

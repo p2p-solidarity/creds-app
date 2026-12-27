@@ -20,6 +20,7 @@ import { showError } from '@/feedback/appAlert';
 import { confirmDialog } from '@/feedback/confirmDialog';
 import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
+import { countryName } from '@/i18n/countryName';
 import { DEFAULT_RELAYS } from '@/nostr/publish';
 import { getNostrPubkey } from '@/nostr/userKey';
 import { setPassportCounting } from '@/passport/npubBinding';
@@ -27,10 +28,11 @@ import { removeSavedPassport } from '@/passport/removeSavedPassport';
 import { countingState, type CountingState } from '@/passport/statementLifecycle';
 import { readWithdrawal } from '@/passport/statementStore';
 import { PASSPORT_PROOF_KINDS, usePassportSummary } from '@/passport/usePassportSummary';
+import { requireSensitiveAction } from '@/keychain/biometricGatekeeper';
 import { formatDateUtc } from '@/i18n/dateFormat';
 
 export default function PassportSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const c = useThemeColors();
   const passport = usePassportSummary();
   const [busy, setBusy] = useState(false);
@@ -80,7 +82,7 @@ export default function PassportSettings() {
               ) : (
                 <>
                   {passport.details.name === undefined ? null : <Fact label={t('proofKind.name')} value={passport.details.name} />}
-                  {passport.details.nationality === undefined ? null : <Fact label={t('proofKind.nationality')} value={passport.details.nationality} />}
+                  {passport.details.nationality === undefined ? null : <Fact label={t('proofKind.nationality')} value={countryName(passport.details.nationality, i18n.language)} />}
                   {passport.details.adult === null ? null : (
                     <Fact label={t('passportHub.adult')} value={t(passport.details.adult ? 'siteVerify.yes' : 'siteVerify.no')} />
                   )}
@@ -131,9 +133,19 @@ function CountingRow() {
       const ok = await confirmDialog({
         title: t('passportCounting.confirmTitle'),
         message: t('passportCounting.confirmMessage'),
-        confirmLabel: t('passportCounting.confirm'),
+        confirmLabel: t('common.continue'),
       });
       if (!ok) return;
+      const sure = await confirmDialog({
+        title: t('passportCounting.finalTitle'),
+        message: t('passportCounting.finalMessage'),
+        confirmLabel: t('passportCounting.confirm'),
+        destructive: true,
+      });
+      if (!sure) return;
+      // Cannot be recalled, so it asks in every Face ID mode.
+      const gate = await requireSensitiveAction('sendPrivate', t('security.prompt.publishPassport'));
+      if (!gate.success) return;
     }
     setBusy(true);
     try {

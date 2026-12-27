@@ -1,4 +1,4 @@
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { CredsMark } from '@/components/brand/CredsMark';
@@ -30,6 +30,7 @@ export function ReadyStep({
   const registeredUsername = usePreferences((state) => state.publicPageRegisteredUsername);
   const bindingReady = usePreferences((state) => state.publicPageBindingReady);
   const publishError = usePreferences((state) => state.publicPagePublishError);
+  const recoveryCopySaved = usePreferences((state) => state.rootKeySyncChoice === 'icloud');
   const publishing = usePublicPagePublish((state) => state.publishing);
   const published = bindingReady && registeredUsername.length > 0;
   const pageRow: { readonly state: ReadyRowState; readonly detail: string; readonly action?: ReadyRowAction } =
@@ -84,7 +85,7 @@ export function ReadyStep({
             state={keysGenerated ? 'done' : 'pending'}
             title={t('ob.done.passkey')}
             detail={t(
-              Platform.OS === 'ios'
+              recoveryCopySaved
                 ? 'ob.done.passkey.backedUp'
                 : 'ob.done.passkey.device',
             )}

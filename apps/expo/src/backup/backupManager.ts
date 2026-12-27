@@ -270,13 +270,14 @@ async function restorePortablePayload(payload: BackupPayload): Promise<RestoreRe
   // `false` — making the apply's own writes look like concurrent local edits.
   const portableStorage = await import('./portableStorage');
   const { applyPortableData, gatherPortableData, isPortableStorageKey } = portableStorage;
-  const { legacyPortableRecords, validatePortableData } = await import('./portableData');
+  const { legacyPortableRecords, validatePortableData, withoutPassportRecords } = await import('./portableData');
   const did = await getRootDid();
   if (!did.ok) throw new BackupRestoreError('root-key-unavailable');
-  const data = validatePortableData(
+  // Archives written before 2.0.6 carry passport records; they are not brought back.
+  const data = withoutPassportRecords(validatePortableData(
     payload.portableData ?? legacyPortableRecords(payload, did.value),
     did.value,
-  );
+  ));
   const epoch = captureLocalDataEpoch();
   const localStateChanged = { value: false };
   const subscription = getMmkv().addOnValueChangedListener((key) => {

@@ -150,3 +150,37 @@ test('a page snapshot travels verbatim, timestamps included', async () => {
   expect(record).toBeDefined();
   expect(JSON.parse(record!)).toEqual(entry);
 });
+
+const passportRows = {
+  'idcard:p1': { id: 'p1', type: 'passport', title: 'Passport', issuerType: 'government', issuerDid: 'did:key:i', holderDid: 'did:key:h',
+    trustLevel: 'L3', issuedAt: '2026-12-01T00:00:00Z', status: 'verified', metadataTags: [], createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' },
+  'vc:p1': { id: 'p1', type: 'passport', title: 'Passport', issuerDid: 'did:key:i', holderDid: 'did:key:h',
+    trustLevel: 'L3', rawJwt: '{}', issuedAt: '2026-12-01T00:00:00Z', metadataTags: [] },
+  'provable:c1': { id: 'c1', identityCardId: 'p1', claimType: 'nationality', title: 'Nationality', issuerType: 'government', trustLevel: 'L3',
+    source: 'Passport', payload: '{"nationality":"TWN"}', isPresentable: true, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' },
+};
+
+// #51: until 2.0.6 these three rows went into every archive and sync document.
+test('passport records never enter the portable snapshot; other credentials still do', async () => {
+  const { encryptJsonWithKey } = await import('../../src/storage/jsonCrypto');
+  const other = { ...passportRows['vc:p1'], id: 'm1', type: 'membership' };
+  for (const [key, row] of Object.entries({ ...passportRows, 'vc:m1': other })) values.set(key, encryptJsonWithKey(new Uint8Array(32), row));
+
+  expect(Object.keys((await gatherPortableDataFor('did:key:test')).records)).toEqual(['vc:m1']);
+});
+
+test('an older archive or sync document gives up its passport records without a deletion', async () => {
+  const { isPassportRecord, withoutPassportRecords } = await import('../../src/backup/portableData');
+  const { dropRecords, materialize, mergeDocuments } = await import('../../src/backup/syncModel');
+  const rows = Object.fromEntries(Object.entries(passportRows).map(([key, row]) => [key, JSON.stringify(row)]));
+  const records = { ...rows, 'preference:shareEmail': 'true' };
+  expect(Object.keys(withoutPassportRecords({ version: 1, identity: 'did:key:test', records }).records)).toEqual(['preference:shareEmail']);
+
+  const clock = { old: 1 };
+  const old = { version: 1 as const, identity: 'did:key:test', clock,
+    records: Object.fromEntries(Object.entries(records).map(([key, value]) => [key, [{ clock, author: 'old', value }]])) };
+  const purged = dropRecords(old, isPassportRecord);
+  expect(JSON.stringify(purged)).not.toContain('TWN');
+  // A phone still on 2.0.5 merges the purged document and keeps its own passport.
+  expect(materialize(mergeDocuments(old, purged))).toEqual(records);
+});

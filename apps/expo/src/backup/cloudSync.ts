@@ -8,9 +8,9 @@ import { getMmkv } from '../storage/mmkv';
 import { decryptJsonWithKey, encryptJsonWithKey } from '../storage/jsonCrypto';
 import { isDownloadPendingError } from './archiveDownload';
 import { openSyncFiles, setProvider } from './cloudProvider';
-import { isObservationOnlyChange, isPortableRecordKey, validatePortableRecord } from './portableData';
+import { isObservationOnlyChange, isPassportRecord, isPortableRecordKey, validatePortableRecord } from './portableData';
 import { applyingPortableData, applyPortableData, gatherPortableData, isPortableStorageKey, SYNC_STATE_KEY } from './portableStorage';
-import { conflictingRecords, materialize, parseSyncDocument, partitionSnapshot, type Snapshot, type SyncDocument } from './syncModel';
+import { conflictingRecords, dropRecords, materialize, parseSyncDocument, partitionSnapshot, type Snapshot, type SyncDocument } from './syncModel';
 import { newSyncState, parseSyncState, synchronize, type SyncState } from './syncEngine';
 
 export const useCloudSyncStatus = create<{
@@ -114,7 +114,10 @@ async function runSync(): Promise<void> {
         const state = raw
           ? (() => {
             const parsed = parseSyncState(JSON.parse(raw) as unknown, did.value);
-            return { ...parsed, document: validate(parsed.document) };
+            const document = dropRecords(validate(parsed.document), isPassportRecord);
+            // Overwrite this device's cloud file once, so what 2.0.5 uploaded is gone.
+            const purged = Object.keys(document.records).length !== Object.keys(parsed.document.records).length;
+            return { ...parsed, document, unpublished: parsed.unpublished || purged };
           })()
           : newSyncState(did.value, uuid());
         loaded = state;
@@ -126,7 +129,7 @@ async function runSync(): Promise<void> {
         const docs: SyncDocument[] = [];
         for (const name of await files.list()) {
           assertCurrent();
-          docs.push(validate(decryptJsonWithKey(key.value, await files.read(name))));
+          docs.push(dropRecords(validate(decryptJsonWithKey(key.value, await files.read(name))), isPassportRecord));
         }
         return docs;
       },

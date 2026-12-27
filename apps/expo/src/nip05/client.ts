@@ -72,13 +72,22 @@ export function findAvailableNip05Suggestions(
   });
 }
 
-export function registerNip05Name(options: RegisterOptions): ReturnType<typeof sharedRegisterNip05Name> {
-  return sharedRegisterNip05Name({
+export async function registerNip05Name(options: RegisterOptions): ReturnType<typeof sharedRegisterNip05Name> {
+  const sign = options.signEvent ?? signNostrEvent;
+  let signer: string | undefined;
+  const registration = await sharedRegisterNip05Name({
     origin: NIP05_SERVICE_ORIGIN,
     name: options.name,
     relays: options.relays,
-    signEvent: options.signEvent ?? signNostrEvent,
+    signEvent: async (draft) => {
+      const signed = await sign(draft);
+      if (signed.ok) signer = signed.value.pubkey;
+      return signed;
+    },
     fetchImpl: toFetchLike(options.fetchImpl ?? fetch),
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
+  // The directory must have bound the name to the key that asked for it.
+  if (registration.ok && registration.pubkey !== signer) return { ok: false, error: 'server_error' };
+  return registration;
 }
