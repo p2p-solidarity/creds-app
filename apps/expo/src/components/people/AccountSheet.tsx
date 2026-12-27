@@ -64,7 +64,6 @@ export function AccountSheet({ contact, onClose }: { readonly contact: Contact; 
             label={t('personDetail.accountLink')}
             placeholder="https://"
             autoFocus
-            showPaste
             showClear
             error={duplicate ? t('personDetail.accountDuplicate') : null}
           />

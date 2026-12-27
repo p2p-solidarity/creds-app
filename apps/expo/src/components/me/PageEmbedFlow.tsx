@@ -125,7 +125,6 @@ export function PageEmbedFlow({ kind, initialUrl = null, onBack, onDone }: PageE
           placeholder={t(kind === 'music' ? 'pageAdd.music.placeholder' : 'pageAdd.form.placeholder')}
           error={urlError}
           autoFocus={initialUrl === null}
-          showPaste
           showClear
           returnKeyType="done"
         />

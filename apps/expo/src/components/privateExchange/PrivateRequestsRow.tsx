@@ -11,7 +11,8 @@ import { MarkerText } from '@/components/common/MarkerText';
 import { PressableScale } from '@/components/common/PressableScale';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedText } from '@/components/themed';
-import { useThemeColors } from '@/constants/useThemeColors';
+import type { ThemeScheme } from '@/constants/Colors';
+import { themeColorsFor, useThemeColors } from '@/constants/useThemeColors';
 import { useTranslation } from '@/i18n';
 import { useMarker } from '@/page/marker';
 
@@ -22,7 +23,7 @@ import {
   useUnsavedContactShares,
 } from './usePrivateExchange';
 
-export function PrivateRequestsRow(): ReactNode {
+export function PrivateRequestsRow({ scheme }: { readonly scheme?: ThemeScheme } = {}): ReactNode {
   const { t } = useTranslation();
   usePrivateInboxSync();
   const pending = usePendingIncoming();
@@ -37,6 +38,7 @@ export function PrivateRequestsRow(): ReactNode {
       label={t('privateExchange.inbox.title')}
       count={count}
       accessibilityLabel={t('privateExchange.inbox.row', { count })}
+      scheme={scheme}
       onPress={() => { router.push('/inbox'); }}
     />
   );
@@ -48,15 +50,18 @@ export function WaitingRow({
   label,
   count,
   accessibilityLabel,
+  scheme,
   onPress,
 }: {
   readonly icon: SFSymbol;
   readonly label: string;
   readonly count: number;
   readonly accessibilityLabel: string;
+  readonly scheme?: ThemeScheme;
   readonly onPress: () => void;
 }): ReactNode {
-  const c = useThemeColors();
+  const app = useThemeColors();
+  const c = scheme === undefined ? app : themeColorsFor(scheme);
   const marker = useMarker();
   return (
     <PressableScale
@@ -66,10 +71,14 @@ export function WaitingRow({
       accessibilityLabel={accessibilityLabel}
       className="flex-row items-center"
       style={{ minHeight: 56, gap: 14, borderTopWidth: 1, borderBottomWidth: 1, marginTop: -1, borderColor: c.divider }}>
-      <SfIcon name={icon} size={19} color={c.text1} />
-      <ThemedText variant="bodyMedium" style={{ flex: 1, fontSize: 16 }}>{label}</ThemedText>
+      <SfIcon name={icon} size={19} color={c.text1} fixedColor={scheme !== undefined} />
+      <ThemedText
+        variant="bodyMedium"
+        style={{ flex: 1, fontSize: 16, ...(scheme === undefined ? {} : { color: c.text1 }) }}>
+        {label}
+      </ThemedText>
       <View><MarkerText marker={marker}>{String(count)}</MarkerText></View>
-      <SfIcon name="chevron.right" size={13} color={c.text2} />
+      <SfIcon name="chevron.right" size={13} color={c.text2} fixedColor={scheme !== undefined} />
     </PressableScale>
   );
 }

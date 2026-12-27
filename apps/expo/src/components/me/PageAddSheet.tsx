@@ -188,7 +188,6 @@ function MenuBody({
           mono={false}
           label={t('pageAdd.tile.link')}
           placeholder="https://"
-          showPaste
           showClear
           returnKeyType="go"
           onSubmitEditing={pickPasted}

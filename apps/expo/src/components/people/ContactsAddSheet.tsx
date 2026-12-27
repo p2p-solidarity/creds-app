@@ -63,7 +63,6 @@ export function ContactsAddSheet({
             label={t('peopleList.pageAddress')}
             inlinePrefix="creds.id/"
             error={nameError}
-            showPaste
             showClear
             returnKeyType="go"
             onSubmitEditing={() => { openName(close); }}

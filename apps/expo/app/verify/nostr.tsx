@@ -364,7 +364,6 @@ function PasteNsecStep({
         value={value}
         onChangeText={onChange}
         placeholder={t('nostrConnect.nsecPlaceholder')}
-        showPaste
         error={trimmed.length > 0 && validNpub === null ? t('nostrConnect.nsecInvalid') : null}
         hint={validNpub ? t('nostrConnect.nsecValid', { npub: truncateNpub(validNpub) }) : null}
         hintTone="success"

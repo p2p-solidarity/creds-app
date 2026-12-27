@@ -289,7 +289,7 @@ export default function PeopleTab() {
   const body = (
     <View className="flex-1">
       {empty ? <EmptyScene refreshControl={pullRefresh}
-        activity={<ContactsActivitySections onContactAdded={refresh} />}
+        activity={<ContactsActivitySections onContactAdded={refresh} scheme="light" />}
         onScan={capabilities.qrScanner ? () => { router.push('/scan'); } : null}
         onImportPhone={() => { router.push('/contacts/import-phone'); }}
       /> : null}

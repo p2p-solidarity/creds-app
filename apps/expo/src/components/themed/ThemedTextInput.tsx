@@ -12,7 +12,7 @@
  *  - `kind` sets the right keyboard / autocapitalize / secure defaults in
  *    ONE place (`text | url | handle | secret | did`);
  *  - ≥44pt touch target (rule 6);
- *  - trailing affordances: reveal (auto for `secret`), paste, clear;
+ *  - trailing affordances: reveal (auto for `secret`), clear;
  *  - every colour from a `Colors` token (rule 4) — no new hex.
  *
  * Shape = creds.id's form row (`.land-row`, airmeishi-web global.css): one
@@ -139,8 +139,6 @@ export interface ThemedTextInputProps {
   readonly multiline?: boolean;
   readonly editable?: boolean;
   readonly autoFocus?: boolean;
-  /** Trailing paste-from-clipboard button — for token/key/URL fields. */
-  readonly showPaste?: boolean;
   /** Trailing clear (✕) button, shown only when the field is non-empty. */
   readonly showClear?: boolean;
   /** Called on blur — the seam for on-blur normalization (e.g. auto-prefix https). */
@@ -180,7 +178,6 @@ export function ThemedTextInput({
   multiline = false,
   editable = true,
   autoFocus,
-  showPaste = false,
   showClear = false,
   onBlur,
   returnKeyType,
@@ -210,25 +207,6 @@ export function ThemedTextInput({
         label={t(revealed ? 'input.hide' : 'input.reveal')}
         onPress={() => {
           setRevealed((r) => !r);
-        }}
-      />
-    );
-  }
-  if (showPaste) {
-    trailing.push(
-      <TrailingButton
-        key="paste"
-        icon="doc.on.clipboard"
-        label={t('input.paste')}
-        onPress={() => {
-          // Lazy-load so importing this primitive never pulls the native
-          // clipboard module in at module-load time (keeps unit tests that
-          // render Themed components import-safe).
-          void (async () => {
-            const mod = await import('expo-clipboard');
-            const text = await mod.getStringAsync();
-            if (text.length > 0) onChangeText(text.trim());
-          })();
         }}
       />
     );

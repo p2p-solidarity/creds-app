@@ -9,8 +9,8 @@ import { PersonAvatar } from '@/components/people/PersonRow';
 import { PrivateRequestsRow, WaitingRow } from '@/components/privateExchange/PrivateRequestsRow';
 import { SfIcon } from '@/components/icons/SfIcon';
 import { ThemedButton, ThemedSurface, ThemedText } from '@/components/themed';
-import { Colors } from '@/constants/Colors';
-import { useThemeColors } from '@/constants/useThemeColors';
+import { Colors, type ThemeScheme } from '@/constants/Colors';
+import { themeColorsFor, useThemeColors } from '@/constants/useThemeColors';
 import { contactFromLeaveCard, useLeaveCardStore } from '@/contacts/leaveCardInbox';
 import { useContactStore } from '@/contacts/repository';
 import { useRecentUpdatesStore, type RecentProfileChange } from '@/contacts/recentUpdates';
@@ -19,7 +19,13 @@ import { pushToast } from '@/feedback/toast';
 import { useTranslation } from '@/i18n';
 import { usePeople } from '@/people/person';
 
-export function ContactsActivitySections({ onContactAdded }: { readonly onContactAdded: () => void }): ReactNode {
+export function ContactsActivitySections({
+  onContactAdded,
+  scheme,
+}: {
+  readonly onContactAdded: () => void;
+  readonly scheme?: ThemeScheme;
+}): ReactNode {
   const { t } = useTranslation();
   const [inboxOpen, setInboxOpen] = useState(false);
   const pending = useLeaveCardStore((state) => state.pending);
@@ -27,14 +33,15 @@ export function ContactsActivitySections({ onContactAdded }: { readonly onContac
 
   return (
     <View>
-      <RecentUpdates />
-      <PrivateRequestsRow />
+      <RecentUpdates scheme={scheme} />
+      <PrivateRequestsRow scheme={scheme} />
       {pendingStatus === 'ready' && pending.length > 0 ? (
         <WaitingRow
           icon="square.and.arrow.down"
           label={t('peopleList.pendingTitle')}
           count={pending.length}
           accessibilityLabel={t('peopleList.pendingReview')}
+          scheme={scheme}
           onPress={() => { setInboxOpen(true); }}
         />
       ) : null}
@@ -51,9 +58,10 @@ export function ContactsActivitySections({ onContactAdded }: { readonly onContac
 const UPDATE_AVATAR = 62;
 
 /** People whose saved Page changed, latest first, one entry each. */
-function RecentUpdates(): ReactNode {
+function RecentUpdates({ scheme }: { readonly scheme?: ThemeScheme }): ReactNode {
   const { t } = useTranslation();
-  const c = useThemeColors();
+  const app = useThemeColors();
+  const c = scheme === undefined ? app : themeColorsFor(scheme);
   const events = useRecentUpdatesStore((state) => state.events);
   const status = useRecentUpdatesStore((state) => state.status);
   const enabled = useRecentUpdatesStore((state) => state.enabled);
@@ -91,8 +99,19 @@ function RecentUpdates(): ReactNode {
             accessibilityLabel={`${person.name}, ${what}`}
             style={{ width: 70, alignItems: 'center', gap: 2 }}>
             <PersonAvatar person={person} size={UPDATE_AVATAR} />
-            <ThemedText variant="label" numberOfLines={1} style={{ marginTop: 5 }}>{person.name}</ThemedText>
-            <ThemedText variant="caption" tone="secondary" numberOfLines={1}>{what}</ThemedText>
+            <ThemedText
+              variant="label"
+              numberOfLines={1}
+              style={{ marginTop: 5, ...(scheme === undefined ? {} : { color: c.text1 }) }}>
+              {person.name}
+            </ThemedText>
+            <ThemedText
+              variant="caption"
+              tone="secondary"
+              numberOfLines={1}
+              style={scheme === undefined ? undefined : { color: c.text2 }}>
+              {what}
+            </ThemedText>
           </PressableScale>
         );
       })}
